@@ -34,6 +34,7 @@ import { AjouterAuStock } from "../ui/Ajouter";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import { ageDuReleve, phraseDeReference, referenceDe, type References } from "../model/references";
 import { phraseDIssue, poserCle, rafraichirReferences, useReferences, type Issue } from "../db/references";
+import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
 
 export function Courses() {
   const { catalogue } = useCatalogue();
@@ -194,6 +195,11 @@ function Contenu({
         </div>
       ) : null}
 
+      {/* T199 — LE PANIER DU DRIVE, REMPLI PAR UN ASSISTANT. L'app ne parle pas
+          au magasin ; elle copie la liste sous une forme qu'on colle sans
+          retoucher : EAN du relevé, paquets, et ce qui s'achète ailleurs. */}
+      <CopierPourCarrefour articles={restants.filter((a) => !a.coche)} refs={refs} />
+
       {/* T138 / T160 — le ticket photographié ou la facture du drive : l'autre
           façon de vider le sac, pour les grosses courses. */}
       <div style={{ marginTop: "var(--space-4)" }}>
@@ -320,6 +326,67 @@ function ReferencesDuMagasin() {
               Actualiser
             </button>
           ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * T199 — « Copier pour Carrefour ». Ce qui reste à acheter (ni rangé, ni déjà
+ * dans le sac), en texte, dans le presse-papiers.
+ *
+ * LE PRESSE-PAPIERS PEUT REFUSER (page non sécurisée, navigateur réticent) :
+ * le texte s'affiche alors dans une zone qu'on sélectionne à la main. Un
+ * bouton qui ne fait rien en silence est pire qu'un bouton absent.
+ */
+function CopierPourCarrefour({ articles, refs }: { articles: Article[]; refs: References | null }) {
+  const [etat, setEtat] = useState<"copie" | "echec" | null>(null);
+  const texte = useMemo(
+    () =>
+      texteCarrefour(
+        panierCarrefour(
+          articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
+          refs,
+        ),
+        jourISO(new Date()),
+        refs,
+      ),
+    [articles, refs],
+  );
+  useEffect(() => setEtat(null), [texte]);
+  if (!articles.length) return null;
+  const copier = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("pas de presse-papiers");
+      await navigator.clipboard.writeText(texte);
+      setEtat("copie");
+    } catch {
+      setEtat("echec");
+    }
+  };
+  return (
+    <div style={{ marginTop: "var(--space-4)" }}>
+      <button className="btn btn-secondary btn-block" onClick={() => void copier()}>
+        Copier pour Carrefour — {pluriel(articles.length, "article")}
+      </button>
+      {etat === "copie" ? (
+        <div className="co-note" role="status" style={{ marginTop: "var(--space-1)" }}>
+          Copié. Colle-le à Claude pour remplir le panier
+          {refs ? "" : " — sans relevé de références, il cherchera chaque article"}.
+        </div>
+      ) : null}
+      {etat === "echec" ? (
+        <div style={{ marginTop: "var(--space-1)" }}>
+          <div className="co-note">La copie a été refusée : sélectionne le texte ci-dessous.</div>
+          <textarea
+            aria-label="liste pour Carrefour"
+            readOnly
+            rows={8}
+            value={texte}
+            onFocus={(e) => e.currentTarget.select()}
+            style={{ width: "100%", fontSize: "0.8em" }}
+          />
         </div>
       ) : null}
     </div>
