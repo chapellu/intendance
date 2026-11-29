@@ -11,12 +11,14 @@
 // il passe second : la porte de la facette s'ouvre sur ce soir.
 
 import { useMemo, useState } from "react";
-import { base, jourISO, poserCeSoir } from "../db";
+import { base, jourISO, poserCeMidi, poserCeSoir } from "../db";
 import { useCatalogue, useJournal, useSavoir, useSemaine } from "../db/hooks";
 import { useSortisLaVeille } from "../db/reglages";
 import { joue, type Jeu } from "../model/jeu";
 import { cuissonsRecentes, SACS, sacsEnReserve } from "../model/journal";
-import { JOURS_DE_VARIETE, proposerCeSoir, type CarteDuSoir, type PropositionDuSoir } from "../model/pause";
+import { HEURE } from "../model/heures";
+import { nomDuType } from "../model/plancher";
+import { JOURS_DE_VARIETE, minuteDuJour, proposerCeSoir, type CarteDuSoir, type PropositionDuSoir, type RepasVise } from "../model/pause";
 import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Corps } from "../ui/Coquille";
@@ -35,14 +37,25 @@ import {
 } from "./ceSoir.vue";
 import { ligneDeFournee, ligneMidi, partsPourDemain } from "./repas.vue";
 import { contenantsLibres } from "./sortie.vue";
-import { lotsEnBoites } from "../model/repas";
+import { lotsEnBoites, RESTE_DE_LA_VEILLE, resteDuFrigoAuMidi } from "../model/repas";
 
 /** Combien de cartes « voir plus » déplie. Le reste du catalogue a sa
  *  recherche (le fil) et son index (le répertoire) : ici on choisit un dîner,
  *  on ne feuillette pas. */
 const PLUS = 8;
 
+/** Jusqu'à quand le matin propose le midi : une demi-heure après l'heure de
+ *  table, pour un déjeuner en retard. */
+const FIN_DU_MIDI = (HEURE["dejeuner"] ?? 12 * 60 + 30) + 30;
+
 export interface CeSoirVivant {
+  /** Le repas que le bloc propose — le dîner, ou le midi d'aujourd'hui. */
+  repas: RepasVise;
+  /**
+   * Ce qui nourrit déjà ce repas sans rien cuisiner — « le reste de lentilles
+   * corail ». Le bloc le dit, et ne propose de cuisiner que si on le demande.
+   */
+  couvert: string | null;
   jeu: Jeu;
   proposition: PropositionDuSoir;
   /** Le créneau du dîner de ce soir, tel que l'URL de la fiche le nomme. */
@@ -64,20 +77,52 @@ export interface CeSoirVivant {
  * « main qu'on sait fausse » de Workspace#45, obtenue par accident.
  */
 export function useCeSoir(): CeSoirVivant | null {
+  return useRepas("diner");
+}
+
+/**
+ * Le midi d'aujourd'hui, LE MATIN SEULEMENT, et seulement s'il reste à faire.
+ *
+ * L'APP NE PROPOSAIT QUE LE DÎNER, même à 9 h quand le déjeuner était à
+ * préparer. Le matin, « Proposer » ouvre donc sur le midi ; après l'heure de
+ * table, il disparaît et « Ce soir » reprend la tête. Un midi déjà cuisiné ne
+ * se propose plus.
+ */
+export function useCeMidi(): CeSoirVivant | null {
+  const matin = minuteDuJour(new Date()) < FIN_DU_MIDI;
+  const vivant = useRepas("dejeuner", matin);
+  if (!matin || !vivant || vivant.cuisine) return null;
+  return vivant;
+}
+
+function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
   const { catalogue } = useCatalogue();
   const { jeu, cuisines } = useSemaine(catalogue);
-  const proposition = useProposition(jeu);
+  const proposition = useProposition(actif ? jeu : null, repas);
 
   if (!jeu || !proposition || !cuisines || proposition.soir < 0) return null;
   const jour0 = jeu.jours[0]!;
-  const creneau: CleCreneau = { jour: jourISO(jour0.date), repas: "diner" };
+  const iso = jourISO(jour0.date);
+  const creneau: CleCreneau = { jour: iso, repas };
   const choix = jeu.choix[proposition.soir] ?? null;
 
+  // CE QUI NOURRIT DÉJÀ LE MIDI : le reste de la veille mis de côté, ou un
+  // reste du frigo — ce que la ligne « Midi » du cockpit nomme aussi.
+  let couvert: string | null = null;
+  if (repas === "dejeuner") {
+    const de = jeu.deLaVeille?.[proposition.soir] ?? null;
+    const reste = resteDuFrigoAuMidi(jeu.catalogue, jeu.stock, iso);
+    if (choix === RESTE_DE_LA_VEILLE && de) couvert = `le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`;
+    else if (!joue(choix) && reste) couvert = `le reste au frigo — ${nomDuType(reste.type)}`;
+  }
+
   return {
+    repas,
+    couvert,
     jeu,
     proposition,
     creneau,
-    pose: joue(choix) ? choix : null,
+    pose: joue(choix) && choix !== RESTE_DE_LA_VEILLE ? choix : null,
     cuisine: cuisines.has(`${creneau.jour}|${creneau.repas}`),
     lancer: async (plat: string) => {
       // CE QUE LA CARTE DISAIT LÀ PART AVEC LE PLAT : la liste de courses ne
@@ -87,8 +132,11 @@ export function useCeSoir(): CeSoirVivant | null {
       // (T134) : un onglet resté ouvert trois jours posait sur avant-hier.
       // T142 — ET DEMAIN MIDI, quand les boîtes le permettent : le dîner
       // s'agrandit, le déjeuner de demain part sur son reste.
-      const ceSoir = await poserCeSoir(base, jeu.catalogue, plat, c?.ici, new Date(), partsPourDemain(c));
-      aller({ ecran: "cuisiner", creneau: ceSoir });
+      const pose =
+        repas === "dejeuner"
+          ? await poserCeMidi(base, jeu.catalogue, plat, c?.ici, new Date())
+          : await poserCeSoir(base, jeu.catalogue, plat, c?.ici, new Date(), partsPourDemain(c));
+      aller({ ecran: "cuisiner", creneau: pose });
     },
   };
 }
@@ -102,7 +150,7 @@ export function useCeSoir(): CeSoirVivant | null {
  * seule à la minute, et elle n'en a pas besoin : on la lit au moment où l'on
  * ouvre l'écran.
  */
-export function useProposition(jeu: Jeu | null): PropositionDuSoir | null {
+export function useProposition(jeu: Jeu | null, repas: RepasVise = "diner"): PropositionDuSoir | null {
   const savoir = useSavoir(jeu?.catalogue ?? null, jeu);
   const evts = useJournal();
   // CE QUI A ÉTÉ SORTI HIER SOIR a décongelé cette nuit : le « Fait » du geste
@@ -118,17 +166,21 @@ export function useProposition(jeu: Jeu | null): PropositionDuSoir | null {
     const sacs = sacsEnReserve(savoir.rejeu, jeu.catalogue);
     const libres = contenantsLibres(jeu.catalogue.foyer, lotsEnBoites(jeu.catalogue, jeu.stock, maintenant),
       sacs == null ? new Map() : new Map([[SACS, sacs]]));
-    return proposerCeSoir({ jeu, savoir, recents, maintenant, sortis, mange, libres });
-  }, [jeu, savoir, evts, sortis]);
+    return proposerCeSoir({ jeu, savoir, recents, maintenant, sortis, mange, libres, repas });
+  }, [jeu, savoir, evts, sortis, repas]);
 }
 
 /** L'écran, par sa route `#/cuisine/ce-soir`. */
 export function CeSoir() {
   const vivant = useCeSoir();
+  const midi = useCeMidi();
   if (!vivant) return null;
   return (
     <Corps>
-      <BlocDuSoir vivant={vivant} />
+      {midi ? <BlocDuSoir vivant={midi} /> : null}
+      <div style={midi ? { marginTop: "var(--space-6)" } : undefined}>
+        <BlocDuSoir vivant={vivant} />
+      </div>
       <a className="btn btn-ghost btn-block" href={chemin({ ecran: "fil" })} style={{ marginTop: "var(--space-4)" }}>
         Prévoir plusieurs repas
       </a>
@@ -143,8 +195,10 @@ export function CeSoir() {
  * proposer), posé (on le lance, ou on change), libre (la proposition).
  */
 export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
-  const { jeu, proposition, creneau, pose, cuisine, lancer } = vivant;
+  const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert } = vivant;
+  const auMidi = repas === "dejeuner";
   const [plus, setPlus] = useState(false);
+  const [autreChose, setAutreChose] = useState(false);
   // UN DOIGT, UNE ÉCRITURE. Le second tap d'un double-tap tomberait sur le
   // bouton d'une autre carte pendant que la première s'écrit, et poserait un
   // autre plat par-dessus.
@@ -158,20 +212,39 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
   if (cuisine)
     return (
       <>
-        <div className="co-h">Ce soir</div>
-        <p className="co-note">Le dîner de ce soir est fait. Rien à lancer.</p>
+        <div className="co-h">{auMidi ? "Ce midi" : "Ce soir"}</div>
+        <p className="co-note">{auMidi ? "Le déjeuner est fait." : "Le dîner de ce soir est fait."} Rien à lancer.</p>
       </>
+    );
+
+  // UN MIDI DÉJÀ NOURRI PAR UN RESTE se dit en une ligne ; les cartes restent
+  // à un doigt, pour qui préfère cuisiner autre chose.
+  if (couvert && !pose && !autreChose)
+    return (
+      <section aria-label="ce midi">
+        <div className="co-h">Ce midi, {aTable(repas)}</div>
+        <p className="co-note" style={{ margin: "var(--space-1) 0 var(--space-3)" }}>
+          Prévu : {couvert}. Rien à lancer.
+        </p>
+        <button className="btn btn-secondary btn-block" onClick={() => setAutreChose(true)}>
+          Cuisiner autre chose
+        </button>
+      </section>
     );
 
   const platPose = pose ? jeu.plats[pose] : undefined;
   const attend = ceQuiAttend(attendSansASortir(proposition));
-  const sortir = ligneASortir(proposition);
+  // La sortie du congélateur et la fournée sont des gestes de la pause de 15 h :
+  // le bloc du dîner les porte, pas celui du midi.
+  const sortir = auMidi ? "" : ligneASortir(proposition);
   const autres = proposition.plus.slice(0, PLUS);
-  const fournee = proposition.fournee ? ligneDeFournee(proposition.fournee, creneau.jour) : null;
+  const fournee = !auMidi && proposition.fournee ? ligneDeFournee(proposition.fournee, creneau.jour) : null;
 
   return (
-    <section aria-label="ce soir">
-      <div className="co-h">Ce soir, à 18 h</div>
+    <section aria-label={auMidi ? "ce midi" : "ce soir"}>
+      <div className="co-h">
+        {auMidi ? "Ce midi" : "Ce soir"}, {aTable(repas)}
+      </div>
       <p className="co-note" style={{ margin: "var(--space-1) 0 var(--space-3)" }}>
         {chapeau(proposition)}
         {attend ? ` En attente : ${attend}.` : ""}
@@ -224,7 +297,9 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
           <CarteSoir key={c.plat.id} c={c} creneau={creneau} jouer={jouer} enCours={enCours} />
         ))
       ) : (
-        <div className="co-vide">Aucun dîner ne se fait ce soir avec ce qui est là.</div>
+        <div className="co-vide">
+          {auMidi ? "Aucun déjeuner ne se fait avec ce qui est là." : "Aucun dîner ne se fait ce soir avec ce qui est là."}
+        </div>
       )}
 
       {autres.length ? (
@@ -249,6 +324,14 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
       ) : null}
     </section>
   );
+}
+
+/** « à 18 h », « à 12 h 30 » — l'heure de table du repas, `heures.ts`. */
+function aTable(repas: RepasVise): string {
+  const m = HEURE[repas] ?? 18 * 60;
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  return `à ${h} h${mm ? ` ${String(mm).padStart(2, "0")}` : ""}`;
 }
 
 /**

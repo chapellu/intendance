@@ -47,7 +47,7 @@ import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, pa
 import { marque, SEUIL_A_MANGER } from "./axe";
 import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
 import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, suffitAuStock, type Article } from "./ici";
-import { HEURE } from "./heures";
+import { HEURE, heureDe } from "./heures";
 import type { Jeu } from "./jeu";
 import { deSaison, saisonDuPlat } from "./saisons";
 import { contexte } from "./journal";
@@ -338,6 +338,9 @@ export interface CarteDuSoir {
   score: number;
   /** T142 — ce que demain midi peut prendre à ce plat, boîtes comprises. */
   midi: MidiDeDemain;
+  /** L'heure du repas visé, en minutes — 18 h pour le dîner, 12 h 30 au
+   *  midi. Absente : le dîner. */
+  table?: number;
 }
 
 /** Un lot à sortir ce soir pour demain, et le plat qui le mangerait. */
@@ -349,8 +352,11 @@ export interface ASortir {
 }
 
 export interface PropositionDuSoir {
-  /** L'index du dîner de ce soir dans `jeu.creneaux`, -1 s'il n'existe pas. */
+  /** L'index du repas visé (le dîner de ce soir, ou le déjeuner d'aujourd'hui)
+   *  dans `jeu.creneaux`, -1 s'il n'existe pas. */
   soir: number;
+  /** Le repas visé — `diner` sauf quand on propose le midi. */
+  repas?: RepasVise;
   jourDeCourses: boolean;
   /** Trois ou quatre plats, dans l'ordre. */
   cartes: CarteDuSoir[];
@@ -378,8 +384,18 @@ export interface PropositionDuSoir {
   dejeuner: DejeunerDuStock | null;
 }
 
+/** Les deux repas qu'on cuisine : le midi d'aujourd'hui, ou le dîner. */
+export type RepasVise = "dejeuner" | "diner";
+
 export interface EntreeDuSoir {
   jeu: Jeu;
+  /**
+   * LE MIDI AUSSI, QUAND IL FAUT LE FAIRE. Le matin, si le dîner d'hier n'a rien
+   * laissé, la question est la même qu'à 15 h — « qu'est-ce que je lance avec
+   * ce qui est là ? » — pour 12 h 30. Le classement ne change pas ; seuls le
+   * créneau et l'heure de table changent. Par défaut, le dîner.
+   */
+  repas?: RepasVise;
   savoir: Savoir;
   /** Les plats cuisinés ces `JOURS_DE_VARIETE` derniers jours. */
   recents: ReadonlySet<string>;
@@ -468,8 +484,8 @@ export function sansLuiPasDePlat(catalogue: Catalogue) {
 }
 
 /** Le dîner de ce soir — le premier jour de la fenêtre glissante. */
-export const soirDe = (jeu: Jeu): number =>
-  jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === "diner");
+export const soirDe = (jeu: Jeu, repas: RepasVise = "diner"): number =>
+  jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === repas);
 
 /**
  * Un plat qui ne fait que finir un reste — « Reste réchauffé ».
@@ -558,10 +574,12 @@ function presseLeLot(depot: Depot, l: LigneDepot, date: Date, congelo: PressionD
 export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const { jeu, savoir, recents, maintenant } = e;
   const catalogue = jeu.catalogue;
-  const soir = soirDe(jeu);
+  const repas = e.repas ?? "diner";
+  const auMidi = repas === "dejeuner";
+  const soir = soirDe(jeu, repas);
   const jour0 = jeu.jours[0];
   const jourDeCourses = !!jour0 && (e.joursDeCourses ?? JOURS_DE_COURSES).includes(jour0.nom);
-  if (soir < 0 || !jour0) return { soir, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   const choix = [...jeu.choix];
   choix[soir] = null;
@@ -574,7 +592,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     aDecongelerLaVeille(catalogue, l) && !sortis.has(l.type);
   const ceSoir: Jeu = { ...jeu, stock: jeu.stock.filter((l) => !bloque(l)) };
   const comp = comptoir(ceSoir, choix, soir, savoir);
-  if (!comp) return { soir, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (!comp) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   // T147 — CE QUI ATTEND EST CE QUI EST LÀ : la table `stock` (cuisiné au
   // journal, ou relevé à la main), rien d'autre. `calculer(jeu, choix)` range
@@ -590,7 +608,8 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   // T155 — ce que le frigo tiendra encore demain midi : le dîner ne s'agrandit
   // que du reste (`midiDeDemain`).
   const auFrigo = partsAuFrigoDemain(catalogue, jeu.stock, maintenant);
-  const fenetre = heureDuDiner() - minuteDuJour(maintenant);
+  const table = auMidi ? heureDe("dejeuner") : heureDuDiner();
+  const fenetre = table - minuteDuJour(maintenant);
   const mois = maintenant.getMonth() + 1;
 
   // CE QUI ATTEND, pour le cockpit : le dépôt tel qu'il est AVANT ce soir,
@@ -717,7 +736,9 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
       pret: minuteDuJour(maintenant) + duree,
       recent,
       score: Math.round(score * 10) / 10,
-      midi: midiDeDemain(jeu, p, e.libres, auFrigo),
+      // Le midi d'aujourd'hui ne s'agrandit pas pour demain midi.
+      midi: auMidi ? { etat: "non" } : midiDeDemain(jeu, p, e.libres, auFrigo),
+      table,
     });
   }
 
@@ -766,7 +787,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const fournee = fourneeAProposer(catalogue, jeu.stock, fruitsMurs(catalogue, savoir.rejeu, iso), ici,
     new Set([...recents, ...savoir.cuisinesRecemment]), jourDeCourses,
     fruitsAuDelaDuGouter(catalogue, savoir.rejeu, gouters));
-  return { soir, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
+  return { soir, repas, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
     dejeuner: dejeunerDuStock(catalogue, ici, mois) };
 }
 

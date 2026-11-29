@@ -760,3 +760,28 @@ describe("T186 — un ingrédient facultatif ne coûte pas le dîner", () => {
   });
 
 });
+
+describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
+  const MATIN = new Date("2026-10-19T09:00:00");
+  const jour = iso(MATIN);
+  const rejeu = rejouer(catalogue, [fondRentre(veille(MATIN))], contexte(catalogue), jour);
+  const jeu = creerJeu(catalogue, 7, MATIN);
+  jeu.stock = [];
+  jeu.gardeManger = jeu.gardeManger.filter((id) => rejeu.parIngredient.has(id));
+  const savoir: Savoir = { rejeu, passe: PASSE_VIDE, cuisinesRecemment: new Set(), planchers: [] };
+  const p = proposerCeSoir({ jeu, savoir, recents: new Set(), maintenant: MATIN, sortis: new Set(), repas: "dejeuner" });
+
+  test("le créneau visé est le déjeuner d'aujourd'hui", () => {
+    expect(p.repas).toBe("dejeuner");
+    expect(jeu.creneaux[p.soir]).toMatchObject({ jour: 0, repas: "dejeuner" });
+  });
+
+  test("des plats qui se font sans rien acheter, prêts pour 12 h 30, sans agrandir pour demain", () => {
+    expect(p.cartes.length).toBeGreaterThan(0);
+    expect(p.cartes[0]!.manque).toEqual([]);
+    for (const c of p.cartes) {
+      expect(c.table).toBe(12 * 60 + 30);
+      expect(c.midi.etat).toBe("non");
+    }
+  });
+});

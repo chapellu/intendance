@@ -133,7 +133,7 @@ export function ligneHeure(c: CarteDuSoir): string {
   const devant = `${duree(c.horaire.actif)} devant le feu`;
   if (!c.tient) return `prêt vers ${hhmm(c.pret)} · ${devant}`;
   const total = c.parRattrapage ? c.horaire.rattrape : c.horaire.total;
-  const avant = `à lancer avant ${hhmm(heureDuDiner() - total)}`;
+  const avant = `à lancer avant ${hhmm((c.table ?? heureDuDiner()) - total)}`;
   return c.parRattrapage ? `${avant}, trempage rattrapé · ${devant}` : `${avant} · ${devant}`;
 }
 
