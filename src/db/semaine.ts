@@ -149,6 +149,26 @@ export async function poserCeSoir(
   return { jour: cle.split("|")[0]!, repas: "diner" };
 }
 
+/**
+ * « Je lance ça » pour LE MIDI D'AUJOURD'HUI — le même geste que `poserCeSoir`,
+ * sur le déjeuner. Rien ne s'agrandit pour demain : le midi ne nourrit pas le
+ * midi suivant.
+ */
+export async function poserCeMidi(
+  base: Base,
+  catalogue: Catalogue,
+  plat: string,
+  ici?: readonly string[],
+  maintenant: Date = new Date(),
+): Promise<{ jour: string; repas: "dejeuner" }> {
+  const frais = creerJeu(catalogue, 7, maintenant);
+  const i = frais.creneaux.findIndex((c) => c.jour === 0 && c.repas === "dejeuner");
+  const cle = cleDuCreneau(frais, i);
+  if (i < 0 || !cle) throw new RangeError("pas de déjeuner aujourd'hui dans la fenêtre");
+  await poser(base, frais, i, plat, ici);
+  return { jour: cle.split("|")[0]!, repas: "dejeuner" };
+}
+
 /** Règle les parts d'un créneau. `null` remet le créneau aux parts du foyer —
  *  ce n'est pas « zéro part », c'est « comme d'habitude ». */
 export async function reglerParts(
