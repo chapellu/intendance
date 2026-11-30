@@ -51,7 +51,6 @@ recipe:
     - {id: poulet-cuit, name: poulet rôti, qty: 200, unit: g, from_accepts: true}
     - {id: tomme-savoie, name: "fromage à pâte dure au choix : tomme de chèvre, Etorki, Cantal, Beaufort", qty: 80, unit: g}
     - {id: olives-noires, name: olives, qty: 10, unit: pièce}
-    - {id: capres, name: câpres, qty: 1, unit: c. à s.}
     - {id: origan, name: origan, qty: 1, unit: pincée}
     - {id: piment-espelette, name: "piment d'Espelette, facultatif", qty: 1, unit: pincée, seasoning: true}
 
@@ -63,8 +62,8 @@ recipe:
       time_min: 1
       attended: false
     - id: garnir-pizza
-      uses: [pate-a-pizza, ratatouille, poulet-cuit, tomme-savoie, olives-noires, capres]
-      action: "Étaler la pâte en disque d'environ 25 cm sur un papier huilé et fariné, puis garnir de ratatouille, poulet en morceaux, olives, câpres et fromage"
+      uses: [pate-a-pizza, ratatouille, poulet-cuit, tomme-savoie, olives-noires]
+      action: "Étaler la pâte en disque d'environ 25 cm sur un papier huilé et fariné, puis garnir de ratatouille, poulet en morceaux, olives et fromage"
       needs: []
       time_min: 8
     - id: saupoudrer-pizza

@@ -5,7 +5,8 @@
 #
 # UN PESTO D'HIVER : feuilles de chou noir toscan blanchies 5 min, mixées avec
 # noix, ail, parmesan et huile. L'eau de blanchiment cuit les pâtes. Sans
-# lactose : six filets d'anchois à la place du parmesan.
+# lactose, le livre met six filets d'anchois à la place du parmesan ; la
+# variante n'est pas saisie, le foyer ne mange pas d'anchois.
 
 recipe:
   id: pates-pesto-cavolo-nero
@@ -43,8 +44,6 @@ recipe:
       name: parmesan
       qty: 85
       unit: g
-      subs:
-        - {id: anchois, name: 6 filets d'anchois, note: "version sans lactose", ratio: 0.3}
     - {id: huile-olive, name: huile d'olive, qty: 4, unit: c. à s.}
     - {id: pates, name: pâtes au choix, qty: 350, unit: g}
     - {id: sel, name: sel, qty: 2, unit: pincée, seasoning: true}

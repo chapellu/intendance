@@ -46,7 +46,6 @@ recipe:
     - {id: cebette, name: "cébettes", qty: 3, unit: pièce}
     - {id: oeufs, name: "œufs durs", qty: 6, unit: pièce}
     - {id: thon-boite, name: "thon", qty: 400, unit: g}
-    - {id: anchois, name: "filets d'anchois", qty: 18, unit: pièce}
     - {id: vinaigre, name: "vinaigre", qty: 2, unit: c. à s.}
     - {id: olives-noires, name: "olives noires dénoyautées", qty: 40, unit: g, optional: true}
 
@@ -79,9 +78,9 @@ recipe:
       time_min: 15
       parallel_with: cuire
     - id: garnir
-      action: "Découper un chapeau aux deux tiers des pains et les évider sans percer ; garnir de légumes, œufs, thon et anchois, saler, huiler, vinaigrer"
+      action: "Découper un chapeau aux deux tiers des pains et les évider sans percer ; garnir de légumes, œufs et thon, saler, huiler, vinaigrer"
       needs: []
-      uses: [thon-boite, anchois, huile-olive, vinaigre, olives-noires]
+      uses: [thon-boite, huile-olive, vinaigre, olives-noires]
       time_min: 12
       attente_min: 720
       attente_raison: "une nuit au frais, emballés"
