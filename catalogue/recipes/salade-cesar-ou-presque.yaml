@@ -51,7 +51,6 @@ recipe:
     - {id: huile-olive, name: huile d'olive, qty: 2, unit: c. à s.}
     - {id: citron, name: citron, qty: 1, unit: pièce}
     - {id: moutarde, name: moutarde, qty: 1, unit: c. à c.}
-    - {id: anchois, name: "filets d'anchois, à la place de la sauce Worcestershire", qty: 2, unit: pièce}
     - {id: sel, name: sel, qty: 1, unit: pincée, seasoning: true}
 
   steps:
@@ -75,8 +74,8 @@ recipe:
       needs: []
       time_min: 5
     - id: sauce-cesar
-      uses: [huile-olive, citron, moutarde, anchois, sel]
-      action: "Mélanger huile, jus de citron, moutarde, anchois hachés très fin et sel, puis verser dans un petit flacon qui ferme bien"
+      uses: [huile-olive, citron, moutarde, sel]
+      action: "Mélanger huile, jus de citron, moutarde et sel, puis verser dans un petit flacon qui ferme bien"
       astuce: "La sauce ne rejoint la salade qu'au moment de manger."
       needs: []
       time_min: 3

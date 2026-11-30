@@ -227,4 +227,4 @@ equivalences:
       - {id: pain-levain-congele, nom: "pain au levain du congélateur", ratio: 1}
   tomme-savoie:
     par:
-      - {id: cantal, nom: "cantal", ratio: 1}
+      - {id: comte, nom: "comté", ratio: 1}

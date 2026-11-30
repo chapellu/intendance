@@ -47,7 +47,7 @@ recipe:
     - {id: ail, name: ail, qty: 1, unit: gousse}
     - {id: oignon-rouge, name: gros oignon rouge, qty: 1, unit: pièce}
     - {id: oeufs, name: œufs, qty: 2, unit: pièce}
-    - {id: cantal, name: cantal entre-deux, qty: 140, unit: g}
+    - {id: comte, name: comté, qty: 140, unit: g}
     - {id: persil, name: quelques brins de persil, qty: 4, unit: brin}
     - {id: farine-complete, name: farine complète ou semi-complète, qty: 100, unit: g}
     - {id: huile-olive, name: un peu d'huile d'olive pour le moule, qty: 1, unit: c. à s.}
@@ -79,9 +79,9 @@ recipe:
       time_min: 12
       attended: false
     - id: farce
-      action: "Pendant ce temps : couper le rôti en petits morceaux et le hacher avec le jambon, le cantal, l'ail, le persil et l'oignon"
+      action: "Pendant ce temps : couper le rôti en petits morceaux et le hacher avec le jambon, le comté, l'ail, le persil et l'oignon"
       needs: [chop-coarse]
-      uses: [roti-porc, jambon, cantal, ail, persil, oignon-rouge]
+      uses: [roti-porc, jambon, comte, ail, persil, oignon-rouge]
       time_min: 15
       parallel_with: blanchir
     - id: lier

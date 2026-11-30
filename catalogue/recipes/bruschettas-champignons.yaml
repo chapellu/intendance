@@ -50,7 +50,7 @@ recipe:
       qty: 6
       unit: pièce
       subs:
-        - {name: "thon au naturel bien égoutté (200 g), avec une persillade et quelques câpres", note: "la variante au thon de l'autrice"}
+        - {name: "thon au naturel bien égoutté (200 g), avec une persillade", note: "la variante au thon de l'autrice"}
     - {id: origan, name: "origan, sarriette ou marjolaine (quelques brins, ou 1 c. à c. séchée)", qty: 1, unit: c. à c., subs: [{id: sarriette, name: "sarriette fraîche", ratio: 1.0}]}
     - {id: huile-olive, name: huile d'olive, qty: 3, unit: c. à s.}
     - {id: olives-noires, name: quelques olives noires, qty: 12, unit: pièce, optional: true}

@@ -10,7 +10,7 @@
 
 recipe:
   id: courge-buttercup-rotie-cantal-noix
-  title: Courge buttercup rôtie aux noix, cantal et lard fumé
+  title: Courge buttercup rôtie aux noix, comté et lard fumé
   format: gratin
   lang: fr
   source:
@@ -43,7 +43,7 @@ recipe:
       qty: 100
       unit: g
       subs: [{id: jambon-cru, name: "jambon fumé de montagne (speck)", ratio: 1.0}]
-    - {id: cantal, name: cantal entre-deux, qty: 100, unit: g}
+    - {id: comte, name: comté, qty: 100, unit: g}
     - {id: oignon, name: oignon, qty: 1, unit: pièce}
     - {id: noix, name: cerneaux de noix fraîchement cassées, qty: 100, unit: g}
     - {id: huile-olive, name: huile d'olive, qty: 4, unit: c. à s.}
@@ -56,9 +56,9 @@ recipe:
 
   steps:
     - id: tailler
-      action: "Préchauffer le four à 180 °C ; ouvrir la courge, l'épépiner et la couper en croissants ; tailler le lard en gros lardons et l'oignon en dés, râper le cantal"
+      action: "Préchauffer le four à 180 °C ; ouvrir la courge, l'épépiner et la couper en croissants ; tailler le lard en gros lardons et l'oignon en dés, râper le comté"
       needs: [chop-coarse]
-      uses: [courge, lardons, oignon, cantal]
+      uses: [courge, lardons, oignon, comte]
       time_min: 8
     - id: brasser
       action: "Rincer les tomates pelées, les couper en morceaux et tout brasser dans un saladier avec les noix, l'huile, l'origan et le poivre"

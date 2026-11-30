@@ -48,7 +48,6 @@ recipe:
     - {id: viande-pot-au-feu, name: bœuf de pot-au-feu, qty: 125, unit: g, from_accepts: true}
     - {id: legumes-pot-au-feu, name: "légumes et pommes de terre de pot-au-feu, idéalement des pommes de terre nouvelles", qty: 400, unit: g, from_accepts: true}
     - {id: persil, name: persil, qty: 1, unit: petit bouquet, optional: true}
-    - {id: capres, name: câpres, qty: 2, unit: c. à s.}
     - {id: huile-olive, name: huile d'olive, qty: 2, unit: c. à s.}
     - {id: vinaigre, name: vinaigre de vin, qty: 2, unit: c. à s.}
     - {id: moutarde, name: moutarde, qty: 1, unit: c. à s.}
@@ -62,8 +61,8 @@ recipe:
       needs: []
       time_min: 5
     - id: sauce-au-persil
-      uses: [persil, capres, huile-olive, vinaigre, moutarde, poivre]
-      action: "Hacher le persil avec les câpres, l'huile, le vinaigre, la moutarde et le poivre"
+      uses: [persil, huile-olive, vinaigre, moutarde, poivre]
+      action: "Hacher le persil avec l'huile, le vinaigre, la moutarde et le poivre"
       needs: [chop-coarse]
       time_min: 3
     - id: saler-salade-paf
@@ -88,6 +87,6 @@ recipe:
   plan_b:
     - swap:
         step: sauce-au-persil
-        action: "Ciseler le persil aux ciseaux et ajouter les câpres entières, pour ne pas salir le mixeur"
+        action: "Ciseler le persil aux ciseaux, pour ne pas salir le mixeur"
         saves_min: 1
       effect: "variante donnée par l'autrice — même sauce, moins de vaisselle"

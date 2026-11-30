@@ -41,7 +41,6 @@ recipe:
     - {id: oignon, name: oignons, qty: 4, unit: pièce}
     - {id: huile-olive, ref: huile-garniture, name: huile d'olive (garniture), qty: 4, unit: c. à s.}
     - {id: sel, ref: sel-garniture, name: sel, qty: 1, unit: pincée, seasoning: true}
-    - {id: anchois, name: filets d'anchois, qty: 6, unit: pièce}
     - {id: olives-noires, name: olives noires, qty: 7, unit: pièce}
     - {id: origan, name: origan séché (c. à c. rase), qty: 1, unit: c. à c., seasoning: true}
     - {id: thym-frais, name: thym frais, qty: 2, unit: brin, optional: true}
@@ -72,9 +71,9 @@ recipe:
       uses: []
       time_min: 5
     - id: garnir
-      action: "Couvrir des légumes confits, disposer olives et anchois en rosace, parsemer d'origan et de thym"
+      action: "Couvrir des légumes confits, disposer les olives en rosace, parsemer d'origan et de thym"
       needs: []
-      uses: [anchois, olives-noires, origan, thym-frais]
+      uses: [olives-noires, origan, thym-frais]
       time_min: 4
       kid: {age_min_months: 30, task: "poser les olives en rosace"}
     - id: cuire
