@@ -45,9 +45,9 @@
 
 import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
 import { marque, SEUIL_A_MANGER } from "./axe";
-import { Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
+import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
 import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, suffitAuStock, type Article } from "./ici";
-import { HEURE } from "./heures";
+import { HEURE, heureDe } from "./heures";
 import type { Jeu } from "./jeu";
 import { deSaison, saisonDuPlat } from "./saisons";
 import { contexte } from "./journal";
@@ -94,6 +94,14 @@ export const JOURS_DE_VARIETE = 3;
  * coûtent la même chose ce soir.
  */
 export const POIDS = {
+  /** T198 — le plat range au congélateur ce qui y est déjà (un bouillon, le même
+   *  reste) : le refaire remplit un sac de plus au lieu d'en vider un. */
+  dejaAuCongelo: -4,
+  /** T198 — viande ou poisson, quand les `JOURS_SANS_ANIMAL` derniers soirs n'en
+   *  ont pas eu. L'année simulée du 24/11 : 13 dîners de viande et 16 de
+   *  poisson pour 137 de légumineuses — « la viande et le poisson ne sont
+   *  jamais proposés ». Pas une conversion : un retour dans la rotation. */
+  viandePoisson: 3,
   /** Mangé il y a moins de trois jours. Un malus, pas un filtre : le foyer
    *  répète ses plats, et un plat d'avant-hier vaut mieux que pas de dîner. */
   recent: -6,
@@ -127,7 +135,10 @@ export const POIDS = {
 } as const;
 
 /** T135 — la mémoire longue de la rotation. */
-export const JOURS_DE_ROTATION = 14;
+export const JOURS_DE_ROTATION = 21;
+/** T198 — sans viande ni poisson depuis ce nombre de soirs, ils remontent. */
+export const JOURS_SANS_ANIMAL = 3;
+const ANIMALES = new Set(["viande-blanche", "viande-rouge", "poisson"]);
 export const JOURS_DE_FORMAT = 2;
 export const JOURS_D_OUBLI = 30;
 
@@ -327,6 +338,9 @@ export interface CarteDuSoir {
   score: number;
   /** T142 — ce que demain midi peut prendre à ce plat, boîtes comprises. */
   midi: MidiDeDemain;
+  /** L'heure du repas visé, en minutes — 18 h pour le dîner, 12 h 30 au
+   *  midi. Absente : le dîner. */
+  table?: number;
 }
 
 /** Un lot à sortir ce soir pour demain, et le plat qui le mangerait. */
@@ -338,8 +352,11 @@ export interface ASortir {
 }
 
 export interface PropositionDuSoir {
-  /** L'index du dîner de ce soir dans `jeu.creneaux`, -1 s'il n'existe pas. */
+  /** L'index du repas visé (le dîner de ce soir, ou le déjeuner d'aujourd'hui)
+   *  dans `jeu.creneaux`, -1 s'il n'existe pas. */
   soir: number;
+  /** Le repas visé — `diner` sauf quand on propose le midi. */
+  repas?: RepasVise;
   jourDeCourses: boolean;
   /** Trois ou quatre plats, dans l'ordre. */
   cartes: CarteDuSoir[];
@@ -367,8 +384,18 @@ export interface PropositionDuSoir {
   dejeuner: DejeunerDuStock | null;
 }
 
+/** Les deux repas qu'on cuisine : le midi d'aujourd'hui, ou le dîner. */
+export type RepasVise = "dejeuner" | "diner";
+
 export interface EntreeDuSoir {
   jeu: Jeu;
+  /**
+   * LE MIDI AUSSI, QUAND IL FAUT LE FAIRE. Le matin, si le dîner d'hier n'a rien
+   * laissé, la question est la même qu'à 15 h — « qu'est-ce que je lance avec
+   * ce qui est là ? » — pour 12 h 30. Le classement ne change pas ; seuls le
+   * créneau et l'heure de table changent. Par défaut, le dîner.
+   */
+  repas?: RepasVise;
   savoir: Savoir;
   /** Les plats cuisinés ces `JOURS_DE_VARIETE` derniers jours. */
   recents: ReadonlySet<string>;
@@ -457,8 +484,8 @@ export function sansLuiPasDePlat(catalogue: Catalogue) {
 }
 
 /** Le dîner de ce soir — le premier jour de la fenêtre glissante. */
-export const soirDe = (jeu: Jeu): number =>
-  jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === "diner");
+export const soirDe = (jeu: Jeu, repas: RepasVise = "diner"): number =>
+  jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === repas);
 
 /**
  * Un plat qui ne fait que finir un reste — « Reste réchauffé ».
@@ -485,12 +512,48 @@ function lotMange(depot: Depot, l: LigneDepot, date: Date): LotMange {
 }
 
 /**
+ * Au-delà de ces repas de restes au congélateur, le plus ancien presse — T198.
+ *
+ * L'ANNÉE SIMULÉE (24/11) : un reste congelé ne pressait qu'à mi-vie, 45 jours.
+ * Chaque dîner en rangeait un ou deux, et le congélateur montait à 65 repas
+ * au printemps — les vingt sacs pris, « Boîtes pleines » un soir sur deux, et
+ * 78 restes jetés à 90 jours. Une cuisine au par tient un congélateur qui
+ * TOURNE : passé une semaine de dîners d'avance, le plus ancien sort d'abord.
+ */
+export const CONGELO_CHARGE = 6;
+
+interface PressionDuCongelo {
+  /** Sortis hier soir (le geste du cockpit) : au frigo depuis, à finir ce soir. */
+  sortis: ReadonlySet<string>;
+  /** Le plus ancien reste du congélateur quand il dépasse `CONGELO_CHARGE`. */
+  plusAncien: LigneDepot | null;
+}
+const PAS_DE_PRESSION: PressionDuCongelo = { sortis: new Set(), plusAncien: null };
+
+/** Le reste le plus ancien du congélateur, s'il y en a plus de `CONGELO_CHARGE`
+ *  repas. Les goûters et le pain des routines n'en sont pas : ils ont leur
+ *  propre compte (`gouterAuCongelo`, `PLAFOND_GOUTERS`). */
+function plusAncienSiCharge(lignes: readonly LigneDepot[], routine: ReadonlySet<string>): LigneDepot | null {
+  const restes = lignes
+    .filter((l) => l.location === "congelo" && l.kind === "reste-plat" && !routine.has(l.type))
+    .sort((a, b) => (a.born?.getTime() ?? 0) - (b.born?.getTime() ?? 0));
+  const repas = restes.reduce((n, l) => n + bandRepas(l.band), 0);
+  return repas > CONGELO_CHARGE ? restes[0] ?? null : null;
+}
+
+/**
  * Ce qui presse dans le dépôt, et ce qui attend : un reste au frigo presse
  * toujours (il a une horloge de quelques jours et il est déjà cuisiné) ; un lot
  * qui a franchi la moitié de sa vie presse ; le reste attend.
  */
-function presseLeLot(depot: Depot, l: LigneDepot, date: Date): boolean {
-  if (l.location === "congelo") return marque(depot.vie(l, date)?.fraction ?? null) !== "";
+function presseLeLot(depot: Depot, l: LigneDepot, date: Date, congelo: PressionDuCongelo = PAS_DE_PRESSION): boolean {
+  if (l.location === "congelo") {
+    // T198 — SORTI HIER SOIR, IL A DÉGELÉ : il ne retourne pas au congélateur.
+    if (congelo.sortis.has(l.type)) return true;
+    // T198 — LE CONGÉLATEUR SE CHARGE : le plus ancien reste passe devant.
+    if (congelo.plusAncien?.type === l.type) return true;
+    return marque(depot.vie(l, date)?.fraction ?? null) !== "";
+  }
   if (l.kind === "reste-plat") return true;
   return (depot.vie(l, date)?.fraction ?? 0) >= SEUIL_A_MANGER;
 }
@@ -511,10 +574,12 @@ function presseLeLot(depot: Depot, l: LigneDepot, date: Date): boolean {
 export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const { jeu, savoir, recents, maintenant } = e;
   const catalogue = jeu.catalogue;
-  const soir = soirDe(jeu);
+  const repas = e.repas ?? "diner";
+  const auMidi = repas === "dejeuner";
+  const soir = soirDe(jeu, repas);
   const jour0 = jeu.jours[0];
   const jourDeCourses = !!jour0 && (e.joursDeCourses ?? JOURS_DE_COURSES).includes(jour0.nom);
-  if (soir < 0 || !jour0) return { soir, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   const choix = [...jeu.choix];
   choix[soir] = null;
@@ -527,7 +592,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     aDecongelerLaVeille(catalogue, l) && !sortis.has(l.type);
   const ceSoir: Jeu = { ...jeu, stock: jeu.stock.filter((l) => !bloque(l)) };
   const comp = comptoir(ceSoir, choix, soir, savoir);
-  if (!comp) return { soir, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (!comp) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   // T147 — CE QUI ATTEND EST CE QUI EST LÀ : la table `stock` (cuisiné au
   // journal, ou relevé à la main), rien d'autre. `calculer(jeu, choix)` range
@@ -543,16 +608,26 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   // T155 — ce que le frigo tiendra encore demain midi : le dîner ne s'agrandit
   // que du reste (`midiDeDemain`).
   const auFrigo = partsAuFrigoDemain(catalogue, jeu.stock, maintenant);
-  const fenetre = heureDuDiner() - minuteDuJour(maintenant);
+  const table = auMidi ? heureDe("dejeuner") : heureDuDiner();
+  const fenetre = table - minuteDuJour(maintenant);
   const mois = maintenant.getMonth() + 1;
 
   // CE QUI ATTEND, pour le cockpit : le dépôt tel qu'il est AVANT ce soir,
   // vivant, du plus pressé au moins. Un lot périmé ne s'y dit pas — c'est la
   // tâche « à jeter » de T103 qui le porte.
   const vivants = depot.lignes.filter((l) => !l.epuise && !depot.perime(l, date));
+  const routine = new Set(catalogue.creneaux.routines?.liste.flatMap((r) => r.duDepot?.types ?? []) ?? []);
+  // T198 — viande ou poisson ces derniers soirs ?
+  const animalRecent = (e.mange ?? []).some((m) => {
+    const d = ecart(m.jour, isoLocal(maintenant));
+    if (d <= 0 || d > JOURS_SANS_ANIMAL) return false;
+    return ANIMALES.has(catalogue.plats.find((x) => x.id === m.plat)?.apports.proteine ?? "");
+  });
+  const auCongelo = new Set(vivants.filter((l) => l.location === "congelo").map((l) => l.type));
+  const pression: PressionDuCongelo = { sortis, plusAncien: plusAncienSiCharge(vivants, routine) };
   const attend = vivants
     .filter((l) => l.kind === "reste-plat" || l.kind === "base")
-    .map((l) => ({ l, presse: presseLeLot(depot, l, date), f: depot.vie(l, date)?.fraction ?? 0 }))
+    .map((l) => ({ l, presse: presseLeLot(depot, l, date, pression), f: depot.vie(l, date)?.fraction ?? 0 }))
     .sort((a, b) => Number(b.presse) - Number(a.presse) || b.f - a.f)
     .map((x) => lotMange(depot, x.l, date));
 
@@ -604,7 +679,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
       }
       const l = lotDe(a.id);
       if (!l) continue;
-      if (!presse && presseLeLot(depot, l, date)) presse = lotMange(depot, l, date);
+      if (!presse && presseLeLot(depot, l, date, pression)) presse = lotMange(depot, l, date);
       else if (!attendIci) attendIci = lotMange(depot, l, date);
     }
 
@@ -623,6 +698,8 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
 
     let score = 0;
     if (recent) score += POIDS.recent;
+    if (p.emits.some((x) => x.congelo && auCongelo.has(x.type))) score += POIDS.dejaAuCongelo;
+    if (ANIMALES.has(p.apports.proteine ?? "") && !animalRecent) score += POIDS.viandePoisson;
     if (attendIci && !presse) score += POIDS.attend;
     if (p.apports.proteine === "legumineuse" || p.apports.feculent === "legumineuse")
       score += POIDS.legumineuse;
@@ -659,7 +736,9 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
       pret: minuteDuJour(maintenant) + duree,
       recent,
       score: Math.round(score * 10) / 10,
-      midi: midiDeDemain(jeu, p, e.libres, auFrigo),
+      // Le midi d'aujourd'hui ne s'agrandit pas pour demain midi.
+      midi: auMidi ? { etat: "non" } : midiDeDemain(jeu, p, e.libres, auFrigo),
+      table,
     });
   }
 
@@ -708,7 +787,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const fournee = fourneeAProposer(catalogue, jeu.stock, fruitsMurs(catalogue, savoir.rejeu, iso), ici,
     new Set([...recents, ...savoir.cuisinesRecemment]), jourDeCourses,
     fruitsAuDelaDuGouter(catalogue, savoir.rejeu, gouters));
-  return { soir, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
+  return { soir, repas, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
     dejeuner: dejeunerDuStock(catalogue, ici, mois) };
 }
 

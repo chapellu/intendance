@@ -15,7 +15,7 @@ import { lireCatalogue } from "./catalogue";
 import { creerJeu } from "./jeu";
 import { contenuDUnite, contexte, rejouer, retirer, type Evenement } from "./journal";
 import { proposerCeSoir } from "./pause";
-import { minimumsDuFond, sousLeurPlancher } from "./plancherGardeManger";
+import { fruitsDeLaSemaine, minimumsDuFond, sousLeurPlancher } from "./plancherGardeManger";
 import { PASSE_VIDE } from "./questions";
 import type { Savoir } from "./scoring";
 import type { Catalogue, Plat } from "./types";
@@ -44,28 +44,31 @@ const fondRentre: Evenement = {
 const cuisson = (plat: string, n: number): Evenement[] =>
   Array.from({ length: n }, (_, i) => ({
     sorte: "cuisine" as const, jour: jourAvant(29 - i), saisi: jourAvant(29 - i), maj: 2 + i,
-    repas: "diner" as const, plat, parts: 4,
+    repas: "diner" as const, plat, parts: 5,
   }));
 
 function apres(n: number) {
-  const rejeu = rejouer(catalogue, [fondRentre, ...cuisson("hachis-parmentier-lentilles", n)], ctx, jourAvant(0));
+  const rejeu = rejouer(catalogue, [fondRentre, ...cuisson("lentilles-paysanne", n)], ctx, jourAvant(0));
   const jeu = creerJeu(catalogue, 7, LUNDI);
   jeu.stock = [];
   // L'intersection de #32, telle que `hydraterGardeManger` la fait.
   jeu.gardeManger = jeu.gardeManger.filter((id) => rejeu.parIngredient.has(id));
   const savoir: Savoir = { rejeu, passe: PASSE_VIDE, cuisinesRecemment: new Set(), planchers: [] };
   const p = proposerCeSoir({ jeu, savoir, recents: new Set(), maintenant: LUNDI, sortis: new Set() });
-  const carte = [...p.cartes, ...p.plus].find((c) => c.plat.id === "hachis-parmentier-lentilles");
+  const carte = [...p.cartes, ...p.plus].find((c) => c.plat.id === "lentilles-paysanne");
   return { rejeu, jeu, carte, liste: sousLeurPlancher(catalogue, rejeu, planchers) };
 }
 
 describe("T134 — cuisiner un plat du fond le consomme, et la liste le recharge", () => {
-  test("le fond juste rentré : aucune ligne de plancher, et le hachis ne demande pas de lentilles", () => {
+  test("le fond juste rentré : aucune ligne de plancher, et les lentilles à la paysanne n'en demandent pas", () => {
     const { liste, carte } = apres(0);
     expect(liste.map((l) => l.ingredient)).not.toContain("lentilles-seches");
     expect(carte?.manque.map((a) => a.id) ?? []).not.toContain("lentilles-seches");
   });
 
+  // T197 — le hachis de lentilles (recette rédigée pour ce dépôt) est retiré ;
+  // les lentilles à la paysanne de l'autrice prennent les mêmes 250 g pour
+  // cinq parts, cuisinées entières.
   // T135 — 200 g par hachis (250 g pour 5 parts, cuisiné pour 4). T142 : le
   // fond rentrait trois sachets de 500 g.
   // T152 — 250 g : le hachis se garde, il se cuisine en lot entier (la fiche
@@ -74,14 +77,14 @@ describe("T134 — cuisiner un plat du fond le consomme, et la liste le recharge
   // T150 — L'ENTAME COMPTE À SA FRACTION : sous un plancher d'un sachet, la
   // liste en demande dès qu'il est entamé — avant, le sachet entamé valait un
   // sachet plein, et elle attendait qu'il soit vide.
-  test("un hachis (250 g) : un demi-sachet, la liste dit « pour le fond »", () => {
+  test("un plat de lentilles (250 g) : un demi-sachet, la liste dit « pour le fond »", () => {
     const { liste } = apres(1);
     const l = liste.find((x) => x.ingredient === "lentilles-seches");
     expect(l).toMatchObject({ a: 0.5, niveau: 1, manque: 1, fond: true });
     expect(phraseDuPlancher(l!, 0)).toContain("à toujours avoir");
   });
 
-  test("deux hachis : les lentilles sont épuisées au rejeu, et « Ce soir » le dit", () => {
+  test("deux plats de lentilles : les lentilles sont épuisées au rejeu, et « Ce soir » le dit", () => {
     const { rejeu, jeu, carte, liste } = apres(2);
     expect(rejeu.parIngredient.has("lentilles-seches")).toBe(false);
     expect(jeu.gardeManger).not.toContain("lentilles-seches");
@@ -245,7 +248,7 @@ describe("T136 — œufs, yaourts, fromage râpé : achetés par la liste, cuisi
     // T142 — le fond rentre 3 boîtes de 6 œufs (jusqu'à 4), un bloc de 400 g,
     // 3 packs de 4 yaourts (jusqu'à 9) : la liste remonte jusqu'au `jusqua`.
     // quiche-poireaux : 6 parts, 3 œufs, 80 g de fromage râpé
-    { ingredient: "oeufs", nom: "œufs", plat: "quiche-poireaux", parts: 6, avant: 5, apres: 6, manque: 4 },
+    { ingredient: "oeufs", nom: "œufs", plat: "quiche-poireaux", parts: 6, avant: 7, apres: 8, manque: 5 },
     { ingredient: "fromage-rape", nom: "râpé", plat: "quiche-poireaux", parts: 6, avant: 4, apres: 5, manque: 1 },
     // quiche-courgettes-yaourt : 6 parts, 2 yaourts
     // T145 — six packs rentrés (24 pots) ; T154 : remontés à 9 (36 pots).
@@ -326,6 +329,46 @@ describe("T137 — un article du fond à garde courte se finit par son âge", ()
     expect(rejeu.finis.has("pomme-de-terre")).toBe(true);
   });
 
+  test("le frais de la semaine vieillit aussi : bananes à 8 jours et poireaux à 6 sont « sans doute finis »", () => {
+    const { rejeu } = rentreIlYA(8);
+    expect(rejeu.finis.get("banane")).toBe(8);
+    expect(rejeu.finis.has("poireau")).toBe(true);
+    expect(rejeu.parIngredient.has("banane")).toBe(false);
+    // …et la ligne de la semaine revient : c'est tout l'objet.
+    expect(fruitsDeLaSemaine(catalogue, rejeu, 10).map((l) => l.ingredient)).toEqual(expect.arrayContaining(["banane", "poireau"]));
+    // à 4 jours, tout est encore là
+    const tot = rentreIlYA(4).rejeu;
+    expect(tot.parIngredient.has("banane")).toBe(true);
+    expect(tot.parIngredient.has("poireau")).toBe(true);
+  });
+
+  test("l'âge se compte par lot : une boîte d'œufs neuve ne ressuscite pas celle d'il y a un mois", () => {
+    const neuve: Evenement = {
+      sorte: "entree", jour: jourAvant(2), saisi: jourAvant(2), maj: 9,
+      lignes: [{ ingredient: "oeufs", unites: 1, parUnite: null, zone: null, etat: "sec" }],
+    };
+    const { rejeu } = rentreIlYA(30, [neuve]);
+    const e = rejeu.parIngredient.get("oeufs")!;
+    expect(e.lots.map((l) => l.unites)).toEqual([1]);
+    expect(rejeu.finis.has("oeufs")).toBe(false);
+    // et les bananes rachetées remplacent celles qui ont passé, sans s'y ajouter
+    const bananes: Evenement = { ...neuve, lignes: [{ ingredient: "banane", unites: 7, parUnite: null, zone: null, etat: "sec" }] };
+    expect(rentreIlYA(10, [bananes]).rejeu.parIngredient.get("banane")!.unites).toBe(7);
+  });
+
+  test("une banane achetée à la pièce part à chaque petit-déjeuner, pas un matin sur deux", () => {
+    const bananes: Evenement = {
+      sorte: "entree", jour: jourAvant(6), saisi: jourAvant(6), maj: 9,
+      lignes: [{ ingredient: "banane", unites: 7, parUnite: null, zone: null, etat: "sec" }],
+    };
+    const matins: Evenement[] = [5, 4, 3, 2, 1].map((n, k) => ({
+      sorte: "cuisine", jour: jourAvant(n), saisi: jourAvant(n), maj: 20 + k,
+      repas: "petit-dejeuner", plat: "petit-dejeuner-des-enfants", parts: 1,
+    }) as Evenement);
+    const r = rejouer(catalogue, [bananes, ...matins], ctx, jourAvant(0));
+    expect(r.parIngredient.get("banane")!.unites).toBe(2);
+  });
+
   test("une observation après l'achat relance l'horloge : « Des œufs ? oui » est la confirmation", () => {
     const vu = {
       sorte: "observation", jour: jourAvant(10), saisi: jourAvant(10), maj: 5,
@@ -348,8 +391,8 @@ describe("T137 — un article du fond à garde courte se finit par son âge", ()
       repas: "diner" as const, plat: "quiche-poireaux", parts: 6,
     }));
     const l = rentreIlYA(6, quiches).liste.find((x) => x.ingredient === "oeufs");
-    // T142 : trois boîtes rentrées, deux quiches en prennent une.
-    expect(l).toMatchObject({ a: 2, rentreLe: jourAvant(6) });
+    // T198 : quatre boîtes rentrées, deux quiches en prennent une.
+    expect(l).toMatchObject({ a: 3, rentreLe: jourAvant(6) });
     expect(phraseDuPlancher(l!, 0)).not.toContain("jamais vu");
     expect(phraseDuPlancher(l!, 0)).toContain(`acheté le ${jourAvant(6).slice(8, 10)}/${jourAvant(6).slice(5, 7)}`);
   });
@@ -383,23 +426,26 @@ describe("T150 — le beurre se rachète sous deux plaquettes, pas sous une", ()
 // T152 — LA FARINE DÉRIVAIT D'UN SAC PAR MOIS : la fournée se cuisine en lot
 // entier (la fiche le dit), mais le rejeu retirait `parts / portions` du foyer.
 describe("T152 — le rejeu retire ce que la fiche fait cuisiner", () => {
-  test("un pain maison pour 2,5 parts prend ses 500 g de farine, pas 208", () => {
-    const pain = catalogue.plats.find((p) => p.id === "pain-maison-semi-complet")!;
+  test("un pain maison pour 2,5 parts prend toute la farine de sa fiche, pas une fraction", () => {
+    const pain = catalogue.plats.find((p) => p.id === "pain-de-mie-son-avoine")!;
     const ev: Evenement[] = [
       { sorte: "entree", jour: "2026-10-22", saisi: "2026-10-22", maj: 1,
         lignes: [{ ingredient: "farine-complete", unites: 1, parUnite: null, zone: null, etat: "sec" as const }] },
       { sorte: "cuisine", jour: "2026-10-23", saisi: "2026-10-23", maj: 2, repas: "gouter", plat: pain.id, parts: 2.5 },
     ];
     expect(pain.portions).toBeGreaterThan(2.5);
-    // T154 : le sac de 1 kg.
-    expect(rejouer(catalogue, ev, ctx, "2026-10-23").parIngredient.get("farine-complete")?.grammes).toBe(1000 - 500);
+    // T154 : le sac de 1 kg. T197 : le pain de mie de l'autrice en prend 375 g,
+    // tout le lot, quel que soit le nombre de parts.
+    const farine = pain.ingredients.find((i) => i.id === "farine-complete")!.qty;
+    expect(farine).toBe(375);
+    expect(rejouer(catalogue, ev, ctx, "2026-10-23").parIngredient.get("farine-complete")?.grammes).toBe(1000 - farine);
   });
 });
 
 // T156 — 60 DÎNERS DE L'ANNÉE N° 11 SANS CAROTTES QUE L'APP CROYAIT LÀ.
 describe("T156 — la carotte à la pièce se retire d'un demi-kilo pesé", () => {
   test("trois carottes (450 g) sur un kilo : il en reste 550 g, pas un demi-kilo entier", () => {
-    const soupe = catalogue.plats.find((p) => p.id === "soupe-pois-casses-carottes")!;
+    const soupe = catalogue.plats.find((p) => p.id === "soupe-reconfortante-epices")!;
     expect(soupe.ingredients.find((i) => i.id === "carottes")).toMatchObject({ qty: 3, unit: "pièce" });
     const ev: Evenement[] = [
       { sorte: "entree", jour: "2026-10-22", saisi: "2026-10-22", maj: 1,
@@ -412,12 +458,16 @@ describe("T156 — la carotte à la pièce se retire d'un demi-kilo pesé", () =
 
 // T157 — 14 DÎNERS SANS LAIT DE COCO QUE L'APP CROYAIT LÀ.
 describe("T157 — la brique de lait de coco a son volume", () => {
-  test("un dahl (400 ml) vide une brique de 40 cl ; un curry (40 cl) aussi", () => {
+  // T197 — le dahl et le curry qui vidaient chacun une brique étaient rédigés
+  // pour ce dépôt ; le fruchtebrot de l'autrice en prend 35 cl, cuit en lot.
+  // Une brique ouverte devient un reste (T135) : ses 5 cl ne restent pas au
+  // placard, et chaque fournée en ouvre une neuve.
+  test("deux fruchtebrots (35 cl chacun) vident chacun une brique de 40 cl", () => {
     const ev: Evenement[] = [
       { sorte: "entree", jour: "2026-10-22", saisi: "2026-10-22", maj: 1,
         lignes: [{ ingredient: "lait-coco", unites: 3, parUnite: null, zone: null, etat: "conserve" as const }] },
-      { sorte: "cuisine", jour: "2026-10-23", saisi: "2026-10-23", maj: 2, repas: "diner", plat: "dahl-lentilles-corail", parts: 5 },
-      { sorte: "cuisine", jour: "2026-10-24", saisi: "2026-10-24", maj: 3, repas: "diner", plat: "curry-pois-chiches", parts: 4 },
+      { sorte: "cuisine", jour: "2026-10-23", saisi: "2026-10-23", maj: 2, repas: "diner", plat: "fruchtebrot", parts: 12 },
+      { sorte: "cuisine", jour: "2026-10-24", saisi: "2026-10-24", maj: 3, repas: "gouter", plat: "fruchtebrot", parts: 12 },
     ];
     expect(rejouer(catalogue, ev, ctx, "2026-10-24").parIngredient.get("lait-coco")?.grammes).toBe(400);
   });

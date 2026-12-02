@@ -96,7 +96,7 @@ const nombre = (s: string): number => Number(s.replace(/\s/g, "").replace(",", "
 
 /** Le montant en bout de ligne. `douteux` quand la virgule a sauté. */
 function montantFinal(l: string): { avant: string; valeur: number; douteux: boolean } | null {
-  // T189 — LE SIGNE EST COLLÉ AU MONTANT (« -0,02 », « -2,28 ») : un tiret
+  // T201 — LE SIGNE EST COLLÉ AU MONTANT (« -0,02 », « -2,28 ») : un tiret
   // séparé est la fin d'un libellé tronqué (« KAKI IMPORT BQTE 1KG -  2.99 »),
   // et le lire en signe retranchait le kaki de la betterave.
   const m = /^(.*?)(-?)(\d{1,4})\s?[,.]\s?(\d{2})\s*(?:€|EUR)?\s*[A-Z0-9]?$/.exec(l);
@@ -180,7 +180,7 @@ export function dateDuCodeBarres(texte: string, aujourdhui: Date, enseigne: Ense
   for (const brute of texte.split("\n")) {
     const l = reparerNombres(brute);
     if ((l.match(/\d/g) ?? []).length < 12 || /[A-Za-z]{3}/.test(l)) continue;
-    // T189 — GRAND FRAIS FINIT SON CODE-BARRES PAR LA DATE, EN JJMMAA
+    // T201 — GRAND FRAIS FINIT SON CODE-BARRES PAR LA DATE, EN JJMMAA
     // (« …301126 » pour le 30/11/26, confirmé par le foyer le 02/12).
     if (enseigne === "grand-frais") {
       const q = /(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(2\d)$/.exec(l.replace(/\s/g, ""));
@@ -214,7 +214,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
   const enseigne = enseigneDe(texte);
   const lignesTexte = texte
     .split("\n")
-    // T189 — le signe € suit chaque montant du papier Grand Frais (« -0.02€ »,
+    // T201 — le signe € suit chaque montant du papier Grand Frais (« -0.02€ »,
     // « 2.50 €/kg ») : collé en bout de ligne, il cachait la tare à `PRIX_FIN`.
     .map((l) => reparerMots(reparerNombres(l.toUpperCase().replace(/€/g, " "))).replace(/\s+/g, " ").trim())
     .filter((l) => l.length > 0);
@@ -309,7 +309,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
       continue;
     }
     const nb = NOMBRE.exec(l);
-    // T189 — LE NOMBRE APRÈS LA LIGNE : « QUENELLES NATURES X4 4  7.98 » puis
+    // T201 — LE NOMBRE APRÈS LA LIGNE : « QUENELLES NATURES X4 4  7.98 » puis
     // « 2 x 3.99 ». Il donne sa quantité à la ligne d'avant si le compte tombe.
     if (nb && !enAttente) {
       const d = derniere();
@@ -377,7 +377,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
     }
   }
 
-  // T189 — LE RÉCAPITULATIF PAR VENDEUR SOUS LE TOTAL : « LDGF 23.83 ». Seuls
+  // T201 — LE RÉCAPITULATIF PAR VENDEUR SOUS LE TOTAL : « LDGF 23.83 ». Seuls
   // les vendeurs déjà vus au-dessus comptent : le reste du pied est du bruit.
   const vus = new Set(lignes.map((x) => x.vendeur));
   for (const l of lignesTexte.slice(fin + 1)) {

@@ -174,7 +174,7 @@ describe("lireTicket — la date", () => {
     expect(dateDuCodeBarres("0350 0012 261003 2022", AUJOURDHUI)).toBe("2026-10-03");
     expect(dateDuCodeBarres("0350 0012 241003 2022", AUJOURDHUI)).toBeNull();
     expect(dateDuCodeBarres("POIREAU 261003 2022 4,66", AUJOURDHUI)).toBeNull();
-    // T189 — Grand Frais : la QUEUE du code-barres, en JJMMAA.
+    // T201 — Grand Frais : la QUEUE du code-barres, en JJMMAA.
     expect(dateDuCodeBarres("00000000000000031026", AUJOURDHUI, "grand-frais")).toBe("2026-10-03");
     expect(dateDuCodeBarres("00000000261003000000", AUJOURDHUI, "grand-frais")).toBeNull();
   });
@@ -237,7 +237,7 @@ describe("lireTicket — la pesée imprimée sous la ligne", () => {
   });
 });
 
-// T189 — un papier Grand Frais FABRIQUÉ, au format exact du vrai (relu sur
+// T201 — un papier Grand Frais FABRIQUÉ, au format exact du vrai (relu sur
 // une photo du foyer, ni versionnée ni recopiée) : un « € » après chaque
 // montant, la tare en « Tare 0.005 kg x 2.50 €/kg -0.02€ », le nombre SOUS la
 // ligne (« 2 x 2.00€ »), un libellé tronqué qui finit par un tiret, et le
