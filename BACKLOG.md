@@ -6977,3 +6977,17 @@ Demandé le 29/11 : remplir vite le panier du drive à partir de la liste de cou
 - [x] « Copier pour Carrefour » sous la liste : ce qui reste à acheter (ni rangé, ni dans le sac), en trois parties — AU PANIER (produit, EAN, conditionnement du relevé), À CHERCHER (pas de référence), AILLEURS (le relevé le dit absent : marché, boucherie)
 - [x] Le nombre de paquets du magasin, quand le besoin et le paquet se mesurent pareil (grammes, millilitres, pièces — « 16 × 125 g » porte les deux), ou le même contenant (« sachet » ↔ « sachet 1 kg ») ; sinon « × à juger », jamais « ×1 » au hasard. Le besoin brut suit toujours
 - [x] Presse-papiers refusé : le texte s'affiche à sélectionner à la main
+
+## T201 — Le ticket Grand Frais tel qu'il s'imprime vraiment
+
+Un papier photographié le 02/12, passé au lecteur (`lireTicket`) recopié ligne à ligne : la somme des lignes ne tombait pas sur le total, quatre fautes, toutes dues au papier réel — le corpus de test le refaisait sans « € » :
+- **le « € » collé à chaque montant cachait la tare** (« Tare 0.005 kg x 2.50 €/kg -0.02€ ») : toutes les tares perdues. Le signe est retiré avant lecture ;
+- **un libellé tronqué qui finit par un tiret** (« KAKI BQTE 1KG - 3.00€ ») se lisait en remise sur la ligne d'avant, et l'article disparaissait. Un signe ne compte plus que collé au montant ;
+- **le nombre SOUS la ligne** (« PATE FRAICHE X4 4 4.00 » puis « 2 x 2.00 ») restait 1 : il donne sa quantité à la ligne d'avant quand le compte tombe ;
+- **le récapitulatif par vendeur sous le total** n'était pas lu : il l'est, pour les vendeurs vus plus haut.
+
+Le test lit un papier fabriqué au même format (`tickets-corpus/grand-frais-papier-fabrique.txt`) ; ni la photo ni le texte réel ne sont versionnés.
+
+Reste ouvert :
+- **la date n'était pas sur le cliché** ; la queue du code-barres la porte, en JJMMAA et non en AAMMJJ — confirmé par le foyer (02/12). `dateDuCodeBarres` la lit ainsi pour Grand Frais, en SUGGESTION à confirmer à l'écran, comme avant ;
+- **« RAYON BOUCHERIE TRADIT »** reste opaque : le talon du comptoir existe, pas encore photographié.
