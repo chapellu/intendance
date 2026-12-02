@@ -174,6 +174,9 @@ describe("lireTicket — la date", () => {
     expect(dateDuCodeBarres("0350 0012 261003 2022", AUJOURDHUI)).toBe("2026-10-03");
     expect(dateDuCodeBarres("0350 0012 241003 2022", AUJOURDHUI)).toBeNull();
     expect(dateDuCodeBarres("POIREAU 261003 2022 4,66", AUJOURDHUI)).toBeNull();
+    // T189 — Grand Frais : la QUEUE du code-barres, en JJMMAA.
+    expect(dateDuCodeBarres("00000000000000031026", AUJOURDHUI, "grand-frais")).toBe("2026-10-03");
+    expect(dateDuCodeBarres("00000000261003000000", AUJOURDHUI, "grand-frais")).toBeNull();
   });
 });
 
@@ -231,5 +234,48 @@ describe("lireTicket — la pesée imprimée sous la ligne", () => {
   test("une pesée dont le compte ne tombe pas n'est pas collée à la ligne d'avant", () => {
     const lu = lireTicket("CARREFOUR\n4 POIREAU VRAC 4,66\n  0,500 kg x 2,00 EUR/kg\nTOTAL 4,66");
     expect(lu.lignes[0]!.poidsKg).toBeNull();
+  });
+});
+
+// T189 — un papier Grand Frais FABRIQUÉ, au format exact du vrai (relu sur
+// une photo du foyer, ni versionnée ni recopiée) : un « € » après chaque
+// montant, la tare en « Tare 0.005 kg x 2.50 €/kg -0.02€ », le nombre SOUS la
+// ligne (« 2 x 2.00€ »), un libellé tronqué qui finit par un tiret, et le
+// récapitulatif par vendeur sous le total. Pas de date sur le cliché.
+describe("lireTicket — le papier Grand Frais tel qu'il s'imprime", () => {
+  const lu = lireTicket(readFileSync(join(DOSSIER, "grand-frais-papier-fabrique.txt"), "utf8"), new Date("2026-12-02T12:00:00"));
+  const par = (libelle: string) => lu.lignes.filter((l) => l.libelle === libelle);
+
+  test("les nets tombent sur le total payé", () => {
+    expect(lu.lignes).toHaveLength(9);
+    expect(lu.totalImprime).toBe(21.32);
+    expect(lu.sommeNets).toBe(21.32);
+    expect(lu.concorde).toBe(true);
+  });
+
+  test("la tare suivie d'un € s'attache à sa pesée", () => {
+    expect(par("POTIMARRON")[0]).toMatchObject({ poidsKg: 1.2, tare: -0.02, net: 2.98 });
+    expect(par("POIVRON ROUGE").map((l) => l.tare)).toEqual([-0.06, 0]);
+  });
+
+  test("« 2 x 2.00 » sous la ligne en donne la quantité", () => {
+    expect(par("PATE FRAICHE X4 4")[0]).toMatchObject({ quantite: 2, prix: 4 });
+    expect(par("BANANE RUBAN")[0]).toMatchObject({ quantite: 2, prix: 2 });
+    expect(par("YAOURT NATURE X4")[0]).toMatchObject({ quantite: 1 });
+  });
+
+  test("un tiret de libellé tronqué n'est pas une remise", () => {
+    expect(par("KAKI BQTE 1KG")[0]).toMatchObject({ prix: 3, net: 3 });
+    expect(par("BETTERAVE CUITE")[0]).toMatchObject({ remise: 0, net: 1 });
+  });
+
+  test("le récapitulatif par vendeur est lu sous le total", () => {
+    expect(lu.totauxVendeurs).toEqual({ "VENDEUR CREMERIE": 5, "VENDEUR PRIMEUR": 11.32, "VENDEUR BOUCHERIE": 5 });
+  });
+
+  test("le comptoir boucherie reste opaque ; la date, absente, est SUGGÉRÉE par le code-barres", () => {
+    expect(par("RAYON BOUCHERIE TRADIT")[0]).toMatchObject({ opaque: true });
+    expect(lu.date).toBeNull();
+    expect(lu.dateSuggeree).toBe("2026-11-28");
   });
 });

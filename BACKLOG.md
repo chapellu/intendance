@@ -6477,3 +6477,17 @@ Reste ouvert : le geste « sortir du congélateur pour demain » sur une viande 
 ## T188 — Dire la pièce ET le poids d'une viande ou d'un poisson
 
 Demandé le 12/11 : « il faudrait préciser la pièce en plus du poids ». Aujourd'hui « + Ajouter » ne compte que des unités : un poulet entier et 500 g de filets s'écrivent « 1 », et « Ce soir » ne peut pas dire s'il y en a assez (T185 ne compare que grammes et pièces). À faire : à l'ajout d'une viande ou d'un poisson, demander le nombre de pièces et le poids d'une pièce (« 2 filets de 150 g »), stockés en `unites` × `parUnite`.
+
+## T189 — Le ticket Grand Frais tel qu'il s'imprime vraiment
+
+Un papier photographié le 02/12, passé au lecteur (`lireTicket`) recopié ligne à ligne : la somme des lignes ne tombait pas sur le total, quatre fautes, toutes dues au papier réel — le corpus de test le refaisait sans « € » :
+- **le « € » collé à chaque montant cachait la tare** (« Tare 0.005 kg x 2.50 €/kg -0.02€ ») : toutes les tares perdues. Le signe est retiré avant lecture ;
+- **un libellé tronqué qui finit par un tiret** (« KAKI BQTE 1KG - 3.00€ ») se lisait en remise sur la ligne d'avant, et l'article disparaissait. Un signe ne compte plus que collé au montant ;
+- **le nombre SOUS la ligne** (« PATE FRAICHE X4 4 4.00 » puis « 2 x 2.00 ») restait 1 : il donne sa quantité à la ligne d'avant quand le compte tombe ;
+- **le récapitulatif par vendeur sous le total** n'était pas lu : il l'est, pour les vendeurs vus plus haut.
+
+Le test lit un papier fabriqué au même format (`tickets-corpus/grand-frais-papier-fabrique.txt`) ; ni la photo ni le texte réel ne sont versionnés.
+
+Reste ouvert :
+- **la date n'était pas sur le cliché** ; la queue du code-barres la porte, en JJMMAA et non en AAMMJJ — confirmé par le foyer (02/12). `dateDuCodeBarres` la lit ainsi pour Grand Frais, en SUGGESTION à confirmer à l'écran, comme avant ;
+- **« RAYON BOUCHERIE TRADIT »** reste opaque : le talon du comptoir existe, pas encore photographié.

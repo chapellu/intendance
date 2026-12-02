@@ -96,11 +96,14 @@ const nombre = (s: string): number => Number(s.replace(/\s/g, "").replace(",", "
 
 /** Le montant en bout de ligne. `douteux` quand la virgule a sauté. */
 function montantFinal(l: string): { avant: string; valeur: number; douteux: boolean } | null {
-  const m = /^(.*?)(-?)\s?(\d{1,4})\s?[,.]\s?(\d{2})\s*(?:€|EUR)?\s*[A-Z0-9]?$/.exec(l);
+  // T189 — LE SIGNE EST COLLÉ AU MONTANT (« -0,02 », « -2,28 ») : un tiret
+  // séparé est la fin d'un libellé tronqué (« KAKI IMPORT BQTE 1KG -  2.99 »),
+  // et le lire en signe retranchait le kaki de la betterave.
+  const m = /^(.*?)(-?)(\d{1,4})\s?[,.]\s?(\d{2})\s*(?:€|EUR)?\s*[A-Z0-9]?$/.exec(l);
   if (m && /\d[,.]\s?\d{2}\s*(?:€|EUR)?\s*[A-Z0-9]?$/.test(l)) {
     // « 4,66 » collé au libellé ou séparé : les deux se relisent pareil.
     const v = nombre(`${m[3]}.${m[4]}`);
-    return { avant: m[1]!.trim(), valeur: m[2] ? -v : v, douteux: false };
+    return { avant: m[1]!.trim().replace(/\s+-$/, ""), valeur: m[2] ? -v : v, douteux: false };
   }
   // La virgule a sauté : « POIREAU VRAC 466 ». Trois ou quatre chiffres seuls
   // en bout d'une ligne qui a des lettres se lisent en centimes.
@@ -168,15 +171,26 @@ export function dateImprimee(texte: string): { date: string; heure: string | nul
  * La queue du code-barres : un groupe AAMMJJ dans une ligne faite de chiffres.
  * Plausible seulement dans l'année écoulée — sinon c'est un numéro de caisse.
  */
-export function dateDuCodeBarres(texte: string, aujourdhui: Date): string | null {
+export function dateDuCodeBarres(texte: string, aujourdhui: Date, enseigne: Enseigne = enseigneDe(texte)): string | null {
+  const plausible = (d: string | null): d is string => {
+    if (!d) return false;
+    const ecart = (aujourdhui.getTime() - new Date(`${d}T12:00:00`).getTime()) / 864e5;
+    return ecart > -1 && ecart < 370;
+  };
   for (const brute of texte.split("\n")) {
     const l = reparerNombres(brute);
     if ((l.match(/\d/g) ?? []).length < 12 || /[A-Za-z]{3}/.test(l)) continue;
+    // T189 — GRAND FRAIS FINIT SON CODE-BARRES PAR LA DATE, EN JJMMAA
+    // (« …301126 » pour le 30/11/26, confirmé par le foyer le 02/12).
+    if (enseigne === "grand-frais") {
+      const q = /(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(2\d)$/.exec(l.replace(/\s/g, ""));
+      const d = q ? iso(2000 + Number(q[3]), Number(q[2]), Number(q[1])) : null;
+      if (plausible(d)) return d;
+      continue;
+    }
     for (const m of l.matchAll(/(?<!\d)(2\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)/g)) {
       const d = iso(2000 + Number(m[1]), Number(m[2]), Number(m[3]));
-      if (!d) continue;
-      const ecart = (aujourdhui.getTime() - new Date(`${d}T12:00:00`).getTime()) / 864e5;
-      if (ecart > -1 && ecart < 370) return d;
+      if (plausible(d)) return d;
     }
   }
   return null;
@@ -200,7 +214,9 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
   const enseigne = enseigneDe(texte);
   const lignesTexte = texte
     .split("\n")
-    .map((l) => reparerMots(reparerNombres(l.toUpperCase())).replace(/\s+/g, " ").trim())
+    // T189 — le signe € suit chaque montant du papier Grand Frais (« -0.02€ »,
+    // « 2.50 €/kg ») : collé en bout de ligne, il cachait la tare à `PRIX_FIN`.
+    .map((l) => reparerMots(reparerNombres(l.toUpperCase().replace(/€/g, " "))).replace(/\s+/g, " ").trim())
     .filter((l) => l.length > 0);
 
   const magasin = enseigne === "inconnue" ? (lignesTexte[0] ?? "Magasin") : NOMS[enseigne];
@@ -210,6 +226,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
   let vendeur = magasin;
   let enAttente: string | null = null;
   let commence = false;
+  let fin = lignesTexte.length;
 
   const ajouter = (l: Omit<LigneLue, "rang" | "vendeur" | "net" | "tare" | "remise" | "opaque">) => {
     lignes.push({
@@ -233,6 +250,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
     // LE TOTAL CLÔT LES ARTICLES. « 21 TOTAL », « TOTAL », « TOTAL A PAYER ».
     if (/^(\d+\s+)?TOTAL(\s+A\s+PAYER|\s+TTC)?\s*:?\s*-?\d/.test(l)) {
       totalImprime = montantFinal(l)?.valeur ?? null;
+      fin = i;
       break;
     }
     if (/^(SOUS[- ]?)?TOTAL\s/.test(l) || /^\d+\s+(ARTICLES?|POS)\b/.test(l)) {
@@ -291,6 +309,16 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
       continue;
     }
     const nb = NOMBRE.exec(l);
+    // T189 — LE NOMBRE APRÈS LA LIGNE : « QUENELLES NATURES X4 4  7.98 » puis
+    // « 2 x 3.99 ». Il donne sa quantité à la ligne d'avant si le compte tombe.
+    if (nb && !enAttente) {
+      const d = derniere();
+      const n = Number(nb[1]);
+      if (d && d.quantite === 1 && d.poidsKg === null && n > 1 && Math.abs(cents(n * nombre(nb[2]!)) - d.prix) <= 0.011) {
+        d.quantite = n;
+        continue;
+      }
+    }
     if (nb && enAttente) {
       const m = montantFinal(l);
       if (m) {
@@ -349,6 +377,14 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
     }
   }
 
+  // T189 — LE RÉCAPITULATIF PAR VENDEUR SOUS LE TOTAL : « LDGF 23.83 ». Seuls
+  // les vendeurs déjà vus au-dessus comptent : le reste du pied est du bruit.
+  const vus = new Set(lignes.map((x) => x.vendeur));
+  for (const l of lignesTexte.slice(fin + 1)) {
+    const m = montantFinal(l);
+    if (m && vus.has(m.avant) && !(m.avant in totauxVendeurs)) totauxVendeurs[m.avant] = m.valeur;
+  }
+
   const imprimee = dateImprimee(texte);
   const sommeNets = cents(lignes.reduce((s, l) => s + l.net, 0));
   return {
@@ -356,7 +392,7 @@ export function lireTicket(texte: string, aujourdhui = new Date()): TicketLu {
     magasin,
     date: imprimee?.date ?? null,
     heure: imprimee?.heure ?? null,
-    dateSuggeree: imprimee ? null : dateDuCodeBarres(texte, aujourdhui),
+    dateSuggeree: imprimee ? null : dateDuCodeBarres(texte, aujourdhui, enseigne),
     lignes,
     totalImprime,
     totauxVendeurs,
