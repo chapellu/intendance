@@ -29,7 +29,8 @@ import {
   vueDesCourses,
   type Article,
 } from "./courses.vue";
-import { pluriel } from "./stock.vue";
+import { correspond, pluriel } from "./stock.vue";
+import { nomLisibleDe } from "../ui/noms";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import { ageDuReleve, phraseDeReference, referenceDe, type References } from "../model/references";
@@ -83,6 +84,11 @@ function Contenu({
   const [photo, setPhoto] = useState<File | null>(null);
   const [importer, setImporter] = useState(false);
   const [voirRanges, setVoirRanges] = useState(false);
+  // CHERCHER DANS LA LISTE — demandé le 12/12 : au retour des courses, ranger
+  // vingt articles voulait dire défiler vingt fois dans tous les rayons. La
+  // frappe AMINCIT la liste, rayons gardés, sans rien réordonner ; elle passe
+  // aussi dans « Déjà rangés », pour défaire un rangement trop vite fait.
+  const [cherche, setCherche] = useState("");
   const vue = useMemo(
     () => vueDesCourses(jeu.catalogue, calc.panier, etats, sous, new Date().setHours(0, 0, 0, 0)),
     [jeu.catalogue, calc.panier, etats, sous],
@@ -104,6 +110,10 @@ function Contenu({
 
   const restants = vue.articles.filter((a) => !a.rentre);
   const ranges = vue.articles.filter((a) => a.rentre);
+  const filtre = cherche.trim().length > 0;
+  const garde = (a: Article) => correspond([a.ligne.nom, nomLisibleDe(a.ligne.id)], cherche);
+  const rangesVus = ranges.filter(garde);
+  const trouves = restants.filter(garde).length;
   const suggestions = restants.map((a) => ({
     id: a.ligne.id,
     ...(a.ligne.unit === UNITE_PLANCHER ? { unites: Math.max(1, Math.round(a.ligne.qty)) } : {}),
@@ -141,12 +151,37 @@ function Contenu({
           : "Rien à acheter."}
       </div>
 
+      {restants.length + ranges.length > 0 ? (
+        <div className="co-chercher">
+          <input
+            type="search"
+            value={cherche}
+            onChange={(e) => setCherche(e.target.value)}
+            // Taper un deuxième nom remplace le premier : pas d'« Effacer »
+            // entre chaque article qu'on range.
+            onFocus={(e) => e.currentTarget.select()}
+            placeholder="Chercher dans la liste…"
+            aria-label="chercher un article de la liste"
+          />
+          {cherche ? (
+            <button className="btn btn-ghost" onClick={() => setCherche("")}>
+              Effacer
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {filtre && trouves + rangesVus.length === 0 ? (
+        <div className="co-vide" data-testid="courses-rien">
+          Rien de tel sur la liste. Acheté quand même ? « + J’ai acheté », en haut.
+        </div>
+      ) : null}
+
       {restants.length === 0 && ranges.length === 0 ? (
         <div className="co-vide">Les plats posés tiennent avec ce qu’il y a déjà.</div>
       ) : null}
 
       {vue.rayons.map((r) => {
-        const arts = r.articles.filter((a) => !a.rentre);
+        const arts = r.articles.filter((a) => !a.rentre && garde(a));
         if (!arts.length) return null;
         return (
           <div key={r.nom} style={{ marginBottom: "var(--space-3)" }}>
@@ -162,7 +197,7 @@ function Contenu({
 
       {/* DEUX RAISONS DE NE PAS ACHETER : on en a sûrement (va voir combien),
           ou c'est du fond de placard qu'on a toujours. */}
-      {aVerifier.stock.length || aVerifier.fond.length ? (
+      {!filtre && (aVerifier.stock.length || aVerifier.fond.length) ? (
         <div className="co-vide" style={{ marginBottom: "var(--space-3)" }}>
           {aVerifier.stock.length ? (
             <>
@@ -182,16 +217,16 @@ function Contenu({
         </div>
       ) : null}
 
-      {ranges.length ? (
+      {rangesVus.length ? (
         <div style={{ marginBottom: "var(--space-3)" }}>
           <button
             className="btn btn-ghost"
-            aria-expanded={voirRanges}
+            aria-expanded={voirRanges || filtre}
             onClick={() => setVoirRanges(!voirRanges)}
           >
-            {voirRanges ? "▾" : "▸"} Déjà rangés ({ranges.length})
+            {voirRanges || filtre ? "▾" : "▸"} Déjà rangés ({rangesVus.length})
           </button>
-          {voirRanges ? ranges.map((a) => <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />) : null}
+          {voirRanges || filtre ? rangesVus.map((a) => <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />) : null}
         </div>
       ) : null}
 
