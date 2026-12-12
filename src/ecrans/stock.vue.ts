@@ -900,7 +900,7 @@ export function ingredientsConnus(catalogue: Catalogue): { id: string; nom: stri
 /** Les petits mots qu'une recherche ignore : « son d’avoine » trouve
  *  `son-avoine`. */
 const MOTS_VIDES = new Set(["d", "de", "du", "des", "l", "la", "le", "les", "a", "au", "aux", "en", "et"]);
-const motsDe = (s: string): string[] =>
+export const motsDe = (s: string): string[] =>
   sansAccents(s)
     .split(" ")
     .filter((m) => m && !MOTS_VIDES.has(m))
@@ -940,6 +940,20 @@ export function chercherIngredient<T extends { nom: string }>(
     .sort((a, b) => b.n - a.n)
     .map((x) => x.c);
   return { exacts: exacts.slice(0, max), proches: proches.slice(0, Math.max(0, max - exacts.length)) };
+}
+
+/**
+ * Un nom porte-t-il TOUS les mots tapés, chacun au début d'un de ses mots ?
+ * La règle de `chercherIngredient`, pour filtrer une liste sans la réordonner
+ * (les courses, le répertoire par ingrédient). Une frappe vide garde tout.
+ */
+export function correspond(noms: string | readonly string[], cherche: string): boolean {
+  const q = motsDe(cherche);
+  if (!q.length) return true;
+  return (typeof noms === "string" ? [noms] : noms).some((nom) => {
+    const mots = motsDe(nom);
+    return q.every((w) => mots.some((m) => m.startsWith(w)));
+  });
 }
 
 /** L'id d'un produit que le catalogue ne connaît pas, tiré de son nom. */

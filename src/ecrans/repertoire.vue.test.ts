@@ -23,6 +23,7 @@ import {
   proteineConnue,
   vueDuRepertoire,
 } from "./repertoire.vue";
+import { correspond } from "./stock.vue";
 
 const LUNDI = new Date("2026-08-17T12:00:00Z");
 const catalogue: Catalogue = lireCatalogue(
@@ -217,5 +218,49 @@ describe("ouvrir la fiche pour LIRE, jamais le guide", () => {
     const jeu = creerJeu(catalogue, 7, LUNDI);
     jeu.choix = jeu.choix.map(() => plat.id);
     expect(creneauDeLecture(jeu, plat.id)).toBeNull();
+  });
+});
+
+describe("chercher un plat par ingrédient — T202", () => {
+  const parIngredient = (q: string) => vueDuRepertoire(plats, q, "ingredient");
+  const lignes = (v: ReturnType<typeof vueDuRepertoire>) => v.groupes.flatMap((g) => g.lignes);
+
+  test("« butternut » trouve les courges, même là où le mot n'est écrit nulle part", () => {
+    const v = parIngredient("butternuts");
+    const ids = new Set(lignes(v).map((l) => l.plat.id));
+    // Tout plat qui emploie la courge, ou le potimarron qu'elle remplace.
+    for (const p of plats.filter((p) => p.ingredients.some((i) => i.id === "courge" || i.id === "potimarron")))
+      expect(ids, p.titre).toContain(p.id);
+    // Et la ligne qui a répondu est dite.
+    for (const l of lignes(v)) expect(l.avec, l.plat.titre).toBeTruthy();
+  });
+
+  test("le nom d'une ligne ne parle que pour elle : « courgettes » ne ramène pas l'huile d'olive", () => {
+    const v = parIngredient("courgettes");
+    for (const l of lignes(v)) expect(l.avec, l.plat.titre).toMatch(/courgette/i);
+    expect(v.montres).toBeLessThan(plats.length / 4);
+  });
+
+  test("un plat qui ne contient pas l'ingrédient n'y est pas", () => {
+    const v = parIngredient("poireaux");
+    expect(v.montres).toBeGreaterThan(0);
+    for (const l of lignes(v))
+      expect(
+        l.plat.ingredients.some((i) =>
+          correspond([i.nom, i.id, ...(i.remplacants ?? []).flatMap((r) => [r.nom, r.id])], "poireaux"),
+        ),
+        l.plat.titre,
+      ).toBe(true);
+  });
+
+  test("par nom, rien ne change", () => {
+    expect(titres(vueDuRepertoire(plats, "gratin", "nom"))).toEqual(titres(vueDuRepertoire(plats, "gratin")));
+  });
+
+  test("le pluriel et les accents ne départagent rien", () => {
+    expect(correspond("pommes de terre", "pomme terre")).toBe(true);
+    expect(correspond("crème fraîche", "creme")).toBe(true);
+    expect(correspond("beurre", "lait")).toBe(false);
+    expect(correspond("beurre", "")).toBe(true);
   });
 });

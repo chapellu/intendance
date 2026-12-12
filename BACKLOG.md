@@ -6991,3 +6991,11 @@ Le test lit un papier fabriqué au même format (`tickets-corpus/grand-frais-pap
 Reste ouvert :
 - **la date n'était pas sur le cliché** ; la queue du code-barres la porte, en JJMMAA et non en AAMMJJ — confirmé par le foyer (02/12). `dateDuCodeBarres` la lit ainsi pour Grand Frais, en SUGGESTION à confirmer à l'écran, comme avant ;
 - **« RAYON BOUCHERIE TRADIT »** reste opaque : le talon du comptoir existe, pas encore photographié.
+
+## T202 — Chercher par ingrédient : dans les courses, au ticket, dans le répertoire
+
+Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler toute une liste pour chaque article ; et « j'ai des butternuts à manger, quelles recettes ? » n'avait pas de réponse.
+
+- [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
+- [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
+- [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)

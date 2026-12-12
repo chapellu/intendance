@@ -22,7 +22,10 @@
 import { nomDuType } from "../model/typesLisibles";
 import { jourISO } from "../db";
 import { convient, joue, type Jeu } from "../model/jeu";
-import type { Accept, Emit, Plat } from "../model/types";
+import type { Accept, Emit, Ingredient, Plat } from "../model/types";
+import { nomDeLaDenree } from "../model/plancherGardeManger";
+import { fmt } from "../ui/format";
+import { correspond } from "./stock.vue";
 import type { CleCreneau } from "../nav/routes";
 import { sansRecette, tempsDuPlat } from "./cuisiner.vue";
 import { normaliser, REQUETE_MIN, trouver } from "./poser.vue";
@@ -191,6 +194,9 @@ export interface LigneRepertoire {
   ustensile: string | null;
   /** L'étiquette courte de T78, ou rien. */
   sansRecette: string | null;
+  /** Recherche par ingrédient : la ligne de la recette qui répond, telle
+   *  qu'elle s'écrit (« courge musquée · 800 g »). */
+  avec?: string;
 }
 
 export function ligneDe(p: Plat): LigneRepertoire {
@@ -210,6 +216,60 @@ export interface GroupeVue {
   cle: CleGroupe;
   nom: string;
   lignes: LigneRepertoire[];
+}
+
+/* ──────────────────────────────────────────────── chercher par ingrédient */
+
+export type ModeRecherche = "nom" | "ingredient";
+
+/**
+ * Les noms sous lesquels chaque ingrédient se cherche : le sien, et ceux que
+ * les remplaçants lui donnent ailleurs dans le corpus.
+ *
+ * C'EST CE QUI FAIT TROUVER LA BUTTERNUT. Aucune ligne ne s'appelle
+ * « butternut » : la recette dit « courge musquée », le placard dit `courge`,
+ * et c'est la table du commerce qui écrit « courge (butternut ou autre) ». Le
+ * nom d'une LIGNE ne passe pas à son id : « huile d'olive (courgettes) »
+ * ferait sortir toute recette à l'huile d'olive sur « courgettes ».
+ */
+export function lexiqueDesIngredients(plats: readonly Plat[]): Map<string, string[]> {
+  const lex = new Map<string, Set<string>>();
+  const dire = (id: string, nom: string) => {
+    const s = lex.get(id) ?? new Set([nomDeLaDenree(id)]);
+    s.add(nom);
+    lex.set(id, s);
+  };
+  for (const p of plats)
+    for (const i of p.ingredients) {
+      dire(i.id, nomDeLaDenree(i.id));
+      for (const r of i.remplacants ?? []) dire(r.id, r.nom);
+    }
+  return new Map([...lex].map(([id, s]) => [id, [...s]]));
+}
+
+const quantite = (i: Ingredient): string => {
+  if (!(i.qty > 0)) return "";
+  const unite = i.unit === "pièce" && i.qty > 1 ? "pièces" : i.unit;
+  return ` · ${fmt(i.qty)}${unite ? ` ${unite}` : ""}`;
+};
+
+/**
+ * La ligne d'un plat qui répond à la frappe, ou rien.
+ *
+ * UN REMPLAÇANT RÉPOND AUSSI : la recette qui demande un potimarron se fait
+ * avec la butternut qu'on a sous la main — c'est l'équivalence que la liste de
+ * courses applique déjà. Elle se dit alors : « potimarron — ou courge ».
+ * Une ligne au centre du plat passe avant une ligne de garniture.
+ */
+export function ligneQuiRepond(p: Plat, requete: string, lexique: ReadonlyMap<string, readonly string[]>): string | null {
+  const noms = (id: string, nom: string) => [nom, ...(lexique.get(id) ?? [nomDeLaDenree(id)])];
+  const lignes = [...p.ingredients].sort((a, b) => Number(b.central) - Number(a.central));
+  for (const i of lignes) if (correspond(noms(i.id, i.nom), requete)) return `${i.nom}${quantite(i)}`;
+  for (const i of lignes) {
+    const r = (i.remplacants ?? []).find((r) => correspond(noms(r.id, r.nom), requete));
+    if (r) return `${i.nom}${quantite(i)} — ou ${r.nom}`;
+  }
+  return null;
 }
 
 export interface RepertoireVue {
@@ -243,9 +303,22 @@ export interface RepertoireVue {
  */
 const cleDeTri = (p: Plat): string => normaliser(p.titre);
 
-export function vueDuRepertoire(plats: readonly Plat[], requete = ""): RepertoireVue {
+export function vueDuRepertoire(
+  plats: readonly Plat[],
+  requete = "",
+  mode: ModeRecherche = "nom",
+  lexique: ReadonlyMap<string, readonly string[]> = mode === "ingredient" ? lexiqueDesIngredients(plats) : new Map(),
+): RepertoireVue {
   const cherche = normaliser(requete).length >= REQUETE_MIN;
-  const gardes = cherche ? new Set(trouver(plats, requete).map((p) => p.id)) : null;
+  // PAR INGRÉDIENT, LA MÊME RÈGLE : la liste s'amincit, groupes et ordre
+  // alphabétique gardés. Chaque ligne dit en plus CE QUI a répondu.
+  const avec = new Map<string, string>();
+  if (cherche && mode === "ingredient")
+    for (const p of plats) {
+      const l = ligneQuiRepond(p, requete, lexique);
+      if (l) avec.set(p.id, l);
+    }
+  const gardes = !cherche ? null : mode === "ingredient" ? new Set(avec.keys()) : new Set(trouver(plats, requete).map((p) => p.id));
   const visibles = gardes ? plats.filter((p) => gardes.has(p.id)) : [...plats];
 
   const groupes = GROUPES.map(({ cle, nom }) => ({
@@ -254,7 +327,11 @@ export function vueDuRepertoire(plats: readonly Plat[], requete = ""): Repertoir
     lignes: visibles
       .filter((p) => groupeDe(p) === cle)
       .sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b), "fr"))
-      .map(ligneDe),
+      .map((p) => {
+        const l = ligneDe(p);
+        const a = avec.get(p.id);
+        return a ? { ...l, avec: a } : l;
+      }),
   })).filter((g) => g.lignes.length);
 
   return { groupes, montres: visibles.length, total: plats.length };
