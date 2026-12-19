@@ -33,9 +33,11 @@ JSON_OUT = "--json" in sys.argv
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
 HORS_APP = ("conjointe", "trou", "sans le guide", "changement d'avis", "enfant malade")
-# La garde de chaque denrée (`conservation.yaml`) : le gaspillage du frais COURT
-# (≤ 14 jours) est celui que le chaos doit faire bouger ; une date imprimée
-# (brique UHT, œufs, sous vide) n'y entre pas.
+# La garde de chaque denrée (`conservation.yaml`) : le frais COURT (≤ 14 jours :
+# salade, poireau, banane) d'un côté ; de l'autre ce qui tient des semaines
+# (carottes et pommes au bac, pommes de terre et échalotes à la cave, laitier
+# fermé, dates imprimées) — là, ce qui pourrit dit un plancher trop haut pour
+# ce que le foyer mange.
 _CAT = json.load(open(os.path.join(RACINE, "public", "cuisine-data.json")))
 GARDE = {i: f["fenetreJours"] for f in _CAT.get("garde", []) for i in f["ids"]}
 COURT = lambda i: GARDE.get(i, 7) <= 14
@@ -141,7 +143,7 @@ NOMS = {0: "0 parfait", 1: "1 soigneux", 2: "2 réaliste", 3: "3 rude"}
 LIGNES = [
     ("dîners par l'app (%)", "diners.app"), ("dîners hors app (%)", "diners.hors app"), ("dîners pâtes (%)", "diners.pâtes"), ("dîners RIEN (%)", "diners.rien"),
     ("dîners distincts (app)", "dinersDistincts"), ("proposés infaisables", "infaisables"), ("manques des repas / jour", "manquesRepasParJour"),
-    ("gaspillage (kg)", "gaspilleKg"), ("  dont frais court ≤ 14 j (kg)", "gaspilleCourtKg"), ("  dont date imprimée (kg)", "gaspilleLongKg"), ("restes jetés", "restesJetes"), ("dépense / semaine (€)", "depenseSemaine"), ("taps / jour", "tapsParJour"),
+    ("gaspillage (kg)", "gaspilleKg"), ("  dont frais court ≤ 14 j (kg)", "gaspilleCourtKg"), ("  dont garde longue > 14 j (kg)", "gaspilleLongKg"), ("restes jetés", "restesJetes"), ("dépense / semaine (€)", "depenseSemaine"), ("taps / jour", "tapsParJour"),
     ("écart moyen (unités)", "ecart"), ("denrées fausses d'1 unité (part)", "fauxDUn"), ("croit à tort / semaine", "croitATortParSemaine"),
     ("oublie / semaine", "oublieParSemaine"), ("restes fantômes / semaine", "fantomes"), ("restes invisibles / semaine", "invisibles"), ("plantages", "crashs"),
 ]
