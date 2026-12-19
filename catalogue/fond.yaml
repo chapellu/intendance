@@ -133,10 +133,14 @@ denrees:
   # T154 — au demi-kilo, pour que 1 kg au moins et 2,5 kg au rachat se disent.
   - {ingredient: pomme-de-terre, minimum: 2, jusqua: 5, unite: 500 g en vrac}
   # ── Congélateur — les légumes de toute la famille
-  - {ingredient: epinards-surgeles, minimum: 1, jusqua: 2, unite: sachet}
-  - {ingredient: petits-pois-surgeles, minimum: 2, unite: sachet}
+  # T205 — LE SACHET A UN POIDS. « Sachet » tout court : les recettes pèsent
+  # (« 400 g d'épinards »), le sachet ne pouvait que s'entamer, et le plat
+  # suivant, qui devait le finir, ne se faisait pas — le sachet réel était vide.
+  # « Rien à acheter » trois mois durant. Le kilo, le format courant.
+  - {ingredient: epinards-surgeles, minimum: 1, jusqua: 2, unite: sachet de 1 kg}
+  - {ingredient: petits-pois-surgeles, minimum: 2, unite: sachet de 1 kg}
   - {ingredient: haricots-verts-surgeles, minimum: 2, unite: sachet}
-  - {ingredient: champignons-surgeles, minimum: 1, unite: sachet}
+  - {ingredient: champignons-surgeles, minimum: 1, unite: sachet de 1 kg}
   - {ingredient: legumes-surgeles, minimum: 1, jusqua: 2, unite: sachet de poêlée}
   # ── Conserves et bocaux
   # T140 : le poids d'une boîte, pour que le plat la prenne ENTIÈRE (voir
