@@ -6999,3 +6999,17 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T203 — La sauvegarde : toute la base dans un fichier, et retour
+
+Relevé en prenant du recul sur l'app (19/12) : tout ce qu'elle sait — le journal de la cuisine, le stock, les relevés importés, le budget — ne vit que dans la base du téléphone. Aucun export, et la persistance du stockage n'était pas demandée : un téléphone perdu, remplacé ou réinitialisé emportait tout.
+
+- [x] Au pied du cockpit, « Sauvegarde » : la date de la dernière, « Sauvegarder » (la feuille de partage quand le téléphone sait partager un fichier — Fichiers, AirDrop, courriel —, sinon un téléchargement), « Restaurer… » (un fichier, ce qu'il contient en mots, puis « Remplacer »). Un partage annulé ne compte pas comme une sauvegarde
+- [x] Le fichier : toutes les tables, la version du schéma, la date. Un fichier d'une autre app, d'un autre format, d'un schéma plus récent ou portant une table inconnue est refusé sans rien toucher ; un schéma plus ancien se lit. La restauration est une transaction : tout ou rien
+- [x] La clé de l'appareil (`magasin|cle`) ne sort jamais : c'est un secret par téléphone, elle se recolle. Une restauration garde celle qui est là, et ignore une clé glissée dans le fichier
+- [x] `navigator.storage.persist()` au démarrage : la base ne doit pas être évincée quand l'espace manque
+- [x] Le même fichier sert à mesurer l'usage réel : le journal date chaque geste
+
+Le fichier se range hors du téléphone et JAMAIS dans le dépôt : il porte les données du foyer.
+
+Reste ouvert : aucun rappel quand la dernière sauvegarde est ancienne — à voir à l'usage, une tâche du cockpit qui revient chaque mois apprend vite à ne plus être lue.
