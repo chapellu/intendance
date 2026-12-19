@@ -1,6 +1,6 @@
 // Ce que l'app croit, face à ce qui est — semaine après semaine.
 //
-// usage : npx vite-node sim/croyance.ts <OUT d'une année> [--json]
+// usage : npx vite-node sim/croyance.ts <OUT d'une année> [--json] [--sous journal-retour]
 //
 // `annee.mjs` exporte chaque dimanche le journal de l'app et la cuisine réelle
 // (`OUT/journal/<jour>.json`). On rejoue ici le journal AVEC LE CODE DE L'APP
@@ -13,6 +13,15 @@
 //     « rien à acheter » ;
 //   — « oublie » : l'app la croit sous son plancher (ou absente), la cuisine en
 //     a encore une unité au moins — la liste rachète ce qui est là.
+//
+// Et deux mesures graduées, pour le chaos (19/12) : l'écart moyen en unités
+// d'achat (borné à 3 par denrée) et la part des denrées fausses d'une unité au
+// moins. Les seuils disent ce qui se voit ; l'écart dit de combien on dérive.
+//
+// LES RESTES, ENFIN : les lots de l'app (frigo, congélateur) face aux boîtes de
+// la cuisine réelle, par type et par endroit — « fantôme » (l'app a un lot que
+// la cuisine n'a pas) et « invisible » (la cuisine a une boîte que l'app
+// ignore). Les exports d'avant le 19/12 n'en portent pas : la mesure est vide.
 import { readdirSync, readFileSync } from "node:fs";
 import { lireCatalogue } from "../src/model/catalogue";
 import { contexte, rejouer } from "../src/model/journal";
@@ -20,6 +29,7 @@ import { unitesReelles } from "../src/model/plancherGardeManger";
 
 const OUT = process.argv[2];
 const JSON_OUT = process.argv.includes("--json");
+const SOUS = process.argv.includes("--sous") ? process.argv[process.argv.indexOf("--sous") + 1]! : "journal";
 const cat = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")));
 const brut = JSON.parse(readFileSync("public/cuisine-data.json", "utf8"));
 const alias = (id: string) => cat.rayons.aliases[id] ?? id;
@@ -41,14 +51,32 @@ function parUnite(id: string, u: string): number {
   return /bo[iî]te|brique|bocal|tube/.test(u) ? typ : 2 * typ;
 }
 
+type LotApp = { type: string; band?: string; location?: string; kind?: string };
+type ResteReel = { types: string[]; ou: string; portions: number };
+const lieu = (x: string | undefined) => (x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().slice(0, 5);
+const plein = (b: string | undefined) => +(/^([\d.]+)/.exec(b ?? "")?.[1] ?? 1) > 0;
+/** Appariement glouton par (type, endroit) : ce qui reste de chaque côté est
+ *  fantôme (app seule) ou invisible (cuisine seule). */
+function restes(lots: LotApp[] | undefined, reels: ResteReel[] | undefined) {
+  if (!lots || !reels) return null;
+  const app = lots.filter((l) => plein(l.band) && /^(frigo|conge)/.test(lieu(l.location)));
+  const libres = reels.filter((r) => /^(frigo|conge)/.test(lieu(r.ou))).map((r) => ({ ...r, pris: false }));
+  let fantomes = 0;
+  for (const l of app) {
+    const r = libres.find((x) => !x.pris && lieu(x.ou) === lieu(l.location) && x.types.includes(l.type));
+    if (r) r.pris = true; else fantomes++;
+  }
+  return { app: app.length, reels: libres.length, fantomes, invisibles: libres.filter((x) => !x.pris).length };
+}
+
 const fond = cat.fond?.denrees ?? [];
-const fichiers = readdirSync(`${OUT}/journal`).filter((f) => f.endsWith(".json")).sort();
+const fichiers = readdirSync(`${OUT}/${SOUS}`).filter((f) => f.endsWith(".json")).sort();
 const parId = new Map<string, { croitATort: number; oublie: number; semaines: number; exemple?: string }>();
-const semaines: { jour: string; croitATort: string[]; oublie: string[] }[] = [];
+const semaines: { jour: string; croitATort: string[]; oublie: string[]; ecart: number; fauxDUn: number; restes: ReturnType<typeof restes> }[] = [];
 for (const f of fichiers) {
-  const { jour, evts, reel, reelFond } = JSON.parse(readFileSync(`${OUT}/journal/${f}`, "utf8"));
+  const { jour, evts, reel, reelFond, lotsApp, restesReels } = JSON.parse(readFileSync(`${OUT}/${SOUS}/${f}`, "utf8"));
   const r = rejouer(cat, evts, contexte(cat), jour);
-  const s = { jour, croitATort: [] as string[], oublie: [] as string[] };
+  const s = { jour, croitATort: [] as string[], oublie: [] as string[], ecart: 0, fauxDUn: 0, restes: restes(lotsApp, restesReels) };
   for (const d of fond) {
     const id = alias(d.ingredient);
     const e = r.parIngredient.get(id) ?? r.vus.get(id) ?? null;
@@ -58,15 +86,28 @@ for (const f of fichiers) {
     x.semaines++;
     if (app >= d.minimum - 1e-9 && vrai < 0.05) { x.croitATort++; s.croitATort.push(id); x.exemple ??= `${jour} : app ${app.toFixed(1)}, cuisine ${vrai.toFixed(1)}`; }
     if (app < d.minimum - 1e-9 && vrai >= d.minimum) { x.oublie++; s.oublie.push(id); }
+    s.ecart += Math.min(3, Math.abs(app - vrai));
+    if (Math.abs(app - vrai) >= 1) s.fauxDUn++;
     parId.set(id, x);
   }
+  s.ecart = fond.length ? Math.round((s.ecart / fond.length) * 100) / 100 : 0;
+  s.fauxDUn = fond.length ? Math.round((s.fauxDUn / fond.length) * 100) / 100 : 0;
   semaines.push(s);
 }
 const lignes = [...parId].filter(([, x]) => x.croitATort || x.oublie).sort((a, b) => b[1].croitATort - a[1].croitATort || b[1].oublie - a[1].oublie);
+const moy = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
+const avecRestes = semaines.filter((s) => s.restes);
+const resume = {
+  ecart: moy(semaines.map((s) => s.ecart)),
+  fauxDUn: moy(semaines.map((s) => s.fauxDUn)),
+  fantomes: moy(avecRestes.map((s) => s.restes!.fantomes)),
+  invisibles: moy(avecRestes.map((s) => s.restes!.invisibles)),
+};
 if (JSON_OUT) {
-  console.log(JSON.stringify({ semaines: fichiers.length, parId: Object.fromEntries(lignes), parSemaine: semaines }, null, 1));
+  console.log(JSON.stringify({ semaines: fichiers.length, resume, parId: Object.fromEntries(lignes), parSemaine: semaines }, null, 1));
 } else {
   const tot = (k: "croitATort" | "oublie") => lignes.reduce((n, [, x]) => n + x[k], 0);
   console.log(`${fichiers.length} semaines · ${fond.length} denrées du fond · croit à tort ${tot("croitATort")} · oublie ${tot("oublie")} (denrée × semaine)`);
+  console.log(`écart moyen ${resume.ecart} unité · ${Math.round((resume.fauxDUn ?? 0) * 100)} % des denrées fausses d'une unité ou plus${resume.fantomes != null ? ` · restes : ${resume.fantomes} fantômes, ${resume.invisibles} invisibles par semaine` : ""}`);
   for (const [id, x] of lignes) console.log(`  ${id.padEnd(26)} croit à tort ${String(x.croitATort).padStart(3)}  oublie ${String(x.oublie).padStart(3)}  ${x.exemple ?? ""}`);
 }

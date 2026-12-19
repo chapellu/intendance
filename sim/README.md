@@ -54,3 +54,43 @@ l'app et compte, denrée du fond par denrée du fond, ce qu'elle « croit à tor
 (au-dessus du plancher, la cuisine vide) et ce qu'elle « oublie ».
 `journal-export.mjs <profil> <jour> <fichier>` sort le même journal d'un profil
 arrêté, pour le rejouer à la main.
+
+## Le chaos (`CHAOS=1|2|3`)
+
+Sans lui, l'année simulée se confirme elle-même : le foyer faisait chaque geste
+à l'heure, mangeait au gramme ce que dit la recette, achetait exactement la
+liste et répondait juste à chaque question. `CHAOS` sépare ce qui se passe dans
+la cuisine de ce qu'on dit à l'app (rien, trop tard, ou faux). `PERSONA=moi`
+seulement ; `CHAOS=0` (défaut) ne change rien.
+
+| Nature | Ce qui se passe | Ce que l'app apprend |
+|---|---|---|
+| `trou` | l'app n'est pas ouverte pendant plusieurs jours ; dîners de mémoire, courses de mémoire | rien, puis l'app rouverte telle quelle |
+| `conjointe` | l'autre adulte cuisine un plat connu, large | rien |
+| `change-avis` | « Je lance ça », puis un reste ou des pâtes | le plat reste posé |
+| `oubli-cuisson` | cuisiné fiche lue, sans guide ni sortie | rien |
+| `reponse-fausse` | une question de stock répondue de mémoire | la réponse fausse |
+| `drive-absent`, `drive-format`, `livraison-ratee` | l'article manque, change de format, la livraison arrive à moitié | tout est rangé comme la liste le dit |
+| `range-tard` | « Ranger au stock » touché le lendemain ou aux courses suivantes | en retard |
+| `impulsif` | un paquet du fond pris hors liste | rien |
+| appétit, restes | la recette mangée ±, la boîte plus ou moins pleine que la sortie ne le dit | la sortie |
+| garde, `reste-tourne` | chaque achat a sa durée ; un reste tourne avant sa date | « Fini », parfois |
+| `midi-dehors` | les restes du frigo ne sont pas mangés au midi | rien (l'app les croit mangés) |
+| `grignotage` | un yaourt, une pomme, du fromage hors repas | rien |
+| `malade` | des épisodes d'un à quatre jours ; l'app peu ouverte | rien |
+
+Les taux par niveau sont en tête d'`annee.mjs` (`NIVEAUX`) : des ordres de
+grandeur, à recaler sur l'usage réel (la sauvegarde T203 en donne le journal).
+Chaque tirage dépend de (`CHAOS_SEED`, jour, nature) seulement : un chaos de
+plus ne rebat pas les autres. Chaque accident est noté (`notes.jsonl`, type
+`chaos`) et compté (`etat.json`, `compte.chaos`), qu'il ait changé quelque
+chose ou non.
+
+```
+PERSONA=moi CHAOS=2 SEED=1 CHAOS_SEED=1 PROFILE=… OUT=/tmp/runs/c2-s1 node sim/annee.mjs 91
+python3 sim/chaos.py /tmp/runs        # les niveaux côte à côte (lance croyance.ts au besoin)
+```
+
+`croyance.ts` mesure aussi les restes (lots « fantômes » que l'app croit au
+frigo, boîtes « invisibles » qu'elle ignore) et, avec `--sous journal-retour`,
+l'état au retour d'un trou puis une semaine après.
