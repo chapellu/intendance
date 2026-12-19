@@ -344,7 +344,7 @@ function acheter(nom, q, j, facteur = 1) {
   const qte = quantiteAchat(id, q ?? "") * facteur;
   payer(id, qte);
   const r = etat.reel[id] ?? { q: 0, achete: 0 };
-  r.q += qte; r.achete = qte; r.le = j; r.frais = estFrais(id);
+  if (r.frais) lotsDuFrais(r); r.q += qte; r.achete = qte; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r);
   etat.reel[id] = r;
 }
 function consommer(plat, parts) {
@@ -394,7 +394,9 @@ for (const f of cat.garde ?? []) for (const id of f.ids) GARDE_JOURS.set(id, f.f
 // tient ses lots (`r.lots`, quantité et jour d'achat), réconciliés chaque matin
 // avec `r.q` — que des dizaines d'endroits font bouger : ce qui est monté
 // depuis hier est un lot du dernier achat, ce qui est descendu part du plus
-// ancien (on mange le vieux d'abord).
+// ancien (on mange le vieux d'abord). Chaque ajout (achat, don) réconcilie
+// avant et après : ce qu'on a mangé avant les courses sort du vieux, l'achat
+// devient tout de suite un lot daté, et le dîner du soir sort encore du vieux.
 function lotsDuFrais(r) {
   r.lots ??= r.q > 0 ? [{ q: r.q, le: r.le }] : [];
   const somme = r.lots.reduce((n, l) => n + l.q, 0);
@@ -602,7 +604,7 @@ async function courses(j, ev, stats) {
       const id = cat.rayons.aliases?.[d.ingredient] ?? d.ingredient;
       const q = unDuFond(id);
       const r = etat.reel[id] ?? { q: 0, achete: 0 };
-      r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
+      if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
       pris.push(id);
     }
     if (pris.length) chaos(j, "impulsif", `hors liste : ${pris.join(", ")}`, { ids: pris });
@@ -936,7 +938,7 @@ async function journee(idx) {
     const lieu = e.type === "panne-congelo" ? "Congélo" : "Frigo";
     let n = 0; while (n < 40 && (await plusDe((t) => t.includes(lieu)))) n++;
     for (const r of perdusDansLaPanne(d, j, lieu)) { r.jete = j; r.panne = true; etat.compte.perdusPanne = (etat.compte.perdusPanne ?? 0) + 1; }
-    if (lieu === "Frigo") for (const r of Object.values(etat.reel)) if (r.frais) { etat.compte.gaspilleG += r.q; r.q = 0; }
+    if (lieu === "Frigo") for (const r of Object.values(etat.reel)) if (r.frais) { etat.compte.gaspilleG += r.q; r.q = 0; r.lots = []; }
     note(j, "panne", `${e.quoi} : ${n} lots retirés un par un (« Je n'en ai plus » ×${n}) — pas de geste « tout ce qui était au ${lieu.toLowerCase()} est perdu »${lieu === "Frigo" ? " ; et rien pour le frais acheté (beurre, crème, légumes) qui n'est pas un lot" : ""}`);
   }
   if (ev.some((e) => e.type === "jete")) {
@@ -945,7 +947,7 @@ async function journee(idx) {
   }
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : aucun écran ne permet d'entrer de la nourriture hors liste de courses — le don n'existe pas pour l'app, rien ne propose de le cuisiner");
-    for (const id of ["courgette", "tomate"]) { etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; }
+    for (const id of ["courgette", "tomate"]) { if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]); }
   }
 
   if (!absent) {
@@ -1123,7 +1125,7 @@ async function poserFondCatalogue(j) {
       if (!suivis.has(norm(nomDe(id).replace(/œ/g, "oe"))) && !suivis.has(norm(id))) continue;
       const q = minimum * unDuFond(id);
       payer(id, q);
-      etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) };
+      if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]);
       poses.push(`${ingredient} ${minimum}`);
     }
     etat.fondPose = n;
@@ -1160,7 +1162,7 @@ async function poserFondCatalogue(j) {
     // part plein, à son plancher — comme une cuisine de restaurant au par.
     const id = cat.rayons.aliases?.[ingredient] ?? ingredient;
     const q = minimum * (parUniteDuFond(id) ?? 1);
-    etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) };
+    if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]);
   }
   etat.fondPose = poses.length;
   note(j, "fond", `fond de roulement posé au placard (${poses.length}/${cat.fond.denrees.length}) : ${poses.join(", ")}${absents.length ? ` — introuvables : ${absents.join(", ")}` : ""}`);
@@ -1542,7 +1544,7 @@ function coursesDeMemoire(j, stats) {
     if (tirage(j, "memoire-courses", id) > 0.7) continue;
     const q = Math.max(1, d.minimum) * u;
     const r = etat.reel[id] ?? { q: 0, achete: 0 };
-    r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
+    if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
     pris.push(id);
   }
   stats.coursesDeMemoire = pris;
@@ -1647,7 +1649,7 @@ async function journee2(idx) {
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : toujours aucune porte d'entrée hors liste (T114)");
     // 1,5 kg de chaque, dans l'unité du placard réel (des pièces, pas 1500 courgettes).
-    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; }
+    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]); }
   }
 
   if (idx === 0) await poserFond(j);
@@ -1730,7 +1732,7 @@ async function journee2(idx) {
             const id = i?.id ?? idParNom.get(norm(nom)) ?? norm(nom);
             const r = etat.reel[id] ?? { q: 0, achete: 0 };
             const q = Math.max(1, (i?.qty ?? 1) * 1.5);
-            r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
+            if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
           }
           stats.achatsHorsApp = pris.achats.noms;
         }
