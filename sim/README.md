@@ -91,6 +91,9 @@ PERSONA=moi CHAOS=2 SEED=1 CHAOS_SEED=1 PROFILE=… OUT=/tmp/runs/c2-s1 node sim
 python3 sim/chaos.py /tmp/runs        # les niveaux côte à côte (lance croyance.ts au besoin)
 ```
 
-`croyance.ts` mesure aussi les restes (lots « fantômes » que l'app croit au
-frigo, boîtes « invisibles » qu'elle ignore) et, avec `--sous journal-retour`,
-l'état au retour d'un trou puis une semaine après.
+`croyance.ts` mesure aussi les restes, en présence par (type, endroit) — ce
+que l'écran dit : « fantômes » (un reste que l'app croit au frigo ou au
+congélo, que la cuisine n'a pas), « invisibles » (l'inverse) — et, avec
+`--sous journal-retour`, l'état au retour d'un trou puis une semaine après.
+Compter lot contre boîte inventait des fantômes : l'app range trois lots d'un
+repas là où la cuisine a une boîte de trois parts.

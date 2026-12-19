@@ -19,9 +19,10 @@
 // moins. Les seuils disent ce qui se voit ; l'écart dit de combien on dérive.
 //
 // LES RESTES, ENFIN : les lots de l'app (frigo, congélateur) face aux boîtes de
-// la cuisine réelle, par type et par endroit — « fantôme » (l'app a un lot que
-// la cuisine n'a pas) et « invisible » (la cuisine a une boîte que l'app
-// ignore). Les exports d'avant le 19/12 n'en portent pas : la mesure est vide.
+// la cuisine réelle, par type et par endroit, en présence — « fantôme » (l'app
+// tient un reste que la cuisine n'a pas) et « invisible » (la cuisine a un
+// reste que l'app ignore). Les exports d'avant le 19/12 n'en portent pas : la
+// mesure est vide.
 import { readdirSync, readFileSync } from "node:fs";
 import { lireCatalogue } from "../src/model/catalogue";
 import { contexte, rejouer } from "../src/model/journal";
@@ -55,18 +56,21 @@ type LotApp = { type: string; band?: string; location?: string; kind?: string };
 type ResteReel = { types: string[]; ou: string; portions: number };
 const lieu = (x: string | undefined) => (x ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().slice(0, 5);
 const plein = (b: string | undefined) => +(/^([\d.]+)/.exec(b ?? "")?.[1] ?? 1) > 0;
-/** Appariement glouton par (type, endroit) : ce qui reste de chaque côté est
- *  fantôme (app seule) ou invisible (cuisine seule). */
+/** Par PRÉSENCE, (type, endroit) : ce que l'écran dit — « 1 repas de tourte au
+ *  congélo ». L'app range trois lots d'un repas là où la cuisine a une boîte de
+ *  trois parts : compter lot contre boîte inventait deux fantômes (revue du
+ *  19/12). Fantôme : l'app tient ce type à cet endroit, la cuisine non ;
+ *  invisible : l'inverse. Une boîte réelle sans type (un plat hors catalogue)
+ *  ne s'apparie à rien : comptée à part, `sansNom`. */
 function restes(lots: LotApp[] | undefined, reels: ResteReel[] | undefined) {
   if (!lots || !reels) return null;
   const app = lots.filter((l) => plein(l.band) && /^(frigo|conge)/.test(lieu(l.location)));
-  const libres = reels.filter((r) => /^(frigo|conge)/.test(lieu(r.ou))).map((r) => ({ ...r, pris: false }));
-  let fantomes = 0;
-  for (const l of app) {
-    const r = libres.find((x) => !x.pris && lieu(x.ou) === lieu(l.location) && x.types.includes(l.type));
-    if (r) r.pris = true; else fantomes++;
-  }
-  return { app: app.length, reels: libres.length, fantomes, invisibles: libres.filter((x) => !x.pris).length };
+  const libres = reels.filter((r) => /^(frigo|conge)/.test(lieu(r.ou)));
+  const cotéApp = new Set(app.map((l) => `${l.type}|${lieu(l.location)}`));
+  const cotéCuisine = new Set(libres.flatMap((r) => r.types.map((t) => `${t}|${lieu(r.ou)}`)));
+  const fantomes = [...cotéApp].filter((k) => !cotéCuisine.has(k));
+  const invisibles = [...cotéCuisine].filter((k) => !cotéApp.has(k));
+  return { app: cotéApp.size, reels: cotéCuisine.size, fantomes: fantomes.length, invisibles: invisibles.length, sansNom: libres.filter((r) => !r.types.length).length, quoi: { fantomes, invisibles } };
 }
 
 const fond = cat.fond?.denrees ?? [];

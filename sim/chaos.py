@@ -33,6 +33,12 @@ JSON_OUT = "--json" in sys.argv
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
 HORS_APP = ("conjointe", "trou", "sans le guide", "changement d'avis", "enfant malade")
+# La garde de chaque denrée (`conservation.yaml`) : le gaspillage du frais COURT
+# (≤ 14 jours) est celui que le chaos doit faire bouger ; une date imprimée
+# (brique UHT, œufs, sous vide) n'y entre pas.
+_CAT = json.load(open(os.path.join(RACINE, "public", "cuisine-data.json")))
+GARDE = {i: f["fenetreJours"] for f in _CAT.get("garde", []) for i in f["ids"]}
+COURT = lambda i: GARDE.get(i, 7) <= 14
 
 
 def croyance(out, sous="journal"):
@@ -95,6 +101,8 @@ def passage(out):
         "infaisables": c.get("manquesReels", 0),
         "manquesRepasParJour": round(c.get("manquesRepas", 0) / n, 2),
         "gaspilleKg": round(c.get("gaspilleG", 0) / 1000, 1),
+        "gaspilleCourtKg": round(sum(g for i, g in (c.get("jetesParId") or {}).items() if COURT(i)) / 1000, 1),
+        "gaspilleLongKg": round(sum(g for i, g in (c.get("jetesParId") or {}).items() if not COURT(i)) / 1000, 1),
         "restesJetes": c.get("jetes", 0),
         "depenseSemaine": round(c.get("depense", 0) / max(1, len(jours) / 7), 1) if c.get("depense") else None,
         "tapsParJour": round(sum(j.get("taps", 0) for j in maison) / n, 1),
@@ -133,7 +141,7 @@ NOMS = {0: "0 parfait", 1: "1 soigneux", 2: "2 réaliste", 3: "3 rude"}
 LIGNES = [
     ("dîners par l'app (%)", "diners.app"), ("dîners hors app (%)", "diners.hors app"), ("dîners pâtes (%)", "diners.pâtes"), ("dîners RIEN (%)", "diners.rien"),
     ("dîners distincts (app)", "dinersDistincts"), ("proposés infaisables", "infaisables"), ("manques des repas / jour", "manquesRepasParJour"),
-    ("gaspillage (kg)", "gaspilleKg"), ("restes jetés", "restesJetes"), ("dépense / semaine (€)", "depenseSemaine"), ("taps / jour", "tapsParJour"),
+    ("gaspillage (kg)", "gaspilleKg"), ("  dont frais court ≤ 14 j (kg)", "gaspilleCourtKg"), ("  dont date imprimée (kg)", "gaspilleLongKg"), ("restes jetés", "restesJetes"), ("dépense / semaine (€)", "depenseSemaine"), ("taps / jour", "tapsParJour"),
     ("écart moyen (unités)", "ecart"), ("denrées fausses d'1 unité (part)", "fauxDUn"), ("croit à tort / semaine", "croitATortParSemaine"),
     ("oublie / semaine", "oublieParSemaine"), ("restes fantômes / semaine", "fantomes"), ("restes invisibles / semaine", "invisibles"), ("plantages", "crashs"),
 ]
