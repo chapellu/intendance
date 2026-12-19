@@ -6999,3 +6999,12 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T205 — La courge se pèse : le plat qui ne se faisait jamais
+
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : le premier manque réel de l'année. Un plat à la courge que « Ce soir » disait « rien à acheter », jour après jour, quand la cuisine n'en avait plus.
+
+La courge s'achète à la pièce ; quinze recettes sur seize la pèsent (« 1 kg », « 500 g »). Sans poids de pièce, la recette passait au mode non chiffré : la première **entamait** la courge sans un gramme, l'app la croyait entière jusqu'au plat suivant, qui devait la finir. Or ce plat suivant ne se faisait pas — faute de courge — et la croyance ne bougeait plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette).
+
+- [x] `POIDS_PIECE` : courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais, pour que l'app et le monde simulé pèsent pareil
+- [x] Test : une recette de 500 g laisse une demi-courge ; d'un kilo, la finit ; un velouté d'1,5 kg sur deux courges en laisse une demie
