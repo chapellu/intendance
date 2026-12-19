@@ -29,6 +29,68 @@ const soirsJusquAuxCourses = (dow) => { let n = 1; while (!JOURS_COURSES.include
 // ALEA=2 : un foyer plus agité — invités, soirs dehors, plats ratés, desserts et
 // apéros plus souvent (×ALEA sur les probabilités).
 const ALEA = +(process.env.ALEA ?? 1);
+
+// ───────────────────────────────────────────────────────────── le chaos
+// CHAOS=1|2|3 (PERSONA=moi seulement) : le foyer cesse d'être parfait.
+//
+// SANS LUI, LA SIMULATION SE CONFIRME ELLE-MÊME. Le foyer simulé faisait
+// chaque geste à l'heure, mangeait au gramme ce que dit la recette, achetait
+// exactement la liste et répondait juste à chaque question : l'app ne pouvait
+// pas dériver, faute de quoi que ce soit qui la fasse dériver. Le chaos sépare
+// enfin CE QUI SE PASSE (la cuisine réelle, `etat.reel` et `etat.restes`) de
+// CE QU'ON DIT À L'APP (rien, trop tard, ou faux).
+//
+// Catalogue écrit le 19/12 avec un avis extérieur (Codex), AVANT de regarder
+// ce que l'app en ferait : le chaos ne doit pas être réglé sur les seuils du
+// modèle, sinon il ne mesure que ce qu'on sait déjà.
+//
+// Chaque tirage dépend de (CHAOS_SEED, jour, nature) et de rien d'autre : un
+// chaos de plus ou de moins ne rebat pas les autres, et deux passages de même
+// graine subissent les mêmes accidents.
+const CHAOS = MOI ? +(process.env.CHAOS ?? 0) : 0;
+const CHAOS_SEED = String(process.env.CHAOS_SEED ?? process.env.SEED ?? "1");
+function tirage(...quoi) {
+  let h = 2166136261;
+  for (const c of [CHAOS_SEED, ...quoi].join("|")) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  let t = (h + 0x6d2b79f5) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+// Les taux, par niveau — des ordres de grandeur pour un foyer avec deux petits,
+// à recaler sur l'usage réel (la sauvegarde, T203, en donnera la mesure).
+//   1 « soigneux »  : un foyer appliqué, qui oublie de temps en temps ;
+//   2 « réaliste »  : la vie avec deux enfants en bas âge ;
+//   3 « rude »      : un mauvais trimestre (maladies, fatigue, l'app délaissée).
+const NIVEAUX = {
+  1: { trousParAn: 3, trouJours: [2, 4], oubliCuisson: 0.08, rangeTard: 0.1, reponseFausse: 0.1, conjointe: 0.1, changeAvis: 0.07, appetit: 0.15, drive: 0.05, impulsif: 0.15, garde: 0.2, resteTourne: 0.01, voitTourne: 0.6, maladesParAn: 3, maladeApp: 0.5, livraisonsRateesParAn: 2, midiDehors: 0.05, grignotage: 0.2 },
+  2: { trousParAn: 6, trouJours: [3, 6], oubliCuisson: 0.15, rangeTard: 0.15, reponseFausse: 0.2, conjointe: 0.2, changeAvis: 0.14, appetit: 0.3, drive: 0.1, impulsif: 0.3, garde: 0.35, resteTourne: 0.02, voitTourne: 0.4, maladesParAn: 6, maladeApp: 0.35, livraisonsRateesParAn: 4, midiDehors: 0.1, grignotage: 0.35 },
+  3: { trousParAn: 10, trouJours: [4, 8], oubliCuisson: 0.3, rangeTard: 0.25, reponseFausse: 0.3, conjointe: 0.35, changeAvis: 0.25, appetit: 0.45, drive: 0.2, impulsif: 0.5, garde: 0.5, resteTourne: 0.04, voitTourne: 0.25, maladesParAn: 9, maladeApp: 0.2, livraisonsRateesParAn: 6, midiDehors: 0.15, grignotage: 0.5 },
+};
+const CX = NIVEAUX[CHAOS] ?? null;
+/** Vrai avec la probabilité `p`, tirée pour ce jour et cette nature. */
+const arrive = (p, ...quoi) => !!CX && tirage(...quoi) < p;
+/** Un facteur autour de 1 (±`s`, borné), pour ce jour et cette chose. */
+const bruit = (s, ...quoi) => (CX ? Math.min(1.8, Math.max(0.5, 1 + (tirage(...quoi) * 2 - 1) * s * 1.7)) : 1);
+/** Les épisodes d'une année (maladies, trous, livraisons ratées) : des débuts
+ *  tirés sur 365 jours à partir de DEBUT — un passage de 90 jours en voit le quart. */
+function episodes(nature, n, [min, max]) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const debut = Math.floor(tirage(nature, k, "debut") * 365);
+    out.push({ debut, fin: debut + min + Math.floor(tirage(nature, k, "duree") * (max - min + 1)) - 1 });
+  }
+  return out;
+}
+const EPISODES = CX
+  ? {
+      trou: episodes("trou", CX.trousParAn, CX.trouJours),
+      malade: episodes("malade", CX.maladesParAn, [1, 4]),
+      livraison: episodes("livraison", CX.livraisonsRateesParAn, [1, 1]),
+    }
+  : { trou: [], malade: [], livraison: [] };
+const dansEpisode = (nature, idx) => EPISODES[nature].some((e) => idx >= e.debut && idx <= e.fin);
+const finDEpisode = (nature, idx) => EPISODES[nature].some((e) => idx === e.fin + 1);
 const OUT = process.env.OUT;
 const PROFILE = process.env.PROFILE;
 mkdirSync(`${OUT}/captures`, { recursive: true });
@@ -48,7 +110,15 @@ for (const d of cat.fond?.denrees ?? []) if (!idParNom.has(norm(d.ingredient))) 
 const toujours = new Set(cat.rayons.placard);
 const rayonDe = new Map();
 for (const [r, ids] of Object.entries(cat.rayons.rayons ?? {})) for (const id of ids) rayonDe.set(id, r);
-const FRAIS = /frais|fruit|legume|boucher|poisson|cremerie|crèmerie|laitier|fromage/i;
+// LE PRIMEUR POURRIT AUSSI (19/12). Le rayon s'appelle « primeur », pas
+// « fruits et légumes » : l'expression ne le reconnaissait pas, et le monde
+// simulé n'a jamais jeté une salade, une banane ni une pomme — quinze kilos de
+// pommes au fond du bac en fin de trimestre. Le frais est ce qui sort de ces
+// rayons, sauf la conserve, le bocal, le sec qui s'y rangent (champignons en
+// conserve au primeur, sardines en boîte à la poissonnerie). Le fumé sous
+// vide garde sa fenêtre (`conservation.yaml`).
+const FRAIS = /primeur|frais|fruit|legume|boucher|poisson|cremerie|crèmerie|laitier|fromage/i;
+const estFrais = (id) => FRAIS.test(rayonDe.get(id) ?? "") && !/conserve|boite|bocal|sech/.test(id ?? "");
 
 // ───────────────────────────────────────────────────────────── le calendrier
 const DEBUT = new Date(`${process.env.DEBUT ?? "2026-10-16"}T00:00:00`);
@@ -106,6 +176,14 @@ const etat = existsSync(ETAT)
   : { jour: 0, reel: {}, restes: [], recents: [], compte: { cuits: 0, restesManges: 0, jetes: 0, gaspilleG: 0 } };
 const sauver = () => writeFileSync(ETAT, JSON.stringify(etat));
 const note = (j, type, texte, extra = {}) => { appendFileSync(NOTES, JSON.stringify({ j, type, texte, ...extra }) + "\n"); console.log(`  ⚑ ${type} — ${texte}`); };
+/** Le registre du chaos : chaque accident, compté et noté — y compris ceux qui
+ *  n'ont rien changé, pour ne pas lire seulement ceux qui cassent. */
+let statsDuJour = null;
+const chaos = (j, nature, texte, extra = {}) => {
+  etat.compte.chaos = { ...(etat.compte.chaos ?? {}), [nature]: ((etat.compte.chaos ?? {})[nature] ?? 0) + 1 };
+  if (statsDuJour) statsDuJour.chaos = [...(statsDuJour.chaos ?? []), nature];
+  note(j, "chaos", texte, { chaos: nature, ...extra });
+};
 
 
 // LE REPLI SE MANGE DANS LE VRAI PLACARD. Pâtes ou gnocchis, ~100 g par part :
@@ -180,6 +258,22 @@ function parUniteDuFond(id) {
 // première que le corpus emploie) ; une recette qui la dit autrement se
 // convertit : « 300 g de poireau » ne vide pas un stock compté en pièces.
 const POIDS_PIECE = { courge: 1000, concombre: 300, avocat: 200, "salade-verte": 300, pomelo: 400, anchois: 4, cornichons: 8, radis: 15, "radis-long": 250, ail: 6, "ail-noir": 40, "champignons-paris": 20, pruneaux: 10, "sardines-boite": 25, sardines: 60, saumon: 130, "saucisse-fumee": 250, saucisses: 100, dinde: 3500, "chevre-demi-sec": 60, "petits-suisses": 60, "pate-feuilletee": 230, "pate-brisee": 230, "feuilles-brick": 17, biscottes: 8, "pain-levain": 40, coppa: 15, seitan: 30, betterave: 20, "poudre-a-lever": 11, "levure-boulangere": 25, "bouillon-legumes": 10, "bouillon-volaille": 10, "sucre-vanille": 7.5, "gousse-vanille": 3, cebette: 20, "tomates-roma": 80, fenouil: 250, "chou-frise": 800, "chou-chinois": 800, "chou-romanesco": 600, "ail-des-ours": 2, oseille: 2, orties: 2, "navet-primeur": 80, "navets-roses": 80, topinambours: 60, "patate-douce": 300, patidou: 500, gingembre: 30, "piment-frais": 10, tortillas: 40, "pains-burger": 60, "galettes-sarrasin": 50, "galettes-riz": 10, crevettes: 15, "poisson-entier": 400, canette: 1800, poireau: 200, oignon: 120, "oignon-rouge": 120, carottes: 100, pommes: 150, poires: 150, banane: 120, "pomme-de-terre": 150, potimarron: 1200, courgettes: 200, tomates: 120, citron: 100, oeufs: 55, echalote: 30, navets: 120, panais: 150, brocoli: 400, "chou-fleur": 800, "yaourt-nature": 125, basilic: 1, menthe: 1, persil: 1, "olives-noires": 4, jambon: 40, "jambon-cru": 17, poulet: 1500, "tomates-cerises": 15, champignons: 20, noix: 5 };
+// LE SUBSTITUT A UNE UNITÉ (19/12). Le congélateur du fond (légumes surgelés,
+// viande en portions, pain congelé…) n'est nommé par aucune ligne de recette :
+// les recettes l'atteignent par leurs remplaçants (`equivalences.yaml`). Sans
+// unité de recette, « un sachet de 1 kg » valait 1, et une recette qui en
+// prenait 400 g le vidait d'un coup — ou, par `consommer`, n'y touchait jamais.
+// Il se compte en grammes ; une pièce de recette (« 2 courgettes ») y pèse ce
+// que pèse la pièce d'origine.
+for (const p of cat.plats) for (const i of p.ingredients) for (const r of i.remplacants ?? []) {
+  if (!UNITE_RECETTE.has(r.id)) UNITE_RECETTE.set(r.id, "g");
+  if (POIDS_PIECE[r.id] == null && POIDS_PIECE[i.id] != null) POIDS_PIECE[r.id] = POIDS_PIECE[i.id];
+}
+// LE CONTENANT SANS TAILLE (19/12). « Un bocal » d'olives valait une olive,
+// « une bouteille » de vinaigre une cuillère : la cuisine réelle partait vide
+// de ces denrées, et l'app paraissait croire à tort. Ce qu'un contenant tient,
+// en unité du placard réel.
+const CONTENANT = { "olives-noires": 40, cornichons: 40, vinaigre: 50, "haricots-verts-surgeles": 750, "legumes-surgeles": 750 };
 function versBase(id, qty, unit) {
   const base = UNITE_RECETTE.get(id) ?? unit;
   if (!unit || unit === base) return qty;
@@ -213,6 +307,7 @@ function quantiteAchat(id, txt) {
   }
   if (/unit[ée]/.test(txt) && parUniteDuFond(id) != null) return n0 * parUniteDuFond(id);
   if (/t[êe]te/.test(txt)) return versBase(id, n0, "tête");
+  if (CONTENANT[id] && !m?.[2]) return n0 * CONTENANT[id];
   const u = (m?.[2] ?? "").toLowerCase();
   return u ? versBase(id, n0, u) : versBase(id, n0, "pièce");
 }
@@ -244,21 +339,28 @@ function payer(id, qte) {
   c.depense = Math.round(((c.depense ?? 0) + pu * qte) * 100) / 100;
   c.depenseParId = { ...(c.depenseParId ?? {}), [id]: Math.round((((c.depenseParId ?? {})[id] ?? 0) + pu * qte) * 100) / 100 };
 }
-function acheter(nom, q, j) {
+function acheter(nom, q, j, facteur = 1) {
   const id = idParNom.get(norm(nom)) ?? norm(nom);
-  const qte = quantiteAchat(id, q ?? "");
+  const qte = quantiteAchat(id, q ?? "") * facteur;
   payer(id, qte);
   const r = etat.reel[id] ?? { q: 0, achete: 0 };
-  r.q += qte; r.achete = qte; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? "");
+  if (r.frais) lotsDuFrais(r); r.q += qte; r.achete = qte; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r);
   etat.reel[id] = r;
 }
 function consommer(plat, parts) {
-  const f = Math.max(0.5, parts / (plat.portions || 4));
+  // CHAOS — l'appétit : un enfant boude, un adulte se ressert, on cuisine large.
+  const f = Math.max(0.5, parts / (plat.portions || 4)) * bruit(CX?.appetit ?? 0, jourCourant, "appetit", plat.id ?? plat.titre);
   for (const i of plat.ingredients) {
     if (i.base || toujours.has(i.id)) continue;
-    const r = etat.reel[i.id];
-    if (!r) continue;
-    r.q = Math.max(0, r.q - versBase(i.id, i.qty ?? 0, i.unit) * Math.min(f, 2));
+    // LE REMPLAÇANT SE MANGE AUSSI (19/12) — comme le fait l'app : la ligne
+    // d'origine si elle est là, sinon son remplaçant (les courgettes surgelées
+    // pour les courgettes). Avant, le congélateur du fond ne se vidait jamais.
+    const besoin = (id, ratio = 1) => versBase(id, (i.qty ?? 0) * ratio, i.unit) * Math.min(f, 3);
+    const alts = [{ id: i.id, ratio: 1 }, ...(i.remplacants ?? []).map((r) => ({ id: r.id, ratio: r.ratio ?? 1 }))];
+    const a = alts.find((x) => (etat.reel[x.id]?.q ?? 0) >= besoin(x.id, x.ratio)) ?? alts.find((x) => (etat.reel[x.id]?.q ?? 0) > 0);
+    if (!a) continue;
+    const r = etat.reel[a.id];
+    r.q = Math.max(0, r.q - besoin(a.id, a.ratio));
   }
 }
 function reponse(nomQ) {
@@ -266,8 +368,18 @@ function reponse(nomQ) {
   if (!id) return "Non";
   if (toujours.has(id)) return "Oui";
   const r = etat.reel[id];
-  if (!r || r.q <= 0) return "Non";
-  return r.q < 0.3 * (r.achete || 1) ? "Il en reste peu" : "Oui";
+  if (!r || r.q <= 0) return faussement("Non", id);
+  return faussement(r.q < 0.3 * (r.achete || 1) ? "Il en reste peu" : "Oui", id);
+}
+/**
+ * CHAOS — on répond de mémoire, d'un coup d'œil : « Oui » quand il n'en reste
+ * qu'un fond, « Non » quand le second paquet est au fond d'un autre placard.
+ */
+function faussement(vrai, id) {
+  if (!arrive(CX?.reponseFausse ?? 0, jourCourant, "reponse", id)) return vrai;
+  const faux = vrai === "Non" ? "Oui" : tirage(jourCourant, "reponse-sens", id) < 0.5 ? "Non" : vrai === "Oui" ? "Il en reste peu" : "Oui";
+  chaos(jourCourant, "reponse-fausse", `question « ${id} » : répondu « ${faux} », la cuisine dit « ${vrai} »`, { id });
+  return faux;
 }
 // T136 — LE FRAIS NE POURRIT PAS TOUT EN SEPT JOURS. Une boîte d'œufs tient
 // 28 jours, yaourts et fromage râpé fermés trois semaines (`conservation.yaml`,
@@ -276,13 +388,44 @@ function reponse(nomQ) {
 // « manques réels » que l'app ne pouvait pas voir, faute d'un geste à rejouer.
 const GARDE_JOURS = new Map();
 for (const f of cat.garde ?? []) for (const id of f.ids) GARDE_JOURS.set(id, f.fenetreJours);
+// L'ACHAT A SA DATE, PAS LA DENRÉE (19/12). Une seule date par denrée, remise
+// à zéro à chaque achat : les bananes achetées deux fois la semaine ne
+// pourrissaient jamais, le vieux régime rajeunissait avec le neuf. Le frais
+// tient ses lots (`r.lots`, quantité et jour d'achat), réconciliés chaque matin
+// avec `r.q` — que des dizaines d'endroits font bouger : ce qui est monté
+// depuis hier est un lot du dernier achat, ce qui est descendu part du plus
+// ancien (on mange le vieux d'abord). Chaque ajout (achat, don) réconcilie
+// avant et après : ce qu'on a mangé avant les courses sort du vieux, l'achat
+// devient tout de suite un lot daté, et le dîner du soir sort encore du vieux.
+function lotsDuFrais(r) {
+  r.lots ??= r.q > 0 ? [{ q: r.q, le: r.le }] : [];
+  const somme = r.lots.reduce((n, l) => n + l.q, 0);
+  if (r.q > somme + 1e-9) r.lots.push({ q: r.q - somme, le: r.le });
+  else if (r.q < somme - 1e-9) {
+    let trop = somme - r.q;
+    for (const l of r.lots) { const k = Math.min(l.q, trop); l.q -= k; trop -= k; if (trop <= 1e-9) break; }
+  }
+  r.lots = r.lots.filter((l) => l.q > 1e-9);
+  return r.lots;
+}
 function pourrirLeFrais(j) {
   for (const [id, r] of Object.entries(etat.reel)) {
-    if (r.frais && r.q > 0 && (new Date(j) - new Date(r.le)) / 864e5 > (GARDE_JOURS.get(id) ?? 7)) {
-      const g = enGrammes(id, r.q);
-      etat.compte.gaspilleG += g; r.q = 0;
+    if (!r.frais) continue;
+    // CHAOS — chaque achat de frais court a sa propre durée : la salade qui
+    // tourne en deux jours, celle qui tient dix. Une date imprimée (brique UHT,
+    // œufs, sous vide, laitier fermé) fait foi : le hasard n'y touche pas. Sans
+    // cette borne, la brique de trois mois tombait à soixante-dix jours et le
+    // lait du fond posé finissait à la poubelle dans chaque passage — les deux
+    // tiers du gaspillage « dû au chaos » (revue du 19/12).
+    const base = GARDE_JOURS.get(id) ?? 7;
+    for (const l of lotsDuFrais(r)) {
+      const garde = base * (CX && base <= 14 ? 1 - CX.garde + tirage(l.le, "garde", id) * CX.garde * 1.5 : 1);
+      if ((new Date(j) - new Date(l.le)) / 864e5 <= garde) continue;
+      const g = enGrammes(id, l.q);
+      etat.compte.gaspilleG += g; r.q = Math.max(0, r.q - l.q); l.q = 0;
       etat.compte.jetesParId = { ...(etat.compte.jetesParId ?? {}), [id]: Math.round(((etat.compte.jetesParId ?? {})[id] ?? 0) + g) };
     }
+    r.lots = r.lots.filter((l) => l.q > 1e-9);
   }
 }
 
@@ -423,9 +566,49 @@ async function courses(j, ev, stats) {
   }
   // Depuis 7e1b7b2, plus de mode « À la maison » : toucher met dans le sac,
   // « Ranger au stock » fait tout entrer d'un coup.
+  // CHAOS — les sacs posés dans l'entrée, « Ranger au stock » oublié : on le
+  // touchera demain matin, ou aux courses suivantes.
   const ranger = page.getByRole("button", { name: /Ranger au stock/ });
-  if (await ranger.count()) { await tap(ranger); await page.waitForTimeout(800); }
-  for (const l of lignes) if (!manquants.has(l.nom) && !/rentre/.test(l.classe ?? "")) acheter(l.nom, l.q, j);
+  if (await ranger.count()) {
+    if (arrive(CX?.rangeTard ?? 0, j, "range-tard")) {
+      etat.rangerEnAttente = j;
+      chaos(j, "range-tard", `courses rentrées, « Ranger au stock » pas touché (${coches} articles dans le sac de l'app)`);
+    } else { await tap(ranger); await page.waitForTimeout(800); etat.rangerEnAttente = null; }
+  }
+  // CHAOS — ce qui arrive vraiment n'est pas ce qu'on a coché : le drive
+  // remplace, change le format ou n'a pas l'article ; une livraison arrive à
+  // moitié. L'app, elle, a tout rangé tel que la liste le disait.
+  const livraisonRatee = !!CX && dansEpisode("livraison", etat.jour);
+  for (const l of lignes) {
+    if (manquants.has(l.nom) || /rentre/.test(l.classe ?? "")) continue;
+    if (CX && /coche/.test(l.classe ?? "")) continue; // déjà dans le sac : acheté la fois d'avant
+    if (livraisonRatee && !estFrais(idParNom.get(norm(l.nom))) && tirage(j, "livraison", l.nom) < 0.5) {
+      chaos(j, "livraison-ratee", `« ${l.nom} » coché, jamais livré`, { id: l.nom }); continue;
+    }
+    if (arrive(CX?.drive ?? 0, j, "drive", l.nom)) {
+      const t = tirage(j, "drive-sorte", l.nom);
+      if (t < 0.4) { chaos(j, "drive-absent", `« ${l.nom} » coché, absent du sac`, { id: l.nom }); continue; }
+      const f = t < 0.7 ? 0.5 : 2;
+      chaos(j, "drive-format", `« ${l.nom} » : un autre format (×${f})`, { id: l.nom });
+      acheter(l.nom, l.q, j, f); continue;
+    }
+    acheter(l.nom, l.q, j);
+  }
+  // CHAOS — une promotion, un paquet pris en plus : hors liste, l'app n'en sait rien.
+  if (arrive(CX?.impulsif ?? 0, j, "impulsif")) {
+    const fond = cat.fond?.denrees ?? [];
+    const pris = [];
+    for (let k = 0; k < 1 + Math.floor(tirage(j, "impulsif-n") * 2); k++) {
+      const d = fond[Math.floor(tirage(j, "impulsif", k) * fond.length)];
+      if (!d) continue;
+      const id = cat.rayons.aliases?.[d.ingredient] ?? d.ingredient;
+      const q = unDuFond(id);
+      const r = etat.reel[id] ?? { q: 0, achete: 0 };
+      if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
+      pris.push(id);
+    }
+    if (pris.length) chaos(j, "impulsif", `hors liste : ${pris.join(", ")}`, { ids: pris });
+  }
   // Ce que la liste ne dit pas : on note les lignes qui restent sans rentrer et les orphelins.
   const apres = await texte();
   const orph = /La semaine a changé : (\d+)/.exec(apres)?.[1];
@@ -487,6 +670,47 @@ function prisParLApp(avant, apres) {
     if (!b || BANDN(b.band) < BANDN(l.band) - 1e-9) out.push({ type: l.type, location: l.location });
   }
   return out;
+}
+
+/**
+ * CHAOS — un plat cuisiné SANS L'APP : par l'autre adulte, de mémoire pendant
+ * un trou, ou la fiche lue sans toucher le guide. La cuisine réelle mange la
+ * recette entière et range ce qui reste au frigo ; l'app ne sait rien.
+ */
+function cuisinerHorsApp(j, plat, { qui, genereux = 1, mange = 2.5 } = {}) {
+  // Ce que le plat reprend (une base, un reste) : la cuisine réelle le prend aussi.
+  for (const a of plat.accepts ?? []) {
+    const vivants = etat.restes.filter((r) => !r.jete && r.portions > 0 && (a.kind !== "reste-plat" || r.kind !== "base"));
+    const pris = a.type ? vivants.find((r) => r.types.includes(a.type)) : vivants.filter((r) => r.ou === "Frigo").sort((x, y) => x.le.localeCompare(y.le))[0];
+    if (pris) { pris.portions = 0; pris.mangeLe = j; etat.compte.restesManges++; }
+  }
+  const portions = (plat.portions || 4) * genereux;
+  consommer(plat, portions);
+  const reste = Math.round((portions - mange * bruit(CX?.appetit ?? 0, j, "mange-hors", plat.id)) * 4) / 4;
+  if (reste >= 1) {
+    const emits = (plat.emits ?? []).filter((e) => e.kind !== "base");
+    etat.restes.push({ plat: plat.titre, types: emits.length ? emits.map((e) => e.type) : [`reste-${plat.id}`], kind: "reste-plat", ou: "Frigo", portions: reste, le: j, garde: 3, quoi: `hors app (${qui})`, horsApp: qui });
+  }
+  etat.compte.cuits++;
+  etat.compte.horsApp = (etat.compte.horsApp ?? 0) + 1;
+  etat.recents = [...etat.recents.slice(-10), plat.titre];
+  etat.manges = [...(etat.manges ?? []).slice(-20), { t: plat.titre, j }];
+  return reste;
+}
+/** Un plat qu'on sait faire sans regarder : un dîner du fond ou un plat déjà
+ *  mangé, faisable avec la cuisine RÉELLE, pas mangé ces trois derniers jours. */
+function platDeMemoire(j, graine) {
+  const connus = [...new Set([...(cat.fond?.diners ?? []).map((d) => d.titre), ...(etat.manges ?? []).map((m) => m.t)])];
+  const ok = connus
+    .map((t) => platParTitre.get(t))
+    .filter((p) => p && (!p.role || p.role === "plat") && !DESSERT.test(p.titre) && !(p.accepts ?? []).some((a) => a.requis) && faisable(p) && !mangeRecemment(p.titre, j));
+  return ok.length ? ok[Math.floor(tirage(j, graine) * ok.length)] : null;
+}
+/** Un reste du frigo réel pour le dîner, sinon les pâtes — sans rien dire à l'app. */
+function resteOuPates(j, stats, pourquoi) {
+  const r = etat.restes.filter((x) => !x.jete && x.portions >= 2 && x.ou === "Frigo" && x.kind !== "base" && !x.types.some((t) => TYPES_PAIN.has(t) || TYPES_GOUTER.has(t))).sort((a, b) => a.le.localeCompare(b.le))[0];
+  if (r) { r.portions = Math.max(0, r.portions - 2.5); if (r.portions <= 0) r.mangeLe = j; stats.diner = `${pourquoi} : reste de ${r.plat} (hors app)`; return; }
+  repliMange(j, stats, pourquoi);
 }
 
 async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = null } = {}) {
@@ -553,7 +777,23 @@ async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = 
   if (/Déjà noté/.test(await texte().catch(() => ""))) { note(j, "deja-note", `« ${p0.titre} » : « Déjà noté pour ce repas », rien n'est sorti du stock`); etat.compte.dejaNotes = (etat.compte.dejaNotes ?? 0) + 1; }
   await page.waitForURL((u) => !/cuisiner/.test(u.toString()), { timeout: 10_000 }).catch(() => note(j, "sortie", "la fiche ne s'est pas refermée"));
   const plat = platParTitre.get(p0.titre);
-  if (plat) consommer(plat, parts);
+  // LE RESTE NE SORT PAS DE NULLE PART (19/12). La cuisine réelle mangeait la
+  // recette pour les parts du soir seulement, puis rangeait en plus les boîtes
+  // que la sortie annonçait : chaque dîner agrandi pour le midi ou le
+  // congélateur fabriquait ses restes à partir de rien, et le placard réel
+  // restait plus plein que celui de l'app (année n° 12, 1er novembre : l'app
+  // croit 1 sachet de lentilles vertes, la cuisine en a 2,5). Elle cuit
+  // désormais ce qu'on mange ET ce qu'on range. Une fournée ou un apéro passent
+  // déjà la recette entière (`parts` = ses portions) : rien à ajouter.
+  let rangees = 0;
+  if (plat && parts !== plat.portions) for (const l of lots) {
+    const e = (plat.emits ?? []).find((x) => norm(l.nom).includes(lisible(x.type)));
+    const types = e ? [e.type] : (plat.emits ?? []).map((x) => x.type);
+    if (e?.kind === "base" || types.some((t) => TYPES_GOUTER.has(t) || TYPES_PAIN.has(t))) continue;
+    const nParts = /([\d,.]+)\s*(part|portion)/.exec(l.nom), nRepas = /([\d,.]+)\s*repas/.exec(l.nom);
+    rangees += nParts ? parseFloat(nParts[1].replace(",", ".")) : nRepas ? parseFloat(nRepas[1].replace(",", ".")) * MIDI_PARTS : 0;
+  }
+  if (plat) consommer(plat, parts + rangees);
   // Le monde réel mange aussi les restes que le plat réclame : la bolognaise
   // des pâtes, le poulet des fajitas, n'importe quel reste pour « Reste réchauffé ».
   // CE QUE L'APP A PRIS, LE MONDE RÉEL LE PREND : le lot que la cuisson a fini
@@ -587,7 +827,10 @@ async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = 
     const routine = (e ? [e.type] : emits.map((x) => x.type)).some((t) => TYPES_GOUTER.has(t) || TYPES_PAIN.has(t));
     const portions = routine
       ? (nRepas ? parseFloat(nRepas[1].replace(",", ".")) : BAND((e ?? emits.find((x) => TYPES_GOUTER.has(x.type) || TYPES_PAIN.has(x.type)))?.band))
-      : nParts ? parseFloat(nParts[1].replace(",", ".")) : nRepas ? parseFloat(nRepas[1].replace(",", ".")) * MIDI_PARTS : 2;
+      : (nParts ? parseFloat(nParts[1].replace(",", ".")) : nRepas ? parseFloat(nRepas[1].replace(",", ".")) * MIDI_PARTS : 2)
+        // CHAOS — la boîte ne tient pas ce que la sortie a dit : les enfants ont
+        // boudé (il en reste plus), quelqu'un s'est resservi (il en reste moins).
+        * (2 - bruit(CX?.appetit ?? 0, j, "restes", p0.titre, l.nom));
     // T198 — un lot au congélateur prend des sacs, et la cuisine réelle les dépense.
     if (!autrement && m?.[1] && m[1] !== "Frigo") {
       const n = Math.max(1, Math.ceil(nRepas ? parseFloat(nRepas[1].replace(",", ".")) : 1));
@@ -695,7 +938,7 @@ async function journee(idx) {
     const lieu = e.type === "panne-congelo" ? "Congélo" : "Frigo";
     let n = 0; while (n < 40 && (await plusDe((t) => t.includes(lieu)))) n++;
     for (const r of perdusDansLaPanne(d, j, lieu)) { r.jete = j; r.panne = true; etat.compte.perdusPanne = (etat.compte.perdusPanne ?? 0) + 1; }
-    if (lieu === "Frigo") for (const r of Object.values(etat.reel)) if (r.frais) { etat.compte.gaspilleG += r.q; r.q = 0; }
+    if (lieu === "Frigo") for (const r of Object.values(etat.reel)) if (r.frais) { etat.compte.gaspilleG += r.q; r.q = 0; r.lots = []; }
     note(j, "panne", `${e.quoi} : ${n} lots retirés un par un (« Je n'en ai plus » ×${n}) — pas de geste « tout ce qui était au ${lieu.toLowerCase()} est perdu »${lieu === "Frigo" ? " ; et rien pour le frais acheté (beurre, crème, légumes) qui n'est pas un lot" : ""}`);
   }
   if (ev.some((e) => e.type === "jete")) {
@@ -704,7 +947,7 @@ async function journee(idx) {
   }
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : aucun écran ne permet d'entrer de la nourriture hors liste de courses — le don n'existe pas pour l'app, rien ne propose de le cuisiner");
-    for (const id of ["courgette", "tomate"]) { etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; }
+    for (const id of ["courgette", "tomate"]) { if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]); }
   }
 
   if (!absent) {
@@ -882,7 +1125,7 @@ async function poserFondCatalogue(j) {
       if (!suivis.has(norm(nomDe(id).replace(/œ/g, "oe"))) && !suivis.has(norm(id))) continue;
       const q = minimum * unDuFond(id);
       payer(id, q);
-      etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: FRAIS.test(rayonDe.get(id) ?? "") };
+      if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]);
       poses.push(`${ingredient} ${minimum}`);
     }
     etat.fondPose = n;
@@ -919,7 +1162,7 @@ async function poserFondCatalogue(j) {
     // part plein, à son plancher — comme une cuisine de restaurant au par.
     const id = cat.rayons.aliases?.[ingredient] ?? ingredient;
     const q = minimum * (parUniteDuFond(id) ?? 1);
-    etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: FRAIS.test(rayonDe.get(id) ?? "") };
+    if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]);
   }
   etat.fondPose = poses.length;
   note(j, "fond", `fond de roulement posé au placard (${poses.length}/${cat.fond.denrees.length}) : ${poses.join(", ")}${absents.length ? ` — introuvables : ${absents.join(", ")}` : ""}`);
@@ -970,8 +1213,11 @@ function juger(c, j, ev) {
     // La carte dit les noms COURTS (« il manque : lentilles ») : un préfixe suffit.
     const dits = c.achats.noms.map(norm);
     const dit = (i) => dits.some((d) => norm(i.nom).startsWith(d) || norm(i.id).startsWith(d) || d.startsWith(norm(i.id)));
-    const vides = p.ingredients.filter((i) => !i.base && !i.assaisonnement && !toujours.has(i.id) && !dit(i)
-      && etat.reel[i.id] && etat.reel[i.id].q <= 0);
+    // Un remplaçant compte (les courgettes surgelées pour les courgettes), un
+    // facultatif non (T186) : ni l'un ni l'autre ne fait un manque réel.
+    const connus = (i) => [i.id, ...(i.remplacants ?? []).map((r) => r.id)].map((id) => etat.reel[id]).filter(Boolean);
+    const vides = p.ingredients.filter((i) => !i.base && !i.assaisonnement && !i.facultatif && !toujours.has(i.id) && !dit(i)
+      && connus(i).length && connus(i).every((r) => r.q <= 0));
     if (vides.length) {
       const noms = [...new Set(vides.map((i) => i.id))];
       pourquoi.push(`manque réel : ${noms.join(", ")}`);
@@ -1185,12 +1431,12 @@ async function apero(j, ev, stats) {
 }
 const nomDe = (id) => cat.rayons.noms?.[id] ?? id.replace(/-/g, " ");
 /** Midi : un reste pour les quatre (3 parts), sinon une omelette-tartines hors app. */
-async function dejeuner(j, ev, stats, weekend) {
+async function dejeuner(j, ev, stats, weekend, sansApp = false) {
   // Le week-end, le cockpit peut proposer un midi à cuisiner avec le stock.
   // Le week-end on cuisine le midi ; en semaine aussi quand le frigo n'a pas de
   // reste (télétravail) — si le cockpit propose un midi « rien à acheter ».
   const resteAuFrigo = etat.restes.some((x) => !x.jete && x.portions > 0 && x.ou === "Frigo" && x.kind !== "base" && !x.types.some((t) => TYPES_PAIN.has(t) || TYPES_GOUTER.has(t)));
-  if (weekend || !resteAuFrigo) {
+  if ((weekend || !resteAuFrigo) && !sansApp) {
     await page.clock.setFixedTime(new Date(`${j}T11:30:00`));
     await aller("cockpit"); await attendre(".co-barre", 20_000); await page.waitForTimeout(300);
     const lien = page.locator("a", { hasText: /^Midi : .* — rien à acheter/ }).first();
@@ -1253,6 +1499,90 @@ async function fournee(j, stats) {
   } else note(j, "fournee", `« ${txt} » n'a pas abouti`);
 }
 
+/** CHAOS — un dîner de mémoire (un trou, l'autre adulte) : un plat connu que
+ *  la cuisine réelle permet, sinon un reste ou les pâtes. Rend le titre. */
+function dinerDeMemoire(j, stats, qui, genereux = 1) {
+  // L'autre adulte ne cuisine pas toujours une recette : une fois sur deux, il
+  // improvise avec ce qui tombe sous la main (avis de Codex : sinon le chaos ne
+  // cuisine que des plats que le catalogue sait déjà faire).
+  if (qui === "conjointe" && tirage(j, "improvise") < 0.5) return improviser(j, stats, qui);
+  const p = platDeMemoire(j, `memoire-${qui}`);
+  if (!p) { resteOuPates(j, stats, qui); return null; }
+  cuisinerHorsApp(j, p, { qui, genereux });
+  stats.diner = `${qui} : ${p.titre} (hors app)`;
+  return p.titre;
+}
+/** CHAOS — un plat improvisé, hors catalogue : des pâtes (ou du riz) et ce qui
+ *  traîne — œufs, fromage, sauce tomate, un sachet surgelé, du jambon. Pas de
+ *  recette, des quantités au jugé, rarement un reste. */
+const AU_JUGE = [["oeufs", 4, "pièce"], ["fromage-rape", 80, "g"], ["sauce-tomate", 1, "pièce"], ["petits-pois-surgeles", 300, "g"], ["epinards-surgeles", 300, "g"], ["legumes-surgeles", 400, "g"], ["jambon-cru", 4, "pièce"], ["thon-boite", 1, "pièce"], ["parmesan", 40, "g"], ["creme", 1, "pièce"], ["tomates-pelees", 1, "pièce"], ["courgettes-surgelees", 400, "g"]];
+function improviser(j, stats, qui) {
+  const base = ["pates", "riz", "semoule"].find((id) => (etat.reel[id]?.q ?? 0) >= versBase(id, 300, "g"));
+  if (!base) { resteOuPates(j, stats, qui); return null; }
+  prendre(base, versBase(base, 300 + Math.floor(tirage(j, "improvise-q") * 200), "g"));
+  const pris = [base];
+  for (let k = 0; k < 1 + Math.floor(tirage(j, "improvise-n") * 3); k++) {
+    const [id, q, u] = AU_JUGE[Math.floor(tirage(j, "improvise", k) * AU_JUGE.length)];
+    if ((etat.reel[id]?.q ?? 0) <= 0 || pris.includes(id)) continue;
+    prendre(id, versBase(id, q * bruit(0.4, j, "improvise-dose", id), u));
+    pris.push(id);
+  }
+  etat.compte.horsApp = (etat.compte.horsApp ?? 0) + 1;
+  stats.diner = `${qui} : improvisé (${pris.join(", ")}, hors app)`;
+  return `improvisé (${pris.join(", ")})`;
+}
+/** CHAOS — les courses d'un jour de trou, sans la liste : trois fois sur dix
+ *  pas de courses du tout ; sinon on rachète ce qui manque à l'œil (sept fois
+ *  sur dix), au minimum du fond. L'app n'en sait rien. */
+function coursesDeMemoire(j, stats) {
+  if (tirage(j, "courses-sautees") < 0.3) { stats.coursesDeMemoire = []; chaos(j, "courses-sautees", "jour de courses pendant un trou : pas de courses"); return; }
+  const pris = [];
+  for (const d of cat.fond?.denrees ?? []) {
+    const id = cat.rayons.aliases?.[d.ingredient] ?? d.ingredient;
+    const u = unDuFond(id);
+    if ((etat.reel[id]?.q ?? 0) >= u * Math.max(1, d.minimum) * 0.5) continue;
+    if (tirage(j, "memoire-courses", id) > 0.7) continue;
+    const q = Math.max(1, d.minimum) * u;
+    const r = etat.reel[id] ?? { q: 0, achete: 0 };
+    if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
+    pris.push(id);
+  }
+  stats.coursesDeMemoire = pris;
+  chaos(j, "courses-de-memoire", `courses sans l'app : ${pris.length} denrées rachetées de mémoire`, { ids: pris });
+}
+/** CHAOS — un en-cas hors repas, pris dans la cuisine réelle. */
+const GRIGNOTE = ["yaourt-nature", "pommes", "banane", "poires", "fromage-rape", "oeufs", "compote"];
+function grignoter(j) {
+  const ids = GRIGNOTE.filter((id) => (etat.reel[id]?.q ?? 0) > 0);
+  if (!ids.length) return;
+  const id = ids[Math.floor(tirage(j, "grignote-quoi") * ids.length)];
+  const q = id === "fromage-rape" ? versBase(id, 40, "g") : versBase(id, 1 + Math.floor(tirage(j, "grignote-n") * 2), "pièce");
+  prendre(id, q);
+  chaos(j, "grignotage", `en-cas : ${id}`, { id });
+}
+
+/**
+ * Le journal de l'app et la cuisine réelle, côte à côte (rejoués ensuite par
+ * `sim/croyance.ts`). Chaque dimanche dans `journal/` ; au retour d'un trou et
+ * une semaine après dans `journal-retour/` (le chaos : l'app se remet-elle ?).
+ * Lire la base n'est pas un geste : ce n'est pas « ouvrir l'app ».
+ */
+async function exporterJournal(j, dossier = "journal") {
+  try {
+    const evts = await page.evaluate(() => new Promise((ok, ko) => { const r = indexedDB.open("intendance"); r.onsuccess = () => { const q = r.result.transaction("evenements").objectStore("evenements").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => ko(q.error); }; r.onerror = () => ko(r.error); }));
+    const lots = await stockApp();
+    mkdirSync(`${OUT}/${dossier}`, { recursive: true });
+    writeFileSync(`${OUT}/${dossier}/${j}.json`, JSON.stringify({
+      jour: j, evts,
+      reel: Object.fromEntries(Object.entries(etat.reel).map(([id, r]) => [id, Math.round(r.q * 10) / 10])),
+      reelFond: Object.fromEntries([...UNITE_ACHAT.keys()].map((id) => [id, Math.round(((etat.reel[id]?.q ?? 0) / unDuFond(id)) * 100) / 100])),
+      // Les restes : les lots de l'app, et ceux de la cuisine réelle (vivants).
+      lotsApp: Object.values(lots).filter((l) => l.kind === "reste-plat" || l.kind === "base"),
+      restesReels: etat.restes.filter((r) => !r.jete && r.portions > 0).map((r) => ({ types: r.types, ou: r.ou, portions: r.portions, le: r.le, horsApp: r.horsApp ?? null })),
+    }));
+  } catch (e) { note(j, "journal", `export impossible : ${String(e).slice(0, 120)}`); }
+}
+
 async function journee2(idx) {
   const d = new Date(DEBUT); d.setDate(d.getDate() + idx);
   const j = iso(d);
@@ -1260,24 +1590,47 @@ async function journee2(idx) {
   const dow = d.getDay();
   const ev = evenements(j);
   const stats = { j, dow, ev: ev.map((e) => e.quoi), persona: "moi" };
+  statsDuJour = stats;
   taps = 0; erreurs.length = 0;
   const t0 = Date.now();
-  await ouvrirJour(j);
-  const cockpit = await texte();
-  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS FACETTES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
   const absent = ev.some((e) => e.type === "absent");
+  // CHAOS — un trou : l'app n'est pas ouverte de la journée (fatigue, semaine
+  // chargée). La cuisine vit quand même ; l'app se rouvre au bout, telle quelle.
+  const trou = !!CX && idx > 0 && !absent && dansEpisode("trou", idx);
+  const retour = !!CX && !absent && !trou && finDEpisode("trou", idx);
+  if (trou) {
+    stats.trou = true;
+    if (!dansEpisode("trou", idx - 1)) chaos(j, "trou", `l'app n'est plus ouverte (trou de ${EPISODES.trou.find((e) => idx >= e.debut && idx <= e.fin).fin - idx + 1} jours)`);
+  }
+  if (!trou) await ouvrirJour(j);
+  const cockpit = trou ? "" : await texte();
+  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS FACETTES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
 
   pourrirLeFrais(j);
   for (const r of etat.restes) {
     const age = (d - new Date(r.le)) / 864e5;
     if (!r.jete && r.portions > 0 && age > r.garde) { r.jete = j; etat.compte.jetes++; stats.restesPerimes = (stats.restesPerimes ?? 0) + 1; }
   }
+  // CHAOS — un reste tourne avant sa date (boîte mal fermée, frigo trop plein).
+  // On le voit en ouvrant la boîte ; le dire à l'app, c'est une autre affaire.
+  if (CX && !absent) for (const r of etat.restes.filter((x) => !x.jete && x.portions > 0 && x.ou === "Frigo" && x.kind !== "base")) {
+    if (!arrive(CX.resteTourne, j, "tourne", r.plat, r.le)) continue;
+    r.jete = j; r.tourne = true; etat.compte.jetes++;
+    const dit = !trou && arrive(CX.voitTourne, j, "voit-tourne", r.plat, r.le);
+    const t = dit ? await plusDe((x) => estDu(r)(x) && x.includes("Frigo")) : null;
+    chaos(j, "reste-tourne", `reste de « ${r.plat} » tourné avant sa date — ${dit ? (t ? "« Fini » dit à l'app" : "« Fini » cherché, lot introuvable") : "l'app n'en sait rien"}`);
+  }
   // T103 : ce qui a passé sa date se jette depuis le cockpit, d'un seul geste.
   const jete = page.getByRole("button", { name: /C.est jeté/ });
-  if (!absent && (await jete.count())) { stats.cestJete = (/(\d+|Un) restes? ont? passé/.exec(cockpit)?.[1] ?? "?"); await tap(jete); await page.waitForTimeout(500); }
+  if (!absent && !trou && (await jete.count())) { stats.cestJete = (/(\d+|Un) restes? ont? passé/.exec(cockpit)?.[1] ?? "?"); await tap(jete); await page.waitForTimeout(500); }
 
   for (const e of ev.filter((e) => e.type === "panne-congelo" || e.type === "panne-frigo")) {
     const lieu = e.type === "panne-congelo" ? "congélo" : "frigo";
+    if (trou) {
+      for (const r of perdusDansLaPanne(d, j, lieu)) { r.jete = j; r.panne = true; etat.compte.perdusPanne = (etat.compte.perdusPanne ?? 0) + 1; }
+      chaos(j, "panne-sans-app", `${e.quoi} pendant un trou : rien n'est dit à l'app`);
+      continue;
+    }
     await aller("cuisine/stock"); await attendre(".co-barre");
     await page.waitForTimeout(500);
     const filtre = page.locator("button", { hasText: lieu === "frigo" ? /^Frigo/ : /^Congélo/ }).first();
@@ -1296,32 +1649,62 @@ async function journee2(idx) {
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : toujours aucune porte d'entrée hors liste (T114)");
     // 1,5 kg de chaque, dans l'unité du placard réel (des pièces, pas 1500 courgettes).
-    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; }
+    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); if (etat.reel[id]?.frais) lotsDuFrais(etat.reel[id]); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; if (etat.reel[id].frais) lotsDuFrais(etat.reel[id]); }
   }
 
   if (idx === 0) await poserFond(j);
   // Les jours de courses, les courses du matin, avant toute décision. LE FOND NE SE
   // RECHARGE QUE PAR LA LISTE DE L'APP (T134) : aucun réassort côté harnais.
-  if (!absent && PLAN && JOURS_COURSES.includes(dow)) {
+  // CHAOS — « Ranger au stock » oublié hier : touché ce matin (sept fois sur
+  // dix), sinon aux courses suivantes.
+  if (CX && !absent && !trou && etat.rangerEnAttente && etat.rangerEnAttente < j && !JOURS_COURSES.includes(dow) && tirage(j, "range-lendemain") < 0.7) {
+    await aller("cuisine/courses"); await attendre(".st-tete", 20_000).catch(() => {}); await page.waitForTimeout(400);
+    const b = page.getByRole("button", { name: /Ranger au stock/ });
+    if (await b.count()) { await tap(b); await page.waitForTimeout(800); }
+    chaos(j, "range-rattrape", `« Ranger au stock » touché, courses du ${etat.rangerEnAttente}`);
+    etat.rangerEnAttente = null;
+  }
+  if (!absent && !trou && PLAN && JOURS_COURSES.includes(dow)) {
     await page.clock.setFixedTime(new Date(`${j}T09:30:00`));
     await passe(j, "courses", ev, stats).catch((e) => note(j, "plan", `passe impossible : ${String(e).slice(0, 120)}`));
   }
-  if (!absent && JOURS_COURSES.includes(dow)) { await page.clock.setFixedTime(new Date(`${j}T10:00:00`)); await courses(j, ev, stats); stats.coursesDuMatin = stats.articles; stats.listeMatin = stats.liste; }
+  if (!absent && trou && JOURS_COURSES.includes(dow)) coursesDeMemoire(j, stats);
+  else if (!absent && JOURS_COURSES.includes(dow)) { await page.clock.setFixedTime(new Date(`${j}T10:00:00`)); await courses(j, ev, stats); stats.coursesDuMatin = stats.articles; stats.listeMatin = stats.liste; }
 
   if (absent) { stats.absent = true; }
   else {
     // Les repas du jour, pour les quatre — dans le monde réel.
     stats.repas = {};
     petitDejeuner(j, stats);
-    await dejeuner(j, ev, stats, [0, 6].includes(dow));
-    await fournee(j, stats);
+    // CHAOS — le midi ailleurs (les adultes dehors, les enfants chez les
+    // grands-parents) : les restes du frigo restent. L'app, elle, les compte
+    // mangés au midi (`midisDuFrigo`).
+    if (![0, 6].includes(dow) && arrive(CX?.midiDehors ?? 0, j, "midi-dehors")) {
+      stats.repas.midi = "ailleurs";
+      chaos(j, "midi-dehors", "midi pris ailleurs : les restes du frigo n'ont pas été mangés");
+    } else await dejeuner(j, ev, stats, [0, 6].includes(dow), trou);
+    if (!trou) await fournee(j, stats);
     gouter(j, stats);
+    // CHAOS — on grignote : un yaourt, une pomme, du fromage, hors de tout repas.
+    if (arrive(CX?.grignotage ?? 0, j, "grignotage")) grignoter(j);
 
     // 15 h : la pause. Décider, et lancer.
-    await page.clock.setFixedTime(new Date(`${j}T15:00:00`));
+    if (!trou) await page.clock.setFixedTime(new Date(`${j}T15:00:00`));
     const dehors = ev.some((e) => e.type === "dehors"), malade = ev.some((e) => e.type === "malade");
+    // CHAOS — un enfant malade (épisodes tirés, en plus du calendrier) : on
+    // ouvre l'app une fois sur deux à peine, on mange ce qui est là.
+    const maladeC = !!CX && dansEpisode("malade", idx);
+    if (maladeC && !dansEpisode("malade", idx - 1)) chaos(j, "malade", "un enfant malade : début d'un épisode");
+    // CHAOS — l'autre adulte cuisine ce soir, de mémoire, sans l'app.
+    const conjointe = !trou && !dehors && !malade && arrive(CX?.conjointe ?? 0, j, "conjointe");
     if (dehors) stats.diner = "dehors";
     else if (malade) repliMange(j, stats, "malade");
+    else if (trou) dinerDeMemoire(j, stats, "trou");
+    else if (maladeC && !arrive(CX.maladeApp, j, "malade-app")) resteOuPates(j, stats, "enfant malade, sans l'app");
+    else if (conjointe) {
+      const t = dinerDeMemoire(j, stats, "conjointe", 1.2);
+      chaos(j, "conjointe", `l'autre adulte cuisine ${t ? `« ${t} »` : "un reste ou des pâtes"} — rien dans l'app`);
+    }
     else if (!PASSE) {
       // T127–T129 : la pause de 15 h passe par le cockpit et « Ce soir ».
       const pris = await pauseDe15h(j, ev, stats);
@@ -1349,15 +1732,32 @@ async function journee2(idx) {
             const id = i?.id ?? idParNom.get(norm(nom)) ?? norm(nom);
             const r = etat.reel[id] ?? { q: 0, achete: 0 };
             const q = Math.max(1, (i?.qty ?? 1) * 1.5);
-            r.q += q; r.achete = q; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? ""); etat.reel[id] = r; payer(id, q);
+            if (r.frais) lotsDuFrais(r); r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); if (r.frais) lotsDuFrais(r); etat.reel[id] = r; payer(id, q);
           }
           stats.achatsHorsApp = pris.achats.noms;
         }
         for (const e of invites) { await reglerParts(j, e.parts, stats); detour = true; }
         const invite = ev.find((e) => (e.type === "invites") || e.type === "deux");
-        const t = await cuisiner(j, ev, stats, { autrement: ev.some((e) => e.type === "rate") || hasard() < 0.05, parts: invite?.parts ?? 2.5, deja: detour || pris.par === "posé" ? null : pris.titre });
-        stats.diner = t ?? "rien";
-        if (t) { etat.recents = [...etat.recents.slice(-10), t]; etat.manges = [...(etat.manges ?? []).slice(-20), { t, j }]; }
+        // CHAOS — lancé à 15 h, et puis : les enfants épuisés, une soirée qui
+        // déraille, l'autre adulte qui sort un reste — le plat reste posé.
+        // Ou bien il est cuisiné, fiche lue, sans toucher le guide ni la sortie.
+        const changeAvis = !invite && arrive(CX?.changeAvis ?? 0, j, "change-avis");
+        const oubli = !invite && !changeAvis && !!p && arrive(CX?.oubliCuisson ?? 0, j, "oubli-cuisson");
+        if (changeAvis) {
+          await aller("cockpit");
+          resteOuPates(j, stats, "changement d'avis");
+          chaos(j, "change-avis", `« ${pris.titre} » lancé à 15 h, pas cuisiné — ${stats.diner}`);
+        } else if (oubli) {
+          await aller("cockpit");
+          // Un reste réchauffé sans le dire : la boîte est mangée, rien n'est cuisiné.
+          if (p.id === "reste-de-la-veille") resteOuPates(j, stats, "sans le guide");
+          else { cuisinerHorsApp(j, p, { qui: "sans le guide" }); stats.diner = `sans le guide : ${p.titre}`; }
+          chaos(j, "oubli-cuisson", `« ${p.titre} » cuisiné, rien dit à l'app (ni guide ni sortie)`);
+        } else {
+          const t = await cuisiner(j, ev, stats, { autrement: ev.some((e) => e.type === "rate") || hasard() < 0.05, parts: invite?.parts ?? 2.5, deja: detour || pris.par === "posé" ? null : pris.titre });
+          stats.diner = t ?? "rien";
+          if (t) { etat.recents = [...etat.recents.slice(-10), t]; etat.manges = [...(etat.manges ?? []).slice(-20), { t, j }]; }
+        }
       }
     }
     else {
@@ -1382,8 +1782,10 @@ async function journee2(idx) {
     // Le soir, après le dîner : un dessert, parfois un apéro avant.
     await page.clock.setFixedTime(new Date(`${j}T20:15:00`));
     dessert(j, stats);
-    await apero(j, ev, stats);
-    await sortirDuCongelo(j, stats).catch((e) => note(j, "sortir", String(e).slice(0, 120)));
+    if (!trou) {
+      await apero(j, ev, stats);
+      await sortirDuCongelo(j, stats).catch((e) => note(j, "sortir", String(e).slice(0, 120)));
+    }
   }
 
   // T198 — le congélateur, chaque soir : combien de lots y vivent vraiment.
@@ -1391,15 +1793,13 @@ async function journee2(idx) {
 
   // Chaque dimanche : le journal de l'app (rejoué ensuite par sim/croyance.ts)
   // et la cuisine réelle, côte à côte.
-  if (dow === 0 || idx === N - 1) {
-    try {
-      const evts = await page.evaluate(() => new Promise((ok, ko) => { const r = indexedDB.open("intendance"); r.onsuccess = () => { const q = r.result.transaction("evenements").objectStore("evenements").getAll(); q.onsuccess = () => { r.result.close(); ok(q.result); }; q.onerror = () => ko(q.error); }; r.onerror = () => ko(r.error); }));
-      mkdirSync(`${OUT}/journal`, { recursive: true });
-      writeFileSync(`${OUT}/journal/${j}.json`, JSON.stringify({ jour: j, evts, reel: Object.fromEntries(Object.entries(etat.reel).map(([id, r]) => [id, Math.round(r.q * 10) / 10])), reelFond: Object.fromEntries([...UNITE_ACHAT.keys()].map((id) => [id, Math.round(((etat.reel[id]?.q ?? 0) / unDuFond(id)) * 100) / 100])) }));
-    } catch (e) { note(j, "journal", `export impossible : ${String(e).slice(0, 120)}`); }
-  }
+  if (dow === 0 || idx === N - 1) await exporterJournal(j);
+  // CHAOS — l'app se remet-elle d'un trou ? Le journal au soir du retour, et
+  // une semaine plus tard.
+  if (retour) { chaos(j, "retour", "l'app est rouverte après un trou"); etat.exportsRetour = [...(etat.exportsRetour ?? []), idx + 7]; await exporterJournal(j, "journal-retour"); }
+  else if ((etat.exportsRetour ?? []).includes(idx)) await exporterJournal(j, "journal-retour");
 
-  if (dow === 0 || idx === N - 1) {
+  if (!trou && (dow === 0 || idx === N - 1)) {
     const lots = await lireStock();
     stats.inventaire = {
       app: lots.map((l) => `${l.nom} | ${l.ou} | ${l.q} | ${l.src}`),
@@ -1411,7 +1811,7 @@ async function journee2(idx) {
       plafonds: (/LA CUISINE EST UN LIEU FINI\n([\s\S]*?)Deux plafonds/.exec(st)?.[1] ?? "").replace(/\n/g, " "),
     };
   }
-  if (idx % 30 === 0 || ev.length) { await aller("cuisine/stock"); await page.waitForTimeout(800); await capture(`${j}-stock`); await aller("cockpit"); await page.waitForTimeout(600); await capture(`${j}-cockpit`); }
+  if (!trou && (idx % 30 === 0 || ev.length)) { await aller("cuisine/stock"); await page.waitForTimeout(800); await capture(`${j}-stock`); await aller("cockpit"); await page.waitForTimeout(600); await capture(`${j}-cockpit`); }
   stats.taps = taps; stats.secondes = Math.round((Date.now() - t0) / 1000);
   if (erreurs.length) stats.erreurs = [...new Set(erreurs)].slice(0, 5);
   appendFileSync(JOURNAL, JSON.stringify(stats) + "\n");
