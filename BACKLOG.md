@@ -7000,11 +7000,13 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
 
-## T205 — La courge se pèse : le plat qui ne se faisait jamais
+## T205 — Le cercle du non chiffré : la courge, le sachet surgelé
 
-Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : le premier manque réel de l'année. Un plat à la courge que « Ce soir » disait « rien à acheter », jour après jour, quand la cuisine n'en avait plus.
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : les premiers manques réels de l'année. Un plat à la courge, un velouté d'épinards, que « Ce soir » disait « rien à acheter » jour après jour, quand la cuisine n'en avait plus.
 
-La courge s'achète à la pièce ; quinze recettes sur seize la pèsent (« 1 kg », « 500 g »). Sans poids de pièce, la recette passait au mode non chiffré : la première **entamait** la courge sans un gramme, l'app la croyait entière jusqu'au plat suivant, qui devait la finir. Or ce plat suivant ne se faisait pas — faute de courge — et la croyance ne bougeait plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette).
+Une denrée achetée sans poids et pesée par les recettes passe au mode non chiffré : la première recette l'**entame** sans un gramme, l'app la croit entière jusqu'au plat suivant, qui doit la finir. Or ce plat suivant ne se fait pas — faute de la denrée — et la croyance ne bouge plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette), plus le cercle.
 
-- [x] `POIDS_PIECE` : courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais, pour que l'app et le monde simulé pèsent pareil
-- [x] Test : une recette de 500 g laisse une demi-courge ; d'un kilo, la finit ; un velouté d'1,5 kg sur deux courges en laisse une demie
+- [x] La courge s'achète à la pièce, quinze recettes sur seize la pèsent : `POIDS_PIECE` courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais
+- [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
+- [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
+- [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui

@@ -1,6 +1,7 @@
-// T205 — la courge s'achète à la pièce, les recettes la pèsent. Sans poids de
-// pièce, la première recette l'entamait sans un gramme et l'app la croyait
-// entière jusqu'au plat suivant — qui ne se faisait pas, faute de courge.
+// T205 — LE CERCLE DU NON CHIFFRÉ. Une denrée achetée sans poids (la courge à
+// la pièce, le sachet surgelé « sachet ») et pesée par les recettes : la première
+// recette l'entamait sans un gramme, l'app la croyait entière jusqu'au plat
+// suivant — qui ne se faisait pas, faute de la denrée. « Rien à acheter » sans fin.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "./catalogue";
@@ -30,5 +31,22 @@ describe("la courge à la pièce, pesée par la recette", () => {
 
   test("deux courges, un velouté d'1,5 kg : il en reste une demie", () => {
     expect(courges([entree("courge", 2), cuisine("veloute-potiron")])).toBeCloseTo(0.5, 5);
+  });
+});
+
+// T205 — le sachet surgelé du fond, même cercle : « sachet » sans poids, une
+// recette en grammes ne pouvait que l'entamer.
+describe("le sachet surgelé du fond a un poids", () => {
+  test.each(["epinards-surgeles", "petits-pois-surgeles", "champignons-surgeles"])("%s : le fond dit le kilo", (id) => {
+    expect(ctx.contenu(id)).toEqual({ amount: 1000, unit: "g" });
+  });
+
+  test("un velouté de 400 g d'épinards, pris au sachet surgelé d'un kilo, en laisse 600 g", () => {
+    const sachet: Evenement = {
+      sorte: "entree", jour: "2026-11-02", saisi: "2026-11-02", maj: 1,
+      lignes: [{ ingredient: "epinards-surgeles", unites: 1, parUnite: ctx.contenu("epinards-surgeles")!, zone: null, etat: "sec" }],
+    };
+    const e = rejouer(catalogue, [sachet, cuisine("veloute-epinards-frais-corail")], ctx, "2026-11-05").parIngredient.get("epinards-surgeles")!;
+    expect(unitesReelles(e)).toBeCloseTo(0.6, 5);
   });
 });
