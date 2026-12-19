@@ -553,7 +553,23 @@ async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = 
   if (/Déjà noté/.test(await texte().catch(() => ""))) { note(j, "deja-note", `« ${p0.titre} » : « Déjà noté pour ce repas », rien n'est sorti du stock`); etat.compte.dejaNotes = (etat.compte.dejaNotes ?? 0) + 1; }
   await page.waitForURL((u) => !/cuisiner/.test(u.toString()), { timeout: 10_000 }).catch(() => note(j, "sortie", "la fiche ne s'est pas refermée"));
   const plat = platParTitre.get(p0.titre);
-  if (plat) consommer(plat, parts);
+  // LE RESTE NE SORT PAS DE NULLE PART (19/12). La cuisine réelle mangeait la
+  // recette pour les parts du soir seulement, puis rangeait en plus les boîtes
+  // que la sortie annonçait : chaque dîner agrandi pour le midi ou le
+  // congélateur fabriquait ses restes à partir de rien, et le placard réel
+  // restait plus plein que celui de l'app (année n° 12, 1er novembre : l'app
+  // croit 1 sachet de lentilles vertes, la cuisine en a 2,5). Elle cuit
+  // désormais ce qu'on mange ET ce qu'on range. Une fournée ou un apéro passent
+  // déjà la recette entière (`parts` = ses portions) : rien à ajouter.
+  let rangees = 0;
+  if (plat && parts !== plat.portions) for (const l of lots) {
+    const e = (plat.emits ?? []).find((x) => norm(l.nom).includes(lisible(x.type)));
+    const types = e ? [e.type] : (plat.emits ?? []).map((x) => x.type);
+    if (e?.kind === "base" || types.some((t) => TYPES_GOUTER.has(t) || TYPES_PAIN.has(t))) continue;
+    const nParts = /([\d,.]+)\s*(part|portion)/.exec(l.nom), nRepas = /([\d,.]+)\s*repas/.exec(l.nom);
+    rangees += nParts ? parseFloat(nParts[1].replace(",", ".")) : nRepas ? parseFloat(nRepas[1].replace(",", ".")) * MIDI_PARTS : 0;
+  }
+  if (plat) consommer(plat, parts + rangees);
   // Le monde réel mange aussi les restes que le plat réclame : la bolognaise
   // des pâtes, le poulet des fajitas, n'importe quel reste pour « Reste réchauffé ».
   // CE QUE L'APP A PRIS, LE MONDE RÉEL LE PREND : le lot que la cuisson a fini
