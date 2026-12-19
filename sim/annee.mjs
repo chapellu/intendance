@@ -110,7 +110,15 @@ for (const d of cat.fond?.denrees ?? []) if (!idParNom.has(norm(d.ingredient))) 
 const toujours = new Set(cat.rayons.placard);
 const rayonDe = new Map();
 for (const [r, ids] of Object.entries(cat.rayons.rayons ?? {})) for (const id of ids) rayonDe.set(id, r);
-const FRAIS = /frais|fruit|legume|boucher|poisson|cremerie|crèmerie|laitier|fromage/i;
+// LE PRIMEUR POURRIT AUSSI (19/12). Le rayon s'appelle « primeur », pas
+// « fruits et légumes » : l'expression ne le reconnaissait pas, et le monde
+// simulé n'a jamais jeté une salade, une banane ni une pomme — quinze kilos de
+// pommes au fond du bac en fin de trimestre. Le frais est ce qui sort de ces
+// rayons, sauf la conserve, le bocal, le sec qui s'y rangent (champignons en
+// conserve au primeur, sardines en boîte à la poissonnerie). Le fumé sous
+// vide garde sa fenêtre (`conservation.yaml`).
+const FRAIS = /primeur|frais|fruit|legume|boucher|poisson|cremerie|crèmerie|laitier|fromage/i;
+const estFrais = (id) => FRAIS.test(rayonDe.get(id) ?? "") && !/conserve|boite|bocal|sech/.test(id ?? "");
 
 // ───────────────────────────────────────────────────────────── le calendrier
 const DEBUT = new Date(`${process.env.DEBUT ?? "2026-10-16"}T00:00:00`);
@@ -336,7 +344,7 @@ function acheter(nom, q, j, facteur = 1) {
   const qte = quantiteAchat(id, q ?? "") * facteur;
   payer(id, qte);
   const r = etat.reel[id] ?? { q: 0, achete: 0 };
-  r.q += qte; r.achete = qte; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? "");
+  r.q += qte; r.achete = qte; r.le = j; r.frais = estFrais(id);
   etat.reel[id] = r;
 }
 function consommer(plat, parts) {
@@ -380,16 +388,42 @@ function faussement(vrai, id) {
 // « manques réels » que l'app ne pouvait pas voir, faute d'un geste à rejouer.
 const GARDE_JOURS = new Map();
 for (const f of cat.garde ?? []) for (const id of f.ids) GARDE_JOURS.set(id, f.fenetreJours);
+// L'ACHAT A SA DATE, PAS LA DENRÉE (19/12). Une seule date par denrée, remise
+// à zéro à chaque achat : les bananes achetées deux fois la semaine ne
+// pourrissaient jamais, le vieux régime rajeunissait avec le neuf. Le frais
+// tient ses lots (`r.lots`, quantité et jour d'achat), réconciliés chaque matin
+// avec `r.q` — que des dizaines d'endroits font bouger : ce qui est monté
+// depuis hier est un lot du dernier achat, ce qui est descendu part du plus
+// ancien (on mange le vieux d'abord).
+function lotsDuFrais(r) {
+  r.lots ??= r.q > 0 ? [{ q: r.q, le: r.le }] : [];
+  const somme = r.lots.reduce((n, l) => n + l.q, 0);
+  if (r.q > somme + 1e-9) r.lots.push({ q: r.q - somme, le: r.le });
+  else if (r.q < somme - 1e-9) {
+    let trop = somme - r.q;
+    for (const l of r.lots) { const k = Math.min(l.q, trop); l.q -= k; trop -= k; if (trop <= 1e-9) break; }
+  }
+  r.lots = r.lots.filter((l) => l.q > 1e-9);
+  return r.lots;
+}
 function pourrirLeFrais(j) {
   for (const [id, r] of Object.entries(etat.reel)) {
-    // CHAOS — chaque achat a sa propre durée : la salade qui tourne en deux
-    // jours, le yaourt qui tient trois semaines de plus.
-    const garde = (GARDE_JOURS.get(id) ?? 7) * (CX ? 1 - CX.garde + tirage(r.le, "garde", id) * CX.garde * 1.5 : 1);
-    if (r.frais && r.q > 0 && (new Date(j) - new Date(r.le)) / 864e5 > garde) {
-      const g = enGrammes(id, r.q);
-      etat.compte.gaspilleG += g; r.q = 0;
+    if (!r.frais) continue;
+    // CHAOS — chaque achat de frais court a sa propre durée : la salade qui
+    // tourne en deux jours, celle qui tient dix. Une date imprimée (brique UHT,
+    // œufs, sous vide, laitier fermé) fait foi : le hasard n'y touche pas. Sans
+    // cette borne, la brique de trois mois tombait à soixante-dix jours et le
+    // lait du fond posé finissait à la poubelle dans chaque passage — les deux
+    // tiers du gaspillage « dû au chaos » (revue du 19/12).
+    const base = GARDE_JOURS.get(id) ?? 7;
+    for (const l of lotsDuFrais(r)) {
+      const garde = base * (CX && base <= 14 ? 1 - CX.garde + tirage(l.le, "garde", id) * CX.garde * 1.5 : 1);
+      if ((new Date(j) - new Date(l.le)) / 864e5 <= garde) continue;
+      const g = enGrammes(id, l.q);
+      etat.compte.gaspilleG += g; r.q = Math.max(0, r.q - l.q); l.q = 0;
       etat.compte.jetesParId = { ...(etat.compte.jetesParId ?? {}), [id]: Math.round(((etat.compte.jetesParId ?? {})[id] ?? 0) + g) };
     }
+    r.lots = r.lots.filter((l) => l.q > 1e-9);
   }
 }
 
@@ -546,7 +580,7 @@ async function courses(j, ev, stats) {
   for (const l of lignes) {
     if (manquants.has(l.nom) || /rentre/.test(l.classe ?? "")) continue;
     if (CX && /coche/.test(l.classe ?? "")) continue; // déjà dans le sac : acheté la fois d'avant
-    if (livraisonRatee && !FRAIS.test(rayonDe.get(idParNom.get(norm(l.nom)) ?? "") ?? "") && tirage(j, "livraison", l.nom) < 0.5) {
+    if (livraisonRatee && !estFrais(idParNom.get(norm(l.nom))) && tirage(j, "livraison", l.nom) < 0.5) {
       chaos(j, "livraison-ratee", `« ${l.nom} » coché, jamais livré`, { id: l.nom }); continue;
     }
     if (arrive(CX?.drive ?? 0, j, "drive", l.nom)) {
@@ -568,7 +602,7 @@ async function courses(j, ev, stats) {
       const id = cat.rayons.aliases?.[d.ingredient] ?? d.ingredient;
       const q = unDuFond(id);
       const r = etat.reel[id] ?? { q: 0, achete: 0 };
-      r.q += q; r.achete = q; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? ""); etat.reel[id] = r; payer(id, q);
+      r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
       pris.push(id);
     }
     if (pris.length) chaos(j, "impulsif", `hors liste : ${pris.join(", ")}`, { ids: pris });
@@ -911,7 +945,7 @@ async function journee(idx) {
   }
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : aucun écran ne permet d'entrer de la nourriture hors liste de courses — le don n'existe pas pour l'app, rien ne propose de le cuisiner");
-    for (const id of ["courgette", "tomate"]) { etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; }
+    for (const id of ["courgette", "tomate"]) { etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + 1500, achete: 1500, le: j, frais: true }; }
   }
 
   if (!absent) {
@@ -1089,7 +1123,7 @@ async function poserFondCatalogue(j) {
       if (!suivis.has(norm(nomDe(id).replace(/œ/g, "oe"))) && !suivis.has(norm(id))) continue;
       const q = minimum * unDuFond(id);
       payer(id, q);
-      etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: FRAIS.test(rayonDe.get(id) ?? "") };
+      etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) };
       poses.push(`${ingredient} ${minimum}`);
     }
     etat.fondPose = n;
@@ -1126,7 +1160,7 @@ async function poserFondCatalogue(j) {
     // part plein, à son plancher — comme une cuisine de restaurant au par.
     const id = cat.rayons.aliases?.[ingredient] ?? ingredient;
     const q = minimum * (parUniteDuFond(id) ?? 1);
-    etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: FRAIS.test(rayonDe.get(id) ?? "") };
+    etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: estFrais(id) };
   }
   etat.fondPose = poses.length;
   note(j, "fond", `fond de roulement posé au placard (${poses.length}/${cat.fond.denrees.length}) : ${poses.join(", ")}${absents.length ? ` — introuvables : ${absents.join(", ")}` : ""}`);
@@ -1508,7 +1542,7 @@ function coursesDeMemoire(j, stats) {
     if (tirage(j, "memoire-courses", id) > 0.7) continue;
     const q = Math.max(1, d.minimum) * u;
     const r = etat.reel[id] ?? { q: 0, achete: 0 };
-    r.q += q; r.achete = q; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? ""); etat.reel[id] = r; payer(id, q);
+    r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
     pris.push(id);
   }
   stats.coursesDeMemoire = pris;
@@ -1613,7 +1647,7 @@ async function journee2(idx) {
   if (ev.some((e) => e.type === "don")) {
     note(j, "don", "courgettes et tomates offertes : toujours aucune porte d'entrée hors liste (T114)");
     // 1,5 kg de chaque, dans l'unité du placard réel (des pièces, pas 1500 courgettes).
-    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); etat.reel[id] = { q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; }
+    for (const id of ["courgettes", "tomates"]) { const q = versBase(id, 1500, "g"); etat.reel[id] = { ...etat.reel[id], q: (etat.reel[id]?.q ?? 0) + q, achete: q, le: j, frais: true }; }
   }
 
   if (idx === 0) await poserFond(j);
@@ -1696,7 +1730,7 @@ async function journee2(idx) {
             const id = i?.id ?? idParNom.get(norm(nom)) ?? norm(nom);
             const r = etat.reel[id] ?? { q: 0, achete: 0 };
             const q = Math.max(1, (i?.qty ?? 1) * 1.5);
-            r.q += q; r.achete = q; r.le = j; r.frais = FRAIS.test(rayonDe.get(id) ?? ""); etat.reel[id] = r; payer(id, q);
+            r.q += q; r.achete = q; r.le = j; r.frais = estFrais(id); etat.reel[id] = r; payer(id, q);
           }
           stats.achatsHorsApp = pris.achats.noms;
         }
