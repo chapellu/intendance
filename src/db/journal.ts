@@ -132,17 +132,24 @@ export async function journaliserCuisson(
     // T144 — UN « RESTE RÉCHAUFFÉ » PREND LE LOT MIS DE CÔTÉ POUR CE MIDI,
     // puis un lot du frigo : `accepts: {kind: reste-plat}` attrapait sinon le
     // premier lot venu — un sachet de banana bread au congélateur.
+    // A3 — AU FRIGO, LE DÉCONGELÉ D'ABORD : il a la vie la plus courte
+    // (`DECONGELE_JOURS`), et c'est lui qu'on a sorti pour ce repas. Le plus
+    // ancien d'abord le servait déjà par accident — il est né il y a des
+    // semaines —, mais pas devant une boîte du midi, ni par ordre de base.
+    // SORTI CE SOIR, IL EST ENCORE GELÉ : il se range avec le congélateur, et
+    // le « reste réchauffé » de 19 h prend le vrai reste du frigo.
+    const frigo = (l: LotStock) => Number((l.location ?? l.espace) === "frigo" && l.sortiLe !== jour);
+    const degele = (l: LotStock) => Number(frigo(l) === 1 && !!l.sortiLe && l.sortiLe < jour);
     const servables = [...lots].sort(
       (a, b) =>
         Number(b.midiLe === jour) - Number(a.midiLe === jour) ||
-        Number((b.location ?? b.espace) === "frigo") - Number((a.location ?? a.espace) === "frigo"),
+        frigo(b) - frigo(a) ||
+        degele(b) - degele(a),
     );
     // T153 — LE FRIGO AVANT LE CONGÉLATEUR, LE PLUS ANCIEN D'ABORD, pour une
     // base nommée (des lentilles cuites) : c'est l'ordre de `Depot.prelever`.
     const parType = [...lots].sort(
-      (a, b) =>
-        Number((b.location ?? b.espace) === "frigo") - Number((a.location ?? a.espace) === "frigo") ||
-        a.born.localeCompare(b.born),
+      (a, b) => frigo(b) - frigo(a) || degele(b) - degele(a) || a.born.localeCompare(b.born),
     );
     // T153 — AU FACTEUR DE LA FICHE (T152) : des burgers pour 2,5 parts se
     // font en lot entier, et prennent leurs 400 g de lentilles, pas 250.

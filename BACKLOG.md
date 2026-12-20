@@ -6999,3 +6999,17 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T210 — « Sortir du congélo » déplace la boîte
+
+Trouvé par l'année simulée avec chaos (T204) : le « Fait » du geste posait un drapeau `geste|jour|type`, et la boîte restait au congélateur de l'app. Tant qu'on mangeait le lendemain ce qu'on avait sorti, rien ne se voyait ; mais un changement d'avis laissait au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois. Deux boîtes du même plat : le drapeau, qui portait un type, les dégelait toutes les deux pour la carte du soir.
+
+- [x] le geste porte le lot proposé (`ASortir.lot.ref`, `GesteDuJour.ref`) ; « Fait » pose le drapeau et passe CE lot au frigo avec `sortiLe`, en une transaction (`db/congelo.ts`) ; un second tap ne sort pas une seconde boîte ; sans lot nommé, le plus ancien de ce type au congélateur
+- [x] « Fait ✓ » décoché le soir même (Aujourd'hui) la remet au congélateur ; une boîte sortie la veille a dégelé et ne se recongèle pas
+- [x] l'horloge d'un décongelé : `DECONGELE_JOURS` (2) depuis le soir de la sortie, dure comme le frigo, DLUO comprise — plus l'âge depuis la cuisson
+- [x] la carte du soir : sortie ce soir, la boîte est encore gelée ; sortie hier, elle fait le dîner sans drapeau ; le drapeau de la veille ne vaut plus que pour un geste coché avant ce correctif ; « Sorti ce soir pour demain » remplace « À sortir » et n'en demande pas une seconde
+- [x] le midi sans geste (T146) ne mange plus la boîte sortie pour le dîner — née il y a des semaines, elle était toujours « le plus ancien reste » ; le surlendemain, si le dîner s'est fait autrement, le midi la finit
+- [x] à la cuisson, le décongelé passe devant les autres restes du frigo ; sortie ce soir, encore gelée, elle passe après
+- [x] l'inventaire dit « sorti du congélo hier »
+- [x] revue Codex : une vieille valeur fausse du drapeau cochait sans déplacer — corrigé
+- [ ] au banc : le harnais passait déjà la boîte au frigo de son monde (`sim/annee.mjs`, `sortirDuCongelo`) ; mesurer « restes fantômes » et « invisibles » avant et après

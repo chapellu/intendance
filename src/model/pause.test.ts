@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "./catalogue";
-import type { LotInitial } from "./depot";
+import { Depot, DECONGELE_JOURS, horlogesDu, type LotInitial } from "./depot";
 import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, estLa, suffitAuStock } from "./ici";
 import { calculer } from "./calcul";
 import { creerJeu, type Jeu } from "./jeu";
@@ -602,6 +602,76 @@ describe("trois heures ne décongèlent pas un bloc : ce qui demande la veille s
       sortis: ["lasagnes"],
     });
     expect(proposition.aSortir).toEqual([]);
+    expect(proposition.cartes[0]!.plat.id).toBe("reste-de-la-veille");
+  });
+});
+
+/* ══════════════════ A3 — « Sortir du congélo » déplace le lot (T204, chaos) */
+
+describe("A3 — le geste déplace le lot : la proposition lit où il est, pas un drapeau", () => {
+  const deux = (sorti: LotInitial): LotInitial[] => [sorti, { ...resteDe("lasagnes", veille(LUNDI, 40), "congelo"), ref: "2" }];
+
+  test("sorti ce soir, il est au frigo mais encore gelé : aucune carte du soir, et le geste se dit fait", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [{ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: iso(LUNDI) }],
+    });
+    expect([...proposition.cartes, ...proposition.plus].find((c) => c.plat.id === "reste-de-la-veille")).toBeUndefined();
+    expect(proposition.aSortir.map((a) => [a.lot.type, a.lot.ref, a.sorti])).toEqual([["lasagnes", "1", true]]);
+  });
+
+  test("sorti hier soir, il a dégelé : il fait le dîner sans drapeau, et il presse", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [{ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: veille(LUNDI) }],
+    });
+    expect(proposition.aSortir).toEqual([]);
+    expect(proposition.cartes[0]!.plat.id).toBe("reste-de-la-veille");
+  });
+
+  test("deux boîtes, une sortie hier : le drapeau de la veille ne dégèle pas la seconde", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: deux({ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: veille(LUNDI) }),
+      sortis: ["lasagnes"],
+    });
+    // La seconde reste au congélateur, à sortir pour demain si l'on veut.
+    expect(proposition.aSortir.map((a) => [a.lot.ref, a.sorti])).toEqual([["2", false]]);
+  });
+
+  test("ce qui est sorti ce soir passe devant les autres blocs : le cockpit lit le premier", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [
+        // Le gratin presse plus (plus vieux) ; les lasagnes sont sorties.
+        { ...resteDe("gratin-pates", veille(LUNDI, 85), "congelo"), ref: "7" },
+        { ...resteDe("lasagnes", veille(LUNDI, 10), "frigo"), sortiLe: iso(LUNDI) },
+      ],
+    });
+    expect(proposition.aSortir[0]!.lot.type).toBe("lasagnes");
+    expect(proposition.aSortir[0]!.sorti).toBe(true);
+  });
+
+  test("l'horloge d'un décongelé court depuis la sortie, pas depuis la cuisson", () => {
+    const sorti = { ...resteDe("lasagnes", veille(LUNDI, 40), "frigo"), sortiLe: veille(LUNDI) };
+    const depot = new Depot(horlogesDu(catalogue), [sorti]);
+    const l = depot.lignes[0]!;
+    // Né il y a quarante jours, sorti hier : il se mange aujourd'hui.
+    expect(depot.vie(l, LUNDI)).toMatchObject({ fenetre: DECONGELE_JOURS, source: "decongele", dur: true });
+    expect(depot.perime(l, LUNDI)).toBe(false);
+    // Le lendemain, il a tourné : la tâche « à jeter » le portera.
+    expect(depot.perime(l, new Date(LUNDI.getTime() + 86_400_000))).toBe(true);
+    // Remis au congélateur (« Fait » décoché le soir même), il reprend l'horloge du congélateur.
+    const gele = new Depot(horlogesDu(catalogue), [{ ...sorti, location: "congelo" }]);
+    expect(gele.vie(gele.lignes[0]!, LUNDI)!.source).toBe("congelateur");
+  });
+
+  test("un drapeau d'avant le correctif (aucun lot déplacé) débloque toujours son type", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [resteDe("lasagnes", veille(LUNDI, 70), "congelo")],
+      sortis: ["lasagnes"],
+    });
     expect(proposition.cartes[0]!.plat.id).toBe("reste-de-la-veille");
   });
 });
