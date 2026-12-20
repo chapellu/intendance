@@ -6999,3 +6999,65 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T208 — Proposition : la boucle du drive, de la liste au placard
+
+Demandé le 20/12 : intégrer plus simplement les courses Carrefour, faciliter la commande et le réassort, « fermer la boucle ». Proposition, pas encore du code ; revue par Codex le 20/12, et resserrée sur ce qu'elle a montré.
+
+**Aujourd'hui** : la liste → « Copier pour Carrefour » (T199) → coller dans l'app Claude, dont le connecteur Carrefour cherche et met au panier → payer et choisir le créneau sur le site → la livraison → « Rentrer une facture drive (PDF) » (T160) → le stock.
+
+**Où la boucle fuit** :
+1. deux sauts de main (copier, changer d'app, formuler la demande) ;
+2. l'app ne sait pas qu'un panier est prêt : la liste redemande ce qui y est déjà ;
+3. ce qui n'est pas livré (rupture) disparaît : la facture rentre ce qui est venu, rien ne remet le reste sur la liste ;
+4. un produit remplacé à la préparation arrive sous un EAN que le relevé ne connaît pas : la revue le redemande à chaque fois ;
+5. le relevé (EAN, format, prix) vieillit en silence ;
+6. rien ne dit quand commander.
+
+**Ce que la revue a corrigé** :
+- la feuille de partage ne supprime pas le saut d'app : une PWA ne peut ni imposer Claude comme destination, ni savoir laquelle a été choisie, et la réponse ne revient pas seule ; Safari iOS ne reçoit pas de partage entrant (`share_target`). Le raccourci iOS de Claude dans la feuille de partage existe, mais il se configure et se vérifie sur le téléphone du foyer ;
+- partager une liste ne prouve rien — ni que les articles ont été trouvés, ni ajoutés, ni que le panier a été validé. Un état « en commande » posé au partage fabrique une fausse livraison attendue au premier partage raté ;
+- un bloc « RETOUR » en fin de réponse est une convention de consigne, pas un format garanti ;
+- un article introuvable au drive n'est pas un article « à acheter ailleurs » ;
+- le rapprochement facture / panier est plus gros qu'il n'y paraît (partiels, doublons, frais et remises, remplacements, facture rentrée deux fois, créneau repoussé).
+
+**Proposition, en marches, chacune mesurée avant la suivante** :
+- [ ] **1 — le partage, à l'essai, sans toucher à la liste** : « Partager vers Claude » à côté de « Copier pour Carrefour » (qui reste le repli), avec une consigne complète — chercher toute la liste en une recherche groupée, mettre au panier, **ne jamais valider la commande**, et lister à la fin ce qui a été ajouté, remplacé, introuvable. L'état de la liste ne change pas. Une semaine d'usage, et l'on compte : partages menés au bout, gestes et temps jusqu'au panier, lignes introuvables ou remplacées, abandons.
+- [ ] **2 — « c'est au panier »**, si la marche 1 sert : un état que le doigt pose (pas le partage), daté, annulable, visible sur la liste (« au panier ») — les lignes y restent, elles ne sont plus redemandées. Le retour de Claude, collé, est lu au mieux : ce qu'il ne dit pas ne change rien ; un introuvable reste « à acheter », noté « introuvable au drive ».
+- [ ] **3 — la facture referme**, à la main d'abord : à l'import (T160), la revue propose de clore le panier — le livré entre au stock comme aujourd'hui ; le commandé non livré, le doigt choisit (repasse sur la liste, ou on n'en veut plus) ; un livré inconnu (remplacement) se demande une fois, et le relevé local apprend l'EAN. Frais et remises ignorés ; une facture déjà rentrée se reconnaît. Pas d'échéance automatique : un créneau se repousse, une commande s'annule.
+- [ ] **4 — le rappel** : la veille du réassort, une tâche du cockpit « Commande drive : N articles », quand la liste en porte assez (le seuil et les jours de livraison dans `household.yaml`).
+- [ ] **plus tard, sur preuve** : « Rafraîchir le relevé » par Claude (format, prix, disponibilité, importé dans `magasin|references`). La disponibilité et le prix sont volatils, chaque correspondance EAN / conditionnement se vérifie avant d'écraser la copie locale : on compte d'abord les références périmées et les corrections qu'elles causent.
+
+**Ce qui ne se fait pas, et pourquoi** : l'app ne parle pas au magasin elle-même. Il n'y a pas d'API publique, et le connecteur Carrefour est lié au compte Claude : un serveur ne peut pas s'en servir. La commande se valide à la main sur le site (paiement, créneau), et c'est voulu.
+
+**Ce que le banc dira** : la simulation (T204) compte « croit à tort » et « oublie » ; la marche 3 doit faire baisser « croit à tort » après une rupture du drive (l'accident « le drive manque un article »).
+
+## T209 — Proposition : Claude dans l'app, au fil de la journée
+
+Demandé le 20/12 : comment intégrer Claude dans l'application pour aider au fil des jours — « il me manque ça, je peux le remplacer par quoi ? » —, ce que l'IA change et améliore. Proposition, pas encore du code ; revue par Codex le 20/12.
+
+**Ce que le banc a appris d'abord** : le premier défaut n'est pas la finesse des propositions, c'est que l'app n'entend pas ce qui se passe (T204 : deux denrées du fond sur trois fausses d'une unité, monde parfait compris). Un geste qui coûte moins à dire vaut plus qu'une suggestion plus fine.
+
+**Ce que la revue a corrigé** : beaucoup de ces questions ont déjà une réponse sans modèle. « Il me manque X » : la table du commerce et les remplaçants (`retenir`, T167) et le stock rejoué la donnent souvent. « Qu'est-ce que je fais de ça ? » : la recherche par ingrédient (T202) la donne. On construit donc d'abord ces réponses-là, on note (sur le téléphone) les questions qui restent sans réponse, et c'est cette liste qui dit où un modèle sert.
+
+**Ce que Claude peut changer, par moment de la journée** :
+1. **Dire ce qui s'est passé, en une phrase** (voix ou texte) — « on a mangé dehors ce midi », « acheté deux kilos de pommes et des œufs au marché », « il reste un fond de riz » → les événements du journal (pas ce midi, entrée, observation), en une carte à confirmer. Le seul usage où le modèle n'a pas d'équivalent déterministe, et le geste qui manque le plus.
+2. **« Il me manque X »**, sur la fiche — d'abord les remplaçants connus et ce qui est là ; Claude seulement quand il n'y en a pas, avec la quantité et ce que ça change à l'étape. « Prendre » écrit le remplacement sur la cuisson (`remplacements`, T167).
+3. **« Qu'est-ce que je fais de ça ? »** — d'abord les recettes du catalogue (T202) ; ensuite une adaptation dite comme telle, jamais enregistrée comme recette (T197).
+4. **Une photo** — le ticket que l'OCR rate, le frigo ouvert → les écrans de revue qui existent (le ticket, le relevé du dépôt). Rien n'entre sans confirmation.
+5. **Le point du dimanche** — ce qui a été jeté (le journal le sait), le plancher qui jette (T204), la variété de la semaine : un paragraphe, pas un tableau.
+
+**L'architecture, en marches** :
+- [ ] **0 — les réponses sans modèle**, et « Demander à Claude » en repli quand elles sont vides : la fiche prépare un paquet de contexte (la recette, ce qui est là, les règles du foyer) et l'ouvre dans l'app Claude. La réponse ne revient pas ; un abandon ne se voit pas — c'est un essai, pas une mesure de la demande.
+- [ ] **1 — un relais dans le cluster**, si les questions sans réponse reviennent. Ce n'est pas un simple proxy :
+  - la clé par appareil de `/prive/` est un secret de longue durée rangé dans IndexedDB : une XSS ou un téléphone compromis la donne. Il faut donc, par clé, un plafond de fréquence (à la minute et au jour), un plafond de taille de requête, un plafond de dépense en rafale autant que mensuel, la révocation d'un appareil, et un relais qui refuse tout si sa configuration est incomplète ;
+  - la clé de l'API reste dans le cluster (un Secret SOPS, comme `cle.enc.yaml`) ; liste blanche de modèles, plafond de `max_tokens`, aucun contenu journalisé ;
+  - la boucle d'outils tourne dans le navigateur, sur des outils **en lecture seule** aux arguments validés (le stock rejoué, le catalogue, le journal). Le modèle n'écrit jamais : il propose des événements en sortie structurée, l'app valide leur forme et les montre en clair avant qu'un doigt les confirme ;
+  - **l'injection** : noms de produits, tickets, textes de recettes, notes sont des données non fiables. Les baliser aide, ne protège pas : la barrière, ce sont les outils en lecture seule et la confirmation. Ce qui part du téléphone se décide par usage, et s'écrit.
+- [ ] **2 — plus tard, si les deux premières servent** : un serveur MCP de l'intendance, pour que l'app Claude lise la liste et le stock, et écrive au journal, dans la même conversation que le connecteur Carrefour — la boucle du drive (T208) en une seule demande. Il faut ce que l'app n'a pas : une copie serveur du journal (une synchronisation) et une connexion OAuth pour claude.ai. Le gros morceau ; à décider sur l'usage réel.
+
+**Ce que ça coûte** : la marche 0 ne coûte rien de plus que l'abonnement Claude. Pour la marche 1, le coût dépend du modèle, du cache, de la taille du contexte et du nombre de tours d'outils : on le mesure sur un petit lot de vraies questions avec les modèles candidats (coût par question, part de réponses utiles, abandons, latence, fréquence), puis on fixe le modèle et les plafonds — dans cet ordre.
+
+**Les garde-fous** : rien n'écrit au journal sans un doigt ; pas de conseil de santé ni de nutrition infantile au-delà de la variété ; le stock et le journal restent sur le téléphone ; la clé de l'API ne quitte pas le cluster ; l'IA raccourcit les gestes existants, elle ne les remplace pas.
+
+**Premier pas proposé** : une PR chacun — la marche 1 de T208 (le partage à l'essai, la liste intacte) et la marche 0 de T209 sur la fiche (« il me manque… » : les remplaçants connus d'abord). Une semaine d'usage, puis on relit les chiffres avant tout relais.
