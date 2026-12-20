@@ -6999,3 +6999,11 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T211 — Deux puces au même nom sur la fiche
+
+Vu en relisant la fiche des pâtes bolognaise (T207) : « avec [parmesan] [parmesan] ». La ligne s'appelle « parmesan ou comté râpé » (le fromage en bloc, `fromage-rape`) et son remplaçant « parmesan » ; le nom court de l'original — ce qui précède « ou » — tombait sur celui du remplaçant. On ne savait plus laquelle on touchait, donc ce que la cuisson retirerait du stock. Le corpus en portait quatorze : la bolognaise, douze gâteaux du blog dont la « farine T110 » est du grand épeautre et que la T110 de blé remplace, et les croquettes de kasha.
+
+- [x] quand le nom court rencontre un remplaçant, l'original prend son nom du commerce — celui sous lequel le corpus le propose le plus souvent en remplaçant (« fromage râpé », « farine de grand épeautre ») —, à défaut le nom entier de la ligne (`nomDeLOriginal`) ; la phrase qui répartit (« 200 g de …, puis 175 g de … ») dit le même mot
+- [x] un test parcourt tout le corpus : aucune ligne à remplaçants n'a deux puces au même mot
+- [x] les croquettes de kasha : « petits pois surgelés » pointait sur les petits pois frais (`petits-pois`) ; la ligne prend les surgelés, que le fond tient, et les frais la remplacent

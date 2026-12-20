@@ -57,6 +57,59 @@ export const options = (ing: Pick<Ingredient, "id" | "nom" | "remplacants">): { 
   ...(ing.remplacants ?? []).map((r) => ({ id: r.id, nom: r.nom })),
 ];
 
+/** « farine T110 de blé ou de grand épeautre » → « farine T110 de blé » : la
+ *  puce de l'original dit ce qu'il est, pas tout ce que la ligne accepte. */
+export const nomCourt = (nom: string): string => nom.split(/,? ou |\s—|\s\(/)[0]!.trim();
+
+const pareil = (a: string, b: string): boolean => a.trim().toLocaleLowerCase("fr") === b.trim().toLocaleLowerCase("fr");
+
+const COMMERCE = new WeakMap<object, Map<string, string>>();
+
+/** Le nom sous lequel le corpus propose le plus souvent un id en remplaçant —
+ *  « farine de grand épeautre », « fromage râpé ». Calculé une fois par
+ *  catalogue. */
+type Corpus = readonly { ingredients: readonly Pick<Ingredient, "remplacants">[] }[];
+
+function nomDuCommerce(plats: Corpus, id: string): string | null {
+  let noms = COMMERCE.get(plats);
+  if (!noms) {
+    const compte = new Map<string, Map<string, number>>();
+    for (const p of plats)
+      for (const ing of p.ingredients)
+        for (const r of ing.remplacants ?? []) {
+          const c = compte.get(r.id) ?? new Map<string, number>();
+          c.set(r.nom, (c.get(r.nom) ?? 0) + 1);
+          compte.set(r.id, c);
+        }
+    noms = new Map([...compte].map(([k, c]) => [k, [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))[0]![0]]));
+    COMMERCE.set(plats, noms);
+  }
+  return noms.get(id) ?? null;
+}
+
+/**
+ * Le nom de l'original sur la fiche — sa puce, et la phrase qui répartit.
+ *
+ * DEUX PUCES NE DISENT JAMAIS LE MÊME MOT. Le nom court de la ligne tombait
+ * parfois sur celui de son remplaçant : « parmesan ou comté râpé » (le fromage
+ * en bloc, `fromage-rape`) et « parmesan » ; « farine T110 » (le grand
+ * épeautre, pour douze gâteaux du blog) et « farine T110 » (la T110 de blé).
+ * On ne savait plus laquelle on touchait. Quand le nom court rencontre un
+ * remplaçant, l'original prend son nom du commerce — celui sous lequel le
+ * corpus le propose ailleurs —, à défaut le nom entier de la ligne.
+ */
+export function nomDeLOriginal(
+  ing: Pick<Ingredient, "id" | "nom" | "remplacants">,
+  plats: Corpus,
+): string {
+  const court = nomCourt(ing.nom);
+  const autres = (ing.remplacants ?? []).map((r) => r.nom);
+  if (!autres.some((n) => pareil(n, court))) return court;
+  for (const n of [nomDuCommerce(plats, ing.id), ing.nom])
+    if (n && !autres.some((a) => pareil(a, n))) return n;
+  return ing.id.replace(/-/g, " ");
+}
+
 /** Une part d'une ligne répartie : quel ingrédient, et combien de lui. */
 export interface Part extends Retenu {
   /** Dans l'unité de la recette, AU RATIO de cette option. */

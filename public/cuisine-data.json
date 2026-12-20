@@ -32886,8 +32886,8 @@
      "central": false
     },
     {
-     "id": "petits-pois",
-     "ref": "petits-pois",
+     "id": "petits-pois-surgeles",
+     "ref": "petits-pois-surgeles",
      "nom": "petits pois surgelés",
      "qty": 50,
      "unit": "g",
@@ -32896,8 +32896,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "petits-pois-surgeles",
-       "nom": "petits pois surgelés",
+       "id": "petits-pois",
+       "nom": "petits pois frais",
        "ratio": 1
       }
      ]
@@ -33009,7 +33009,7 @@
      "astuce": "La préparation boit vite toute son eau : sans remuer, elle attache.",
      "uses": [
       "kasha",
-      "petits-pois",
+      "petits-pois-surgeles",
       "eau",
       "sel"
      ],
