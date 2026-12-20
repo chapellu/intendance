@@ -7012,4 +7012,5 @@ Trouvé par l'année simulée avec chaos (T204) : le « Fait » du geste posait 
 - [x] à la cuisson, le décongelé passe devant les autres restes du frigo ; sortie ce soir, encore gelée, elle passe après
 - [x] l'inventaire dit « sorti du congélo hier »
 - [x] revue Codex : une vieille valeur fausse du drapeau cochait sans déplacer — corrigé
-- [ ] au banc : le harnais passait déjà la boîte au frigo de son monde (`sim/annee.mjs`, `sortirDuCongelo`) ; mesurer « restes fantômes » et « invisibles » avant et après
+- [x] au banc (intégré avec T206 étendu, T211 et les gestes du foyer, deux graines, mondes parfait et réaliste ; avant le correctif du pain ci-dessous) : restes fantômes 2,4 → 1,0 et 2,6 → 0,8 par semaine, invisibles 1,5 → 0,6 et 1,8 → 0,7
+- [x] le banc a aussi lu une régression : le pain du matin et les goûters de la fournée entraient dans « à sortir ce soir » comme des restes du dîner. Le geste mettait le pain de mie ENTIER au frigo, sur l'horloge d'un décongelé, et le cockpit le faisait jeter le surlendemain (21 pains jetés en un trimestre, contre 7). Ce que les routines prennent (`du_depot`) ne se sort plus la veille : la routine le prend au congélateur, une part à la fois

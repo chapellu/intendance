@@ -666,6 +666,18 @@ describe("A3 — le geste déplace le lot : la proposition lit où il est, pas u
     expect(gele.vie(gele.lignes[0]!, LUNDI)!.source).toBe("congelateur");
   });
 
+  test("le pain du matin et les goûters ne se sortent pas la veille : la routine les prend au congélateur", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [
+        { ...resteDe("pain-de-mie-maison", veille(LUNDI, 50), "congelo"), ref: "p" },
+        { ...resteDe("banana-bread", veille(LUNDI, 60), "congelo"), ref: "b" },
+        { ...resteDe("lasagnes", veille(LUNDI, 10), "congelo"), ref: "l" },
+      ],
+    });
+    expect(proposition.aSortir.map((a) => a.lot.type)).toEqual(["lasagnes"]);
+  });
+
   test("un drapeau d'avant le correctif (aucun lot déplacé) débloque toujours son type", () => {
     const { proposition } = monde({
       evts: [fondRentre(veille(LUNDI))],

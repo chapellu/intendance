@@ -662,8 +662,15 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   // et le cockpit lit le premier (`typeDuGeste`). Sans ça, la boîte sortie —
   // au frigo, sur une horloge neuve — reculait derrière un autre bloc, et le
   // cockpit demandait d'en sortir un second pour le même lendemain.
+  //
+  // CE QUE LES ROUTINES PRENNENT NE SE SORT PAS LA VEILLE. Le pain du matin, les
+  // goûters de la fournée se prennent au congélateur, une part à la fois
+  // (`prisesDesRoutines`) ; un plat posé qui en veut passe par `gesteDuJour`.
+  // L'année simulée (T204) l'a lu : sortir le pain de mie le soir le mettait
+  // ENTIER au frigo sur l'horloge d'un plat décongelé — deux jours —, et le
+  // cockpit le faisait jeter le surlendemain (21 pains en un trimestre).
   for (const x of [...attend].sort((a, b) => Number(sortiCeSoir(b)) - Number(sortiCeSoir(a)))) {
-    if (!bloque(x) || vusASortir.has(x.type)) continue;
+    if (!bloque(x) || vusASortir.has(x.type) || routine.has(x.type)) continue;
     vusASortir.add(x.type);
     const preneurs = catalogue.plats
       .filter((p) => p.creneaux.includes("diner") && p.accepts.some((a) => a.type === x.type))
