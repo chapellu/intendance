@@ -7006,3 +7006,14 @@ Trouvé en chiffrant une variante du fond au banc (T204) : `verifier.py` disait 
 
 - [x] `fond.manques` lit aussi la table, comme `export_json._remplacants` : `equivalences: false` sur la ligne la refuse, `unites` la restreint, une base chaînée (`from_accepts`) n'y entre pas
 - [x] La mesure du vérificateur, comptée comme l'app : 19 → 56 dîners faisables avec le fond seul, 59 → 80 à un ingrédient près (les surgelés de la table : courgettes, poivrons, aubergines, poireaux, épinards…). La promesse des dîners du fond (`fond.yaml:diners`) se vérifie de la même façon
+
+## T212 — Le frais de la semaine qui pourrit : les poireaux, et « jetés, ou mangés ? »
+
+Trouvé par l'année simulée (T204), dans le monde parfait déjà. Le frais `hebdo` du fond revient sur la liste chaque semaine, que la semaine d'avant ait servi ou non. Les poireaux frais (2 à 4 par semaine, T197) faisaient trois à cinq dîners par trimestre, et 3 à 5 kg partaient à la poubelle en treize semaines, sur toutes les graines. L'app ne l'apprend jamais : passé sa fenêtre (`fenetreCourte`), un lot sort du grand livre en « sans doute fini » (T137), sans qu'on sache s'il a été mangé à côté ou jeté.
+
+- [x] Les poireaux frais quittent le fond : les 39 lignes « poireau » du corpus prennent le sachet surgelé (`equivalences.yaml`), qui y est déjà. Au banc (deux graines, mondes parfait et réaliste, gestes du foyer) : poireaux jetés 3–5 kg → 0, gaspillage de frais court 5,4 → 1,8 kg et 10,8 → 5,7 kg, « croit à tort » 0,89 → 0,43 et 1,25 → 0,72 par semaine ; les dîners aux poireaux et les dîners distincts ne baissent pas, les infaisables non plus. Le compte du vérificateur ne bouge pas (56 dîners avec le fond seul, avec T213)
+
+Reste ouvert, pour le frais de la semaine en général :
+- [ ] Quand une ligne `hebdo` revient alors que le lot d'avant est sorti par l'âge (`rejeu.finis`) et pas par une cuisson, la ligne des courses demande : « les … d'avant : jetés, ou mangés ? »
+- [ ] « Mangés » : rien ne change (le plancher est juste, la consommation était invisible). « Jetés » : une observation datée ; deux « jetés » de suite sur la même denrée proposent d'en prendre moins (`jusqua` → `minimum`, puis une semaine sur deux) — un réglage du foyer, le catalogue ne bouge pas
+- [ ] Le banc : mesurer avant/après, le foyer simulé répondant juste (GESTES=1)
