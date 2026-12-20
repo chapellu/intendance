@@ -7008,9 +7008,10 @@ Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : 
 - [x] Comptée APRÈS le déjeuner, au démarrage, dans la transaction qui avance `CLE_MIDIS` et prend les restes du frigo (T146) : deux onglets ne comptent pas deux omelettes. Seulement les parts que rien n'a couvertes (`couvertureDesMidis` : cuisson, midi prévu au dîner, restes) — un reste de deux parts ne laisse qu'une part d'omelette
 - [x] Une cuisson du midi gagne toujours, hors créneau comprise ; notée tard, elle efface la ration (`journaliserCuisson`). Un plat posé sur le midi et pas noté, ou un midi sauté : rien ne se compte (on ne sait pas)
 - [x] La ration ne marque pas le créneau cuisiné (`dejaCuisine`, `useCuisines`, le report des posés) et ne se propose jamais (`estUneRation` : ni dans la main, ni au midi du stock)
+- [x] « Pas ce midi », dit AVANT le déjeuner, vaut pour tout le midi : ni la part mise de côté au dîner (elle reste dans sa boîte, sans sa marque), ni le reste du frigo (T146), ni l'omelette. C'est le « midi dehors » de l'année simulée : les restes restaient au frigo, l'app les comptait mangés. Le cockpit offre le geste sur la ligne d'un reste tant que le midi n'est pas compté ; « remettre » un midi exclu, après coup, le compte en entier sur le frigo tel qu'il est
 - [x] Cockpit : la ligne « Midi » l'annonce le matin (« omelette et tartines — 4 œufs, comptés après le déjeuner », ou « sinon, omelette et tartines » sous un midi du stock), la dit comptée l'après-midi ; « pas ce midi » l'efface (avant : rien ne se comptera ; après : l'événement part, ses parts sont gardées) et « remettre » la rallume
 
 Reste ouvert :
 - [ ] les tartines : le pain maison n'est pas débité au midi (le dépôt le débite au petit-déjeuner seulement)
-- [ ] « pas ce midi » ne rend pas le reste du frigo que T146 a pris ce jour-là
+- [ ] « pas ce midi » dit APRÈS le déjeuner ne rend pas le reste du frigo que T146 a pris ce jour-là (le cockpit n'offre le geste sur un reste qu'avant)
 - [ ] le foyer simulé : mesurer l'écart sur les œufs avant/après (T204, banc chaos)

@@ -618,7 +618,7 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
     return j;
   };
   const rien = { attend: [], dejeuner: { plat: null }, fournee: null } as unknown as PropositionDuSoir;
-  const midi = (j: ReturnType<typeof decembre>, soir: PropositionDuSoir | null, m?: { parts: number | null; pasCeMidi: boolean }) =>
+  const midi = (j: ReturnType<typeof decembre>, soir: PropositionDuSoir | null, m?: { parts: number | null; pasCeMidi: boolean; traite?: boolean }) =>
     lignesDuJour(j, soir, m).find((x) => x.cle === "dejeuner");
 
   test("rien au frigo, rien à cuisiner : l'omelette, ses œufs, et « pas ce midi »", () => {
@@ -639,12 +639,27 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
     expect(l.geste?.faire).toBe("remettre");
   });
 
-  test("un reste au frigo passe devant, sans geste", () => {
+  test("un reste au frigo passe devant ; « pas ce midi » le garde, tant que le midi n'est pas compté", () => {
     const j = decembre();
     j.stock = [{ type: "goulasch-boeuf", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-12-27", location: "frigo" }];
     const l = midi(j, rien, { parts: null, pasCeMidi: false })!;
     expect(l.texte).toMatch(/^Midi : le reste au frigo/);
-    expect(l.geste).toBeUndefined();
+    expect(l.geste?.faire).toBe("pas-ce-midi");
+    // Compté, le reste est pris : le geste ne le rendrait pas.
+    expect(midi(j, rien, { parts: null, pasCeMidi: false, traite: true })!.geste).toBeUndefined();
+    // Dit : le reste attend toujours au frigo, et l'on peut se raviser.
+    const dit = midi(j, rien, { parts: null, pasCeMidi: true })!;
+    expect(dit.texte).toBe("Midi : pas à la maison — rien de compté");
+    expect(dit.geste?.faire).toBe("remettre");
+  });
+
+  test("le reste de la veille aussi se dit dehors, avant d'être compté", () => {
+    const j = decembre();
+    const i = j.creneaux.findIndex((c) => c.jour === 0 && c.repas === "dejeuner");
+    j.choix[i] = RESTE_DE_LA_VEILLE;
+    j.deLaVeille![i] = "dahl-riz-lentilles-corail-carottes";
+    expect(midi(j, rien, { parts: null, pasCeMidi: false })!.geste?.faire).toBe("pas-ce-midi");
+    expect(midi(j, rien, { parts: null, pasCeMidi: false, traite: true })!.geste).toBeUndefined();
   });
 
   test("un midi du stock proposé : « sinon, omelette et tartines », et « pas ce midi »", () => {

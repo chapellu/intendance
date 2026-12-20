@@ -166,4 +166,45 @@ describe("T206 — « pas ce midi », et le remettre", () => {
     expect((await rations()).map((e) => e.parts)).toEqual([PARTS]);
     expect(await base.reglages.get(clePasCeMidi(LUNDI))).toBeUndefined();
   });
+  // L'ACCIDENT « MIDI DEHORS » DE L'ANNÉE SIMULÉE (T204) : les restes restaient
+  // au frigo, l'app les comptait mangés.
+  test("dit avant le déjeuner, il vaut pour tout le midi : le reste du frigo reste", async () => {
+    const id = (await base.stock.add(reste("2-repas"))) as number;
+    await pasCeMidi(base, catalogue, LUNDI);
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await base.stock.get(id)).toMatchObject({ band: "2-repas" });
+    expect(await rations()).toEqual([]);
+  });
+
+  test("la part mise de côté pour ce midi reste dans sa boîte, sans sa marque", async () => {
+    const id = (await base.stock.add({ ...reste("4-repas"), midiLe: LUNDI, midi: PARTS })) as number;
+    await pasCeMidi(base, catalogue, LUNDI);
+    await consommerLesRoutines(base, catalogue, apres);
+    const l = (await base.stock.get(id))!;
+    expect(l.band).toBe("4-repas");
+    expect(l.midiLe).toBeUndefined();
+  });
+
+  test("« remettre » un midi exclu, après coup : le reste, puis l'omelette pour ce qu'il ne couvre pas", async () => {
+    const id = (await base.stock.add(reste("2-repas"))) as number;
+    await pasCeMidi(base, catalogue, LUNDI);
+    await consommerLesRoutines(base, catalogue, apres);
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await base.stock.get(id)).toBeUndefined();
+    expect((await rations()).map((e) => e.parts)).toEqual([expect.closeTo(PARTS - 2, 5)]);
+    // Et une seconde fois ne reprend rien.
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await rations()).toHaveLength(1);
+  });
+
+  test("« remettre » un jour d'avant les routines ne prend rien au frigo (revue Codex)", async () => {
+    const tot = catalogue.creneaux.routines!.depuis;
+    const jour = new Date(Date.parse(`${tot}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const veille = new Date(Date.parse(`${jour}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const id = (await base.stock.add({ ...reste("2-repas"), born: veille })) as number;
+    await base.reglages.put({ cle: clePasCeMidi(jour), valeur: true, maj: 1 });
+    await remettreLeMidi(base, catalogue, jour);
+    expect(await base.stock.get(id)).toMatchObject({ band: "2-repas" });
+    expect(await base.reglages.get(clePasCeMidi(jour))).toBeUndefined();
+  });
 });

@@ -49,6 +49,9 @@ export interface MidiDuJour {
   /** Les parts comptées en omelette, ou `null` si rien n'est écrit. */
   parts: number | null;
   pasCeMidi: boolean;
+  /** Le midi d'aujourd'hui est déjà compté (`CLE_MIDIS`) : un reste pris ne
+   *  revient plus, la ligne n'offre donc plus « pas ce midi » sur un reste. */
+  traite?: boolean;
 }
 
 /** « 4 œufs » : la première ligne de la ration, aux parts du midi. */
@@ -107,7 +110,10 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
     const peutCompter = pose !== SAUTE && (!joue(pose) || pose === RESTE_DE_LA_VEILLE);
     const ration = msr && iso >= msr.depuis && peutCompter ? jeu.plats[msr.recette] : undefined;
     const pas = { libelle: "pas ce midi", faire: "pas-ce-midi" } as const;
-    if (ration && midiDuJour?.pasCeMidi)
+    // « Pas ce midi » vaut pour tout le midi — le reste du frigo compris —
+    // tant qu'il est dit avant d'être compté (`pasCeMidi`).
+    const pasReste = !midiDuJour?.traite && peutCompter ? { geste: pas } : {};
+    if (midiDuJour?.pasCeMidi && peutCompter)
       out.push({
         cle: "dejeuner",
         texte: "Midi : pas à la maison — rien de compté",
@@ -121,14 +127,14 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
         geste: pas,
       });
     else if (pose === RESTE_DE_LA_VEILLE && de)
-      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}` });
+      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`, ...pasReste });
     else if (joue(pose) && jeu.plats[pose])
       out.push({
         cle: "dejeuner",
         texte: `Midi : ${jeu.plats[pose]!.titre}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau } as Route } : {}),
       });
-    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}` });
+    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}`, ...pasReste });
     else if (ration && !soir?.dejeuner?.plat)
       out.push({
         cle: "dejeuner",
