@@ -46,7 +46,7 @@
 import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
 import { marque, SEUIL_A_MANGER } from "./axe";
 import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
-import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, suffitAuStock, type Article } from "./ici";
+import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, ceSurQuoiCompte, suffitAuStock, type Article } from "./ici";
 import { HEURE, heureDe } from "./heures";
 import type { Jeu } from "./jeu";
 import { deSaison, saisonDuPlat } from "./saisons";
@@ -321,6 +321,9 @@ export interface CarteDuSoir {
    *  sur le créneau (`DecisionCreneau.ici`), pour que la liste de courses ne
    *  demande que `manque` (et `aCote`, qu'elle dit). */
   ici: string[];
+  /** T207 — ce que la carte tient pour là, nommé comme la ligne le prend
+   *  (`ceSurQuoiCompte`) : un doigt y dit « je n'en ai plus ». */
+  compteSur: Article[];
   /** Ce que ce plat sauve, quand il sauve quelque chose : rang 1. */
   presse: LotMange | { placard: string } | null;
   /** Le lot qui attend sans presser et que ce plat mangerait. */
@@ -727,7 +730,8 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
       manqueCentral,
       aCote,
       sans,
-      ici: ceQueLaCarteDitIci(catalogue, p, { ingredients: manque, aCote, sans }, carte.plein),
+      ici: ceQueLaCarteDitIci(catalogue, p, { ingredients: manque, aCote, sans }, carte.plein, ici),
+      compteSur: ceSurQuoiCompte(catalogue, p, ici, { ingredients: manque, aCote, sans }, carte.plein),
       presse,
       attend: attendIci,
       horaire: h,
