@@ -6999,3 +6999,10 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T213 — Ce que le fond permet, compté avec les équivalences
+
+Trouvé en chiffrant une variante du fond au banc (T204) : `verifier.py` disait que retirer les poireaux frais faisait tomber les dîners « faisables avec le fond seul » de 19 à 14, alors que l'app, elle, prend le sachet surgelé pour chacune des 39 lignes « poireau ». `fond.manques` ne lisait que les remplaçants écrits sur la ligne (`subs`) ; l'export ajoute ceux de `equivalences.yaml` (T178), et c'est ce que l'app voit.
+
+- [x] `fond.manques` lit aussi la table, comme `export_json._remplacants` : `equivalences: false` sur la ligne la refuse, `unites` la restreint, une base chaînée (`from_accepts`) n'y entre pas
+- [x] La mesure du vérificateur, comptée comme l'app : 19 → 56 dîners faisables avec le fond seul, 59 → 80 à un ingrédient près (les surgelés de la table : courgettes, poivrons, aubergines, poireaux, épinards…). La promesse des dîners du fond (`fond.yaml:diners`) se vérifie de la même façon
