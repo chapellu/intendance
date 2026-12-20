@@ -254,6 +254,8 @@ button { font-family: var(--font-body); color: inherit; }
 .co-kicker.accent { color: var(--color-accent-700); }
 .co-h { font-family: var(--font-heading); font-size: 32px; line-height: 1.05; }
 .co-note { font-size: 12.5px; line-height: 1.5; color: var(--color-neutral-700); }
+/* T206 — le geste d'une ligne calme : un lien, pas un bouton. */
+.co-note .co-lien { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .co-vide {
   border-radius: var(--radius-md); background: var(--color-surface);
   padding: var(--space-3); font-size: 13.5px; color: var(--color-neutral-700);

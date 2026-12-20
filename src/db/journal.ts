@@ -259,6 +259,16 @@ export async function journaliserCuisson(
           .filter((r) => r.location === "congelo")
           .reduce((n, r) => n + Math.max(1, Math.ceil(bandRepas(r.band) / Math.max(sac.portions, 1) - 1e-9)), 0)
       : 0;
+    // T206 — UN MIDI CUISINÉ GAGNE TOUJOURS : la ration du midi sans reste
+    // comptée pour ce jour-là (un midi noté tard, après 13 h 30) s'efface, dans
+    // la même transaction. Hors créneau compris : une cuisson du midi est une
+    // cuisson du midi.
+    if (repas === "dejeuner")
+      await base.evenements
+        .where("jour")
+        .equals(jour)
+        .filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner" && !!e.routine)
+        .delete();
     const evt: EvtCuisine = {
       sorte: "cuisine", jour, saisi, repas, plat: plat.id, parts, maj,
       ...(sacs ? { sacs } : {}),
@@ -301,7 +311,9 @@ const defaut = (plat: Plat, parts: number, foyer: Pick<Foyer, "parts" | "mangeur
  */
 export async function dejaCuisine(base: Base, jour: string, repas: RepasId): Promise<boolean> {
   const jours = await base.evenements.where("jour").equals(jour).toArray();
-  return jours.some((e) => e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau);
+  // T206 — la ration du midi sans reste n'est pas une cuisson du créneau : un
+  // midi cuisiné tard se note encore, et la remplace (`journaliserCuisson`).
+  return jours.some((e) => e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau && !e.routine);
 }
 
 /** Annule une cuisson mal cochée. Le journal rend ce geste ordinaire — c'est

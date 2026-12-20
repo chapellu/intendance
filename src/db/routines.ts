@@ -10,14 +10,43 @@
 // transaction le lit et l'écrit avec les lots. Deux onglets ouverts ne
 // retirent pas deux goûters.
 
-import { jourISO, type Base } from "./schema";
-import { dernierMidiPasse, joursDe, midisDuFrigo, midisPasses, prisesDesRoutines } from "../model/repas";
+import { useLiveQuery } from "dexie-react-hooks";
+import { base as baseDeLApp, cleCreneau, jourISO, type Base } from "./schema";
+import {
+  couvertureDesMidis,
+  dernierMidiPasse,
+  joursDe,
+  midisPasses,
+  prisesDesRoutines,
+  RESTE_DE_LA_VEILLE,
+} from "../model/repas";
 import { bandRepas } from "../model/depot";
-import type { Catalogue } from "../model/types";
+import { joue, SAUTE } from "../model/jeu";
+import type { EvtCuisine } from "../model/journal";
+import type { Catalogue, Plat } from "../model/types";
 
 export const CLE_ROUTINES = "routines|fait";
 /** T146 — le dernier midi dont `midisDuFrigo` a pris sa part. */
 export const CLE_MIDIS = "routines|midis";
+
+/** T206 — « pas ce midi » : la ration du midi sans reste ne se compte pas ce
+ *  jour-là. La valeur garde les parts qu'elle avait retirées, pour « remettre ». */
+export const clePasCeMidi = (jour: string): string => `midi|sans-reste|${jour}`;
+
+/** En deçà, le midi est couvert : un quart de part, c'est une tartine. */
+const PARTS_MIN = 0.25;
+
+/** La ration du midi sans reste, telle que le journal la garde. */
+export const rationDuMidi = (ration: Plat, jour: string, parts: number, maj: number): EvtCuisine => ({
+  sorte: "cuisine",
+  repas: "dejeuner",
+  plat: ration.id,
+  parts,
+  jour,
+  saisi: jour,
+  maj,
+  routine: true,
+});
 
 const veille = (iso: string): string =>
   new Date(Date.parse(`${iso}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -28,7 +57,7 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
   const r = catalogue.creneaux.routines;
   if (!r) return 0;
   const jour = jourISO(aujourdhui);
-  return base.transaction("rw", base.stock, base.reglages, base.evenements, async () => {
+  return base.transaction("rw", [base.stock, base.reglages, base.evenements, base.creneaux], async () => {
     // T146 — les midis prévus au dîner de la veille, lus AVANT que
     // `midisPasses` n'efface leur marque : ceux-là ne prennent rien au frigo.
     // T155 — avec leurs parts : un midi prévu plus petit prend le reste au frigo.
@@ -59,16 +88,46 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
     const depuisMidi = typeof faitsMidi === "string" && faitsMidi >= veille(r.depuis) ? faitsMidi : veille(r.depuis);
     if (depuisMidi < dernier) {
       const jours = joursDe(depuisMidi, dernier).slice(1);
-      const cuits = new Set(
-        (await base.evenements.where("jour").between(jours[0]!, dernier, true, true).toArray())
-          .filter((e) => e.sorte === "cuisine" && "repas" in e && e.repas === "dejeuner" && !e.horsCreneau)
-          .map((e) => e.jour),
-      );
+      const evts = await base.evenements.where("jour").between(jours[0]!, dernier, true, true).toArray();
+      const auMidi = evts.flatMap((e) => (e.sorte === "cuisine" && e.repas === "dejeuner" ? [e] : []));
+      const cuits = new Set(auMidi.filter((e) => !e.horsCreneau && !e.routine).map((e) => e.jour));
       const majM = Date.now();
-      for (const p of midisDuFrigo(catalogue, await base.stock.toArray(), jours, cuits, prevus)) {
+      const { prises, sansReste } = couvertureDesMidis(catalogue, await base.stock.toArray(), jours, cuits, prevus);
+      for (const p of prises) {
         n += 1;
         if (p.band === null) await base.stock.delete(p.id);
         else await base.stock.update(p.id, { band: p.band, qty: null, maj: majM });
+      }
+      // T206 — LE MIDI SANS RESTE : ce que ni un reste, ni un midi prévu, ni
+      // une cuisson n'ont couvert, le foyer l'a mangé en omelette. Écrit ICI,
+      // dans la transaction qui avance `CLE_MIDIS` et retire les restes : deux
+      // onglets ne comptent pas deux omelettes, une reprise ne la recompte pas.
+      const msr = catalogue.creneaux.midiSansReste;
+      const ration = msr ? catalogue.plats.find((p) => p.id === msr.recette) : undefined;
+      if (msr && ration) {
+        // Une cuisson du midi gagne toujours, hors créneau comprise ; une
+        // ration déjà là ne se double pas.
+        const occupes = new Set(auMidi.map((e) => e.jour));
+        for (const [j, parts] of sansReste) {
+          if (j < msr.depuis || parts < PARTS_MIN || occupes.has(j)) continue;
+          // « Pas ce midi », dit avant le déjeuner : rien ne se compte, mais le
+          // réglage garde les parts qu'on aurait comptées — « remettre », plus
+          // tard, les retrouve (revue Codex : sans elles, le jour était passé
+          // et la ration ne revenait jamais).
+          const pas = await base.reglages.get(clePasCeMidi(j));
+          if (pas?.valeur != null) {
+            if (pas.valeur === true) await base.reglages.put({ cle: clePasCeMidi(j), valeur: { parts }, maj: majM });
+            continue;
+          }
+          // UN PLAT POSÉ SUR LE MIDI ET PAS NOTÉ, ON NE SAIT PAS : il a pu se
+          // cuisiner sans le dire. Le report le reproposera. Sauté : personne
+          // n'a mangé à la maison. Le reste de la veille, lui, est un midi
+          // prévu (`prevus`) : s'il ne couvrait pas tout, l'omelette complète.
+          const pose = (await base.creneaux.get(cleCreneau(j, "dejeuner")))?.plat ?? null;
+          if (pose === SAUTE || (joue(pose) && pose !== RESTE_DE_LA_VEILLE)) continue;
+          await base.evenements.add(rationDuMidi(ration, j, parts, majM) as never);
+          n += 1;
+        }
       }
       await base.reglages.put({ cle: CLE_MIDIS, valeur: dernier, maj: majM });
     }
@@ -112,4 +171,69 @@ export function routinesDuJour(base: Base, catalogue: Catalogue, maintenant = ne
     DU_JOUR.set(cle, p);
   }
   return p;
+}
+
+/**
+ * « Pas ce midi » — T206. On a mangé dehors, chez les grands-parents, ou rien
+ * de ce que l'app croit : la ration du midi sans reste ne se compte pas.
+ *
+ * AVANT LE DÉJEUNER, un réglage suffit : `consommerLesRoutines` le lira. APRÈS,
+ * l'événement est déjà écrit — il s'efface dans la même transaction, et le
+ * réglage garde ses parts pour « remettre ». Le rejeu repart du journal : les
+ * œufs reviennent d'eux-mêmes. Le reste du frigo pris ce midi-là (T146), lui,
+ * ne revient pas : c'est un autre geste, et il était déjà là avant.
+ */
+export async function pasCeMidi(base: Base, catalogue: Catalogue, jour: string): Promise<void> {
+  const recette = catalogue.creneaux.midiSansReste?.recette;
+  if (!recette) return;
+  await base.transaction("rw", base.evenements, base.reglages, async () => {
+    const comptes = await base.evenements
+      .where("jour")
+      .equals(jour)
+      .filter((e) => e.sorte === "cuisine" && e.plat === recette && !!e.routine)
+      .toArray();
+    const parts = comptes.reduce((s, e) => s + (e.sorte === "cuisine" ? e.parts : 0), 0);
+    await base.evenements.bulkDelete(comptes.map((e) => e.id));
+    await base.reglages.put({ cle: clePasCeMidi(jour), valeur: parts > 0 ? { parts } : true, maj: Date.now() });
+  });
+}
+
+/** Annule « pas ce midi » : avant le déjeuner, le réglage tombe ; après, la
+ *  ration revient avec les parts qu'elle avait. */
+export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: string): Promise<void> {
+  const msr = catalogue.creneaux.midiSansReste;
+  const ration = msr ? catalogue.plats.find((p) => p.id === msr.recette) : undefined;
+  await base.transaction("rw", base.evenements, base.reglages, async () => {
+    const r = (await base.reglages.get(clePasCeMidi(jour)))?.valeur as { parts?: number } | true | undefined;
+    await base.reglages.delete(clePasCeMidi(jour));
+    const parts = typeof r === "object" ? r.parts : undefined;
+    if (!ration || !parts) return;
+    // Jamais deux : un second onglet, ou un double tap, trouve la ration là.
+    const deja = await base.evenements
+      .where("jour")
+      .equals(jour)
+      .filter((e) => e.sorte === "cuisine" && e.plat === ration.id)
+      .count();
+    if (!deja) await base.evenements.add(rationDuMidi(ration, jour, parts, Date.now()) as never);
+  });
+}
+
+/** Ce que le cockpit dit du midi sans reste d'aujourd'hui. `undefined` tant
+ *  que la base n'a pas répondu. */
+export interface MidiCompte {
+  /** Les parts comptées en omelette ce jour-là, ou `null` si rien n'est écrit. */
+  parts: number | null;
+  /** « Pas ce midi » a été touché. */
+  pasCeMidi: boolean;
+}
+
+export function useMidiCompte(catalogue: Catalogue | null, jour: string): MidiCompte | undefined {
+  const recette = catalogue?.creneaux.midiSansReste?.recette ?? null;
+  return useLiveQuery(async () => {
+    if (!recette) return { parts: null, pasCeMidi: false };
+    const evts = await baseDeLApp.evenements.where("jour").equals(jour).toArray();
+    const comptes = evts.flatMap((e) => (e.sorte === "cuisine" && e.plat === recette && e.routine ? [e.parts] : []));
+    const r = await baseDeLApp.reglages.get(clePasCeMidi(jour));
+    return { parts: comptes.length ? comptes.reduce((a, b) => a + b, 0) : null, pasCeMidi: r?.valeur != null };
+  }, [recette, jour]);
 }

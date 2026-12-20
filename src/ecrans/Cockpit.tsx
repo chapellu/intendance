@@ -17,6 +17,7 @@ import { useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
 import { useCatalogue, useCourses, useCuisines, useSemaine } from "../db/hooks";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
+import { pasCeMidi, remettreLeMidi, useMidiCompte } from "../db/routines";
 import { soirDe } from "../model/pause";
 import { aller } from "../nav/useRoute";
 import { LIBELLE_LANCER } from "../ui/phrases";
@@ -54,8 +55,10 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   const type = typeDuGeste(geste, soir);
   const fait = useDrapeau(type && jour0 ? cleGeste(jourISO(jour0.date), type) : null);
   const cuisines = useCuisines(jour0 ? jourISO(jour0.date) : "", jour0 ? jourISO(jour0.date) : "");
-  if (!courses || fait === undefined || !soir || !cuisines) return null;
-  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines }), repas: lignesDuJour(jeu, soir) };
+  // T206 — ce que la base a compté du midi sans reste, et « pas ce midi ».
+  const midi = useMidiCompte(jeu.catalogue, jour0 ? jourISO(jour0.date) : "");
+  if (!courses || fait === undefined || !soir || !cuisines || !midi) return null;
+  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines }), repas: lignesDuJour(jeu, soir, midi) };
 }
 
 export function Cockpit() {
@@ -102,6 +105,26 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
               ) : (
                 l.texte
               )}
+              {l.suite ? ` · ${l.suite}` : null}
+              {/* T206 — « pas ce midi » : la ration du midi sans reste ne se
+                  compte pas, ou se remet. Un lien discret, pas un bouton :
+                  la ligne reste calme. */}
+              {l.geste ? (
+                <>
+                  {" · "}
+                  <button
+                    className="co-lien"
+                    onClick={() => {
+                      const jour = jourISO(jour0.date);
+                      void (l.geste!.faire === "pas-ce-midi"
+                        ? pasCeMidi(base, jeu.catalogue, jour)
+                        : remettreLeMidi(base, jeu.catalogue, jour));
+                    }}
+                  >
+                    {l.geste.libelle}
+                  </button>
+                </>
+              ) : null}
             </div>
           ))}
         </div>

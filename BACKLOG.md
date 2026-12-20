@@ -6999,3 +6999,18 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T206 — Le midi sans reste : l'omelette que personne ne tape
+
+Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : une quinzaine de midis par trimestre, le frigo vide et rien de cuisiné, le foyer fait une omelette et des tartines, et ne le dit pas. L'app croyait quatre boîtes d'œufs quand il en restait deux, et ne les remettait pas sur la liste. Demandé le 20/12 : « une omelette vite faite… je ne sais pas trop comment le gérer » — décidé ici, avec la critique de Codex.
+
+- [x] Une ration du foyer, `midi-omelette-tartines` (quatre œufs pour le midi des quatre), nommée par `creneaux.yaml:midi_sans_reste` avec un `depuis` (une base neuve ne rejoue pas des mois d'omelettes) ; vérifiée par `verifier.py`
+- [x] Comptée APRÈS le déjeuner, au démarrage, dans la transaction qui avance `CLE_MIDIS` et prend les restes du frigo (T146) : deux onglets ne comptent pas deux omelettes. Seulement les parts que rien n'a couvertes (`couvertureDesMidis` : cuisson, midi prévu au dîner, restes) — un reste de deux parts ne laisse qu'une part d'omelette
+- [x] Une cuisson du midi gagne toujours, hors créneau comprise ; notée tard, elle efface la ration (`journaliserCuisson`). Un plat posé sur le midi et pas noté, ou un midi sauté : rien ne se compte (on ne sait pas)
+- [x] La ration ne marque pas le créneau cuisiné (`dejaCuisine`, `useCuisines`, le report des posés) et ne se propose jamais (`estUneRation` : ni dans la main, ni au midi du stock)
+- [x] Cockpit : la ligne « Midi » l'annonce le matin (« omelette et tartines — 4 œufs, comptés après le déjeuner », ou « sinon, omelette et tartines » sous un midi du stock), la dit comptée l'après-midi ; « pas ce midi » l'efface (avant : rien ne se comptera ; après : l'événement part, ses parts sont gardées) et « remettre » la rallume
+
+Reste ouvert :
+- [ ] les tartines : le pain maison n'est pas débité au midi (le dépôt le débite au petit-déjeuner seulement)
+- [ ] « pas ce midi » ne rend pas le reste du frigo que T146 a pris ce jour-là
+- [ ] le foyer simulé : mesurer l'écart sur les œufs avant/après (T204, banc chaos)
