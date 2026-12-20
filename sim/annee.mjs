@@ -91,6 +91,18 @@ const EPISODES = CX
   : { trou: [], malade: [], livraison: [] };
 const dansEpisode = (nature, idx) => EPISODES[nature].some((e) => idx >= e.debut && idx <= e.fin);
 const finDEpisode = (nature, idx) => EPISODES[nature].some((e) => idx === e.fin + 1);
+// GESTES=1 (PERSONA=moi) : le foyer CORRIGE l'app, parfois. Sans lui, le
+// chaos mesure une app que personne ne reprend : un manque découvert au
+// placard n'est jamais dit, un midi dehors jamais signalé. Avec lui, il mesure
+// si les gestes de correction (« il en manque ? » sur la carte du soir, T207 ;
+// « pas ce midi », T206) suffisent à ramener l'app vers la cuisine.
+// Le taux baisse avec le chaos : le foyer soigneux corrige plus souvent que
+// celui d'un mauvais trimestre. Au niveau 0, toujours.
+const GESTES = MOI && process.env.GESTES === "1";
+const TAUX_GESTE = { 0: 1, 1: 0.6, 2: 0.4, 3: 0.2 };
+/** Le foyer fait-il ce geste-là, ce jour-là ? Tiré comme le chaos : même
+ *  graine, mêmes gestes. */
+const corrige = (...quoi) => GESTES && tirage("geste", ...quoi) < (TAUX_GESTE[CHAOS] ?? 1);
 const OUT = process.env.OUT;
 const PROFILE = process.env.PROFILE;
 mkdirSync(`${OUT}/captures`, { recursive: true });
@@ -1219,6 +1231,7 @@ function juger(c, j, ev) {
     const vides = p.ingredients.filter((i) => !i.base && !i.assaisonnement && !i.facultatif && !toujours.has(i.id) && !dit(i)
       && connus(i).length && connus(i).every((r) => r.q <= 0));
     if (vides.length) {
+      c.vides = vides;
       const noms = [...new Set(vides.map((i) => i.id))];
       pourquoi.push(`manque réel : ${noms.join(", ")}`);
       note(j, "manque réel", `${c.titre} : ${noms.join(", ")} à zéro dans la cuisine, alors que la carte disait « ${c.achats.n ? c.achats.noms.join(", ") : "rien à acheter"} »`);
@@ -1236,6 +1249,33 @@ async function lireCartesDuSoir() {
     raison: e.querySelector(".co-action")?.textContent?.trim() ?? "",
   })));
 }
+/**
+ * GESTES — « il en manque ? » sur la carte du soir (T207) : le foyer a ouvert
+ * le placard, il dit ce qui n'y est plus. La puce porte le nom court de ce sur
+ * quoi la carte compte — l'original ou son remplaçant ; la carte se recalcule
+ * sous le doigt, et peut alors compter sur l'autre, vide lui aussi : on
+ * rouvre, trois fois au plus. Rend le nombre de puces touchées.
+ */
+async function direLesManques(j, c) {
+  const carte = () => page.locator(".co-soir:not(.pose)", { has: page.locator(".nom", { hasText: c.titre }) }).first();
+  const vises = c.vides.flatMap((i) => [i.nom, i.id, ...(i.remplacants ?? []).flatMap((r) => [r.nom, r.id])]).filter(Boolean).map(norm);
+  let n = 0;
+  for (let tour = 0; tour < 3 && (await carte().count()); tour++) {
+    const b = carte().locator(".co-verifier");
+    if (!(await b.count())) break;
+    if ((await b.getAttribute("aria-expanded")) !== "true") { await tap(b); await page.waitForTimeout(250); }
+    const puces = carte().locator(".co-pese .co-avec-puce");
+    const libelles = (await puces.allInnerTexts()).map(norm);
+    let k = libelles.findIndex((l) => vises.includes(l));
+    if (k < 0) k = libelles.findIndex((l) => l && vises.some((v) => v.startsWith(l) || l.startsWith(v)));
+    if (k < 0) break;
+    await tap(puces.nth(k)); n += 1; await page.waitForTimeout(500);
+  }
+  etat.compte.gestes = { ...(etat.compte.gestes ?? {}), manques: (etat.compte.gestes?.manques ?? 0) + 1, puces: (etat.compte.gestes?.puces ?? 0) + n };
+  note(j, "geste", `« il en manque ? » sur « ${c.titre} » : ${n ? `${n} puce${n > 1 ? "s" : ""} touchée${n > 1 ? "s" : ""}` : "aucune puce ne le nomme"}`, { geste: "manque", puces: n });
+  return n;
+}
+
 /**
  * La pause de 15 h : le cockpit d'abord (sa ligne nomme le meilleur plat et
  * porte « Je lance ça »), puis « Ce soir » si la tête ne va pas, puis « Voir
@@ -1283,13 +1323,14 @@ async function pauseDe15hUneFois(j, ev, stats) {
       await page.waitForURL((u) => u.toString() !== url && /cuisiner/.test(u.toString()), { timeout: 10_000 }).catch(() => note(j, "lancer", "« Je lance ça » du cockpit n'a pas ouvert la fiche"));
       return { ...c, pos: 1, par: "cockpit", refus };
     }
-    refus.push({ pos: 1, titre, par: "cockpit", pourquoi });
+    refus.push({ pos: 1, titre, par: "cockpit", pourquoi, ...(c.vides && corrige(j, "manque", titre) ? { aDire: c } : {}) });
   } else stats.cockpitSoir = "pas de ligne « Ce soir : … » au cockpit";
   // « Ce soir », l'écran — deux taps depuis le cockpit.
   if (await tache.count()) await tap(tache.locator("a").first()); else await aller("cuisine/ce-soir");
   await page.locator("section[aria-label='ce soir'], .co-note").first().waitFor({ timeout: 15_000 }).catch(() => {});
   await page.waitForTimeout(500);
   if (!/ce-soir/.test(page.url())) { stats.ceSoirUrl = page.url().split("#")[1]; await aller("cuisine/ce-soir"); await page.waitForTimeout(500); }
+  for (const r of refus.filter((x) => x.aDire)) { await direLesManques(j, r.aDire); delete r.aDire; }
   let cartes = await lireCartesDuSoir();
   stats.nCartes = cartes.length;
   let plusOuvert = false;
@@ -1299,7 +1340,12 @@ async function pauseDe15hUneFois(j, ev, stats) {
       if (refus.some((r) => r.titre === l.titre)) continue;
       const c = { ...l, achats: lireAchats(l.achatsTxt) };
       const pourquoi = juger(c, j, ev);
-      if (pourquoi.length) { refus.push({ pos: k + 1, titre: l.titre, par: plusOuvert && k >= stats.nCartes ? "voir-plus" : "ce-soir", pourquoi }); continue; }
+      if (pourquoi.length) {
+        refus.push({ pos: k + 1, titre: l.titre, par: plusOuvert && k >= stats.nCartes ? "voir-plus" : "ce-soir", pourquoi });
+        // Dit, la main se recalcule : on la relit depuis le début.
+        if (c.vides && corrige(j, "manque", l.titre) && (await direLesManques(j, c))) { cartes = await lireCartesDuSoir(); k = -1; }
+        continue;
+      }
       const url = page.url();
       await tap(page.locator(".co-soir:not(.pose)").nth(k).getByRole("button", { name: "Je lance ça" }));
       await page.waitForURL((u) => u.toString() !== url && /cuisiner/.test(u.toString()), { timeout: 10_000 }).catch(() => note(j, "lancer", "« Je lance ça » de « Ce soir » n'a pas ouvert la fiche"));
@@ -1681,7 +1727,18 @@ async function journee2(idx) {
     // mangés au midi (`midisDuFrigo`).
     if (![0, 6].includes(dow) && arrive(CX?.midiDehors ?? 0, j, "midi-dehors")) {
       stats.repas.midi = "ailleurs";
-      chaos(j, "midi-dehors", "midi pris ailleurs : les restes du frigo n'ont pas été mangés");
+      // GESTES — on le dit avant de partir (T206) : la ligne « Midi » du
+      // cockpit porte « pas ce midi », sur le reste comme sur l'omelette.
+      let dit = "l'app n'en sait rien";
+      if (!trou && corrige(j, "midi-dehors")) {
+        await page.clock.setFixedTime(new Date(`${j}T11:00:00`));
+        await aller("cockpit"); await attendre(".co-barre", 20_000).catch(() => {}); await page.waitForTimeout(300);
+        const b = page.locator('.co-note[data-repas="dejeuner"]').getByRole("button", { name: "pas ce midi" });
+        if (await b.count()) { await tap(b); await page.waitForTimeout(300); dit = "« pas ce midi » touché"; }
+        else dit = "« pas ce midi » cherché, la ligne ne le porte pas";
+        etat.compte.gestes = { ...(etat.compte.gestes ?? {}), pasCeMidi: (etat.compte.gestes?.pasCeMidi ?? 0) + (/touché/.test(dit) ? 1 : 0), pasCeMidiAbsent: (etat.compte.gestes?.pasCeMidiAbsent ?? 0) + (/touché/.test(dit) ? 0 : 1) };
+      }
+      chaos(j, "midi-dehors", `midi pris ailleurs : les restes du frigo n'ont pas été mangés — ${dit}`);
     } else await dejeuner(j, ev, stats, [0, 6].includes(dow), trou);
     if (!trou) await fournee(j, stats);
     gouter(j, stats);

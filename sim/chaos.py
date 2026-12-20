@@ -19,6 +19,8 @@ Ce qu'on lit, et pourquoi :
                 rachète ce qui est là), et les restes fantômes / invisibles ;
   retour      — l'écart au retour d'un trou, puis une semaine après : l'app
                 se remet-elle seule ?
+  gestes      — avec GESTES=1, ce que le foyer a corrigé : « il en manque ? »
+                sur la carte du soir, « pas ce midi » un midi dehors.
 """
 import collections
 import json
@@ -116,6 +118,8 @@ def passage(out):
         "invisibles": rs.get("invisibles"),
         "retours": retours,
         "chaos": c.get("chaos", {}),
+        # GESTES=1 : ce que le foyer a dit à l'app (« il en manque ? », « pas ce midi »).
+        "gestes": c.get("gestes", {}),
         "crashs": sum(1 for l in open(os.path.join(out, "notes.jsonl")) if '"type":"crash"' in l) if os.path.exists(os.path.join(out, "notes.jsonl")) else 0,
     }
 
@@ -123,7 +127,7 @@ def passage(out):
 def plat(d, prefixe=""):
     out = {}
     for k, v in d.items():
-        if isinstance(v, dict) and k != "chaos":
+        if isinstance(v, dict) and k not in ("chaos", "gestes"):
             out.update(plat(v, f"{prefixe}{k}."))
         elif isinstance(v, (int, float)) and v is not None and not isinstance(v, bool):
             out[prefixe + k] = v
@@ -179,3 +183,16 @@ for n in niveaux:
         tot.update(p["chaos"])
     if tot:
         print(f"  {NOMS.get(n, n):12} " + ", ".join(f"{k} {v / len(par[n]):.0f}" for k, v in tot.most_common()))
+
+gestes = {n: collections.Counter() for n in niveaux}
+for n in niveaux:
+    for p in par[n]:
+        gestes[n].update(p["gestes"])
+if any(gestes.values()):
+    print("\nLes gestes du foyer (GESTES=1, moyenne par passage) :")
+    for n in niveaux:
+        g = gestes[n]
+        if g:
+            k = len(par[n])
+            print(f"  {NOMS.get(n, n):12} « il en manque ? » {g['manques'] / k:.1f} (puces {g['puces'] / k:.1f}) · « pas ce midi » {g['pasCeMidi'] / k:.1f}"
+                  + (f" (introuvable {g['pasCeMidiAbsent'] / k:.1f})" if g["pasCeMidiAbsent"] else ""))
