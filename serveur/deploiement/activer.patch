@@ -1,0 +1,82 @@
+diff --git a/.github/workflows/image.yml b/.github/workflows/image.yml
+index 4e8a239..b4e4f5a 100644
+--- a/.github/workflows/image.yml
++++ b/.github/workflows/image.yml
+@@ -40,6 +40,8 @@ concurrency:
+ 
+ env:
+   IMAGE: ghcr.io/${{ github.repository_owner }}/intendance
++  # T214 — la boîte aux lettres (`serveur/`), son image à part.
++  IMAGE_BOITE: ghcr.io/${{ github.repository_owner }}/intendance-boite
+ 
+ jobs:
+   test:
+@@ -63,6 +65,14 @@ jobs:
+       - run: npm run catalogue:verifie
+       - run: npm run typecheck
+       - run: npm test
++      # La boîte aux lettres a son propre paquet : ses dépendances ne touchent
++      # pas celles de l'app, ni l'inverse.
++      - run: npm ci
++        working-directory: serveur
++      - run: npm run typecheck
++        working-directory: serveur
++      - run: npm test
++        working-directory: serveur
+       # LA PARITÉ A ÉTÉ RETIRÉE EN T22, et c'est elle-même qui l'annonçait.
+       # Elle rejouait les mêmes semaines dans le modèle du prototype et dans
+       # celui de l'app, et prouvait que le port disait la même chose. À partir du
+@@ -129,18 +139,33 @@ jobs:
+           cache-from: type=gha
+           cache-to: type=gha,mode=max
+ 
+-      - name: Pin the new tag in the deployment manifest
++      # T214 — la boîte, du même commit : elle embarque la même
++      # `cuisine-data.json` que l'app.
++      - name: Build & push (boîte)
++        uses: docker/build-push-action@v6
++        with:
++          context: .
++          file: serveur/Dockerfile
++          platforms: linux/arm64
++          push: true
++          tags: |
++            ${{ env.IMAGE_BOITE }}:${{ github.sha }}
++            ${{ env.IMAGE_BOITE }}:latest
++          cache-from: type=gha,scope=boite
++          cache-to: type=gha,mode=max,scope=boite
++
++      - name: Pin the new tags in the deployment manifests
+         run: |
+           set -euo pipefail
+-          manifest=k8s/deployment.yaml
+-          sed -i -E "s|(image: ${IMAGE}:).*|\1${GITHUB_SHA}|" "$manifest"
+-          if git diff --quiet -- "$manifest"; then
++          sed -i -E "s|(image: ${IMAGE}:).*|\1${GITHUB_SHA}|" k8s/deployment.yaml
++          sed -i -E "s|(image: ${IMAGE_BOITE}:).*|\1${GITHUB_SHA}|" k8s/boite.yaml
++          if git diff --quiet -- k8s/deployment.yaml k8s/boite.yaml; then
+             echo "Image tag unchanged, nothing to commit."
+             exit 0
+           fi
+           git config user.name "github-actions[bot]"
+           git config user.email "github-actions[bot]@users.noreply.github.com"
+-          git add "$manifest"
++          git add k8s/deployment.yaml k8s/boite.yaml
+           git commit -m "roll image to ${GITHUB_SHA}"
+           # Les pushes faits avec GITHUB_TOKEN ne déclenchent pas de workflow,
+           # donc pas de boucle possible.
+diff --git a/k8s/kustomization.yaml b/k8s/kustomization.yaml
+index 1e4b2ee..d499678 100644
+--- a/k8s/kustomization.yaml
++++ b/k8s/kustomization.yaml
+@@ -7,6 +7,10 @@ resources:
+   - httproute.yaml
+   - httproute-prive.yaml
+   - securitypolicy.yaml
++  # T214 — la boîte aux lettres (`serveur/`).
++  - boite.yaml
++  - httproute-boite.yaml
++  - securitypolicy-boite.yaml
+   # T179 — chiffrés SOPS, déchiffrés par Flux (voir `.sops.yaml`).
+   - references.enc.yaml
+   - cle.enc.yaml

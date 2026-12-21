@@ -1,0 +1,60 @@
+# La boîte aux lettres (T214), deux routes, deux serrures.
+#
+# 1. LE CONNECTEUR — `/mcp` et la connexion OAuth. Pas de `SecurityPolicy` :
+#    claude.ai arrive sans clé d'appareil, avec un jeton OAuth que le serveur
+#    vérifie lui-même ; la découverte et l'échange de jetons sont publics par
+#    nature (RFC 8414, RFC 9728). La page de connexion exige la clé.
+#
+#    Les chemins sont EXACTS ou des préfixes étroits : le reste de l'hôte est
+#    l'app (nginx), qui ne voit jamais ce trafic.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: intendance-boite
+  namespace: intendance
+spec:
+  parentRefs:
+    - name: eg
+      namespace: envoy-gateway-system
+      sectionName: https-intendance
+  hostnames:
+    - intendance.chapellu.fr
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /mcp
+        - path:
+            type: PathPrefix
+            value: /oauth
+        - path:
+            type: Exact
+            value: /.well-known/oauth-authorization-server
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-protected-resource
+      backendRefs:
+        - name: intendance-boite
+          port: 80
+---
+# 2. L'APP — `/api/boite/…`, derrière la clé d'appareil (`securitypolicy-boite.yaml`).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: intendance-boite-api
+  namespace: intendance
+spec:
+  parentRefs:
+    - name: eg
+      namespace: envoy-gateway-system
+      sectionName: https-intendance
+  hostnames:
+    - intendance.chapellu.fr
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/boite
+      backendRefs:
+        - name: intendance-boite
+          port: 80
