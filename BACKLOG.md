@@ -7015,3 +7015,23 @@ La liste se calcule — la semaine, les planchers, le fond — et « il faut du 
 Reste ouvert :
 - retirer la part « à la main » d'une ligne que la semaine ou un plancher portent aussi (pas de ✕ là : il mentirait) ;
 - le côté boîte aux lettres : une proposition `a-la-liste` acceptée appelle `ajouterALaListe(…, par: "Claude")` (suite de T214).
+
+## T216 — La boîte aux lettres, côté app
+
+Le serveur est T214 (#118) ; ici, ce que le téléphone en fait. Conception : `serveur/CONCEPTION.md` (§ L'app).
+
+- [x] Écran « Claude » (`#/cuisine/claude`, ouvert depuis les courses et le cockpit) : l'interrupteur, avec ce qu'il implique (« une seule boîte pour le foyer »), l'adresse du connecteur à donner à l'app Claude, « Relever », « Déconnecter les conversations », « Éteindre sur ce téléphone », « Vider la boîte et couper Claude » (deux touchers). La clé est celle des références du magasin (T179) : rien de plus à saisir
+- [x] Le relais, monté sous tous les écrans quand Claude est allumé et qu'une clé est là : relève à l'ouverture, au retour au premier plan et chaque minute visible ; envoie la liste quand elle change (une fois par minute au plus), une version déjà reçue ne repart pas. Éteint, il ne calcule rien
+- [x] La liste envoyée est celle que copie « Copier pour Carrefour » — ni rangée, ni dans le sac — avec son texte. Le calcul de la liste sort de l'écran des courses (`useListeDeCourses`) : une seule définition pour l'écran et pour Claude
+- [x] Une carte par proposition, la phrase entendue en dessous. « À la liste » → lignes à la main signées « ajouté par Claude » (T215) ; « Acheté » → entrée au stock, comme un ticket ; « Plus de » → sur la liste ; « Cuisiné » → « Ouvrir la recette » (la cuisson se note là, avec ce qui reste) ; « Pas ce midi » → à faire dans l'app. « C'est noté » et « Non » partout. Un id de Claude n'est cru que s'il existe ici ; sinon le nom se cherche, sinon c'est un produit nouveau — la carte le dit, et dit « compté N » quand ce qui sera écrit diffère de ce qui a été dit
+- [x] Une proposition ne se joue qu'une fois : le geste et la marque « traitée » dans la même transaction ; l'accusé part ensuite, seulement si c'est ce geste-ci qui a été écrit (deux onglets), et se renvoie à la relève tant qu'il n'est pas passé
+- [x] Défensif : une proposition illisible, un id hors format, un doublon d'id, une date impossible sont écartés, jamais devinés ; le texte reste du texte
+- [x] Le service worker laisse `/api/` au réseau, comme `/prive/`
+- [x] « Claude propose : N » en tête du cockpit, rien quand c'est zéro
+
+Revue Codex : deux bloquants (un accusé qui pouvait contredire la décision écrite, les doublons d'id) et cinq points corrigés et testés.
+
+Reste ouvert :
+- « Pas ce midi » et « Plus de » d'un geste, quand T206 (#111) et T207 (#110) seront fusionnés ;
+- la cuisson : pré-remplir les remplacements dans la recette ouverte ;
+- le banc de T214 sur un vrai téléphone, après déploiement.

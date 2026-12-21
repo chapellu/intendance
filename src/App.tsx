@@ -32,6 +32,8 @@ import { Poses } from "./ecrans/Poses";
 import { Repertoire } from "./ecrans/Repertoire";
 import { Semaine } from "./ecrans/Semaine";
 import { Stock } from "./ecrans/Stock";
+import { Claude } from "./ecrans/Claude";
+import { RelaisClaude } from "./ui/RelaisClaude";
 import "./styles/organic.css";
 
 const MOIS = (d: Date) => d.toLocaleDateString("fr-FR", { month: "long" });
@@ -80,10 +82,20 @@ function Monte({ route, jeu, calc }: { route: Route; jeu: Jeu; calc: Calcul }) {
 
   // « En cuisine » sort de la coquille : le mode guidé prend l'écran entier,
   // parce qu'on le lit à bout de bras avec les mains sales.
-  if (pleinEcran(route)) return <div className="coquille">{rendre(route, jeu)}</div>;
+  // T216 — le relais de la boîte aux lettres vit sous TOUS les écrans : la
+  // relève ne doit pas dépendre de celui qu'on a ouvert.
+  const relais = <RelaisClaude jeu={jeu} calc={calc} />;
+  if (pleinEcran(route))
+    return (
+      <div className="coquille">
+        {relais}
+        {rendre(route, jeu)}
+      </div>
+    );
 
   return (
     <Coquille route={route} titre="Cuisine" sous={sous} pastilles={pastilles}>
+      {relais}
       {rendre(route, jeu)}
     </Coquille>
   );
@@ -107,6 +119,7 @@ function rendre(route: Route, jeu: Jeu) {
     case "stock": return <Stock />;
     case "repertoire": return <Repertoire />;
     case "ce-soir": return <CeSoir />;
+    case "claude": return <Claude />;
     // Le fil sans créneau est son ouverture : il n'y a rien à valider, et il
     // sait lui-même s'il doit demander l'horizon ou reprendre une passe.
     //

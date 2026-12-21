@@ -1423,3 +1423,18 @@ button.bu-reel {
 
 /* Répertoire par ingrédient : la ligne qui a répondu. */
 .co-rep .co-rep-avec { color: var(--color-accent); }
+
+/* — Claude : la boîte aux lettres (T216) —
+   Une carte par proposition : le titre, la phrase entendue, les gestes. */
+.cl-carte {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-3); display: grid; gap: var(--space-1);
+}
+.cl-titre { font-size: 15px; font-weight: 600; }
+.cl-dit { font-size: 13px; font-style: italic; color: var(--color-neutral-700); }
+.cl-articles { margin: 0; padding-left: 1.2em; font-size: 14px; }
+.cl-nouveau { color: var(--color-neutral-700); font-size: 12.5px; }
+.cl-pied { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); }
+.cl-reglages > summary { list-style: none; cursor: pointer; }
+.cl-reglages > summary::-webkit-details-marker { display: none; }
+.cl-reglages code { font-size: 12px; word-break: break-all; }
