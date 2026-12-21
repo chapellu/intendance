@@ -7032,6 +7032,8 @@ Demandé le 20/12 : intégrer plus simplement les courses Carrefour, faciliter l
 
 **Ce que le banc dira** : la simulation (T204) compte « croit à tort » et « oublie » ; la marche 3 doit faire baisser « croit à tort » après une rupture du drive (l'accident « le drive manque un article »).
 
+**Mise à jour du 21/12 — le foyer a choisi Claude comme interface.** Plutôt que de partager la liste vers Claude, l'app Claude la LIT : la boîte aux lettres (T214, PR #118) lui donne `lire_la_liste`, dans la même conversation que le connecteur Carrefour — « remplis mon panier avec la liste » en une phrase, sans copier ni changer d'app. La marche 1 devient donc : l'envoi de la liste à la boîte (l'interrupteur « Claude » dans l'app), « Copier pour Carrefour » restant le repli. Les marches 2 à 4 tiennent telles quelles ; la 2 peut s'écrire par Claude lui-même (une proposition « c'est au panier » que l'app confirme).
+
 ## T209 — Proposition : Claude dans l'app, au fil de la journée
 
 Demandé le 20/12 : comment intégrer Claude dans l'application pour aider au fil des jours — « il me manque ça, je peux le remplacer par quoi ? » —, ce que l'IA change et améliore. Proposition, pas encore du code ; revue par Codex le 20/12.
@@ -7061,3 +7063,5 @@ Demandé le 20/12 : comment intégrer Claude dans l'application pour aider au fi
 **Les garde-fous** : rien n'écrit au journal sans un doigt ; pas de conseil de santé ni de nutrition infantile au-delà de la variété ; le stock et le journal restent sur le téléphone ; la clé de l'API ne quitte pas le cluster ; l'IA raccourcit les gestes existants, elle ne les remplace pas.
 
 **Premier pas proposé** : une PR chacun — la marche 1 de T208 (le partage à l'essai, la liste intacte) et la marche 0 de T209 sur la fiche (« il me manque… » : les remplaçants connus d'abord). Une semaine d'usage, puis on relit les chiffres avant tout relais.
+
+**Mise à jour du 21/12 — la marche 2 d'abord, sans synchronisation.** Le foyer préfère dicter à l'app Claude (« ajoute du lait », « j'ai fait les lasagnes comme ça ») que d'avoir Claude dans l'app : c'est l'usage 1 ci-dessus, et le connecteur Carrefour est dans la même conversation. La boîte aux lettres (T214, PR #118) le fait sans copie serveur du journal : Claude y dépose des propositions typées, l'app les relève et les confirme d'un doigt. Pas de relais ni de clé d'API (la marche 1 tombe) : le modèle tourne chez Claude, sur l'abonnement. Le banc des petits modèles (`serveur/eval/`) mesure la phrase → la proposition : Haiku suffit aux phrases d'une intention. Les marches 0 (« il me manque X » sur la fiche) et les usages 2 à 5 restent ouverts.
