@@ -6999,3 +6999,19 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T215 — « Ajouter à la liste » : ce qu'aucun calcul ne met sur la liste
+
+La liste se calcule — la semaine, les planchers, le fond — et « il faut du papier toilette » n'avait nulle part où aller. C'est aussi le geste que la boîte aux lettres (T214) attend pour « ajoute des pâtes à la liste » : il existe d'abord sans Claude, sur l'écran des courses.
+
+- [x] « + À acheter » à côté de « + J'ai acheté » : le même panneau (chercher, compter, créer un produit que le catalogue ne connaît pas), sans « Rangé où ? ». Il s'ouvre sur la quantité déjà demandée ; le nom tapé garde ses accents
+- [x] Une ligne voulue à la main est une décision, donc persistée : dans `reglages`, une clé `a-acheter|<ingrédient>` par ingrédient, comme les planchers — un second ajout remplace le premier, et « Annuler » remet l'ancien. (CONCEPTION de T214 disait « un événement du journal » ; une clé par ingrédient suffit, sans nouvelle sorte d'événement ni migration)
+- [x] Elle sort de la liste quand quelque chose RENTRE, et rien ne l'efface : une entrée au stock du même ingrédient (alias compris), saisie après l'ajout et achetée le jour de l'ajout ou après, la satisfait — rangée depuis la liste, « J'ai acheté », ticket, facture. Un vieux ticket importé ensuite ne compte pas. Annuler l'entrée la fait revenir
+- [x] Une seule ligne par ingrédient : seule, elle fait sa ligne (« ajouté à la main », ou « ajouté par Claude ») ; avec un plancher, la plus grande des deux quantités ; si la semaine la réclame déjà, la main annote (« aussi demandé à la main (2) »)
+- [x] Rangée aujourd'hui, elle reste sous « Déjà rangés » ; la toucher la redemande (l'entrée au stock reste, comme pour toute ligne)
+- [x] « ✕ » à côté d'une ligne qui n'existe que par la main, avec « Annuler » ; un seul toast par écran
+- [x] « Copier pour Carrefour » et la revue du ticket la voient comme les autres lignes
+
+Reste ouvert :
+- retirer la part « à la main » d'une ligne que la semaine ou un plancher portent aussi (pas de ✕ là : il mentirait) ;
+- le côté boîte aux lettres : une proposition `a-la-liste` acceptée appelle `ajouterALaListe(…, par: "Claude")` (suite de T214).

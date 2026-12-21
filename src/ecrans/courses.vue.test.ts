@@ -51,7 +51,7 @@ describe("la liste", () => {
 
 describe("cocher n'est pas rentrer", () => {
   test("au magasin, le doigt coche ; à la maison, il rentre", () => {
-    const a = { cle: "x", ligne: {} as never, coche: false, rentre: false, plancher: null };
+    const a = { cle: "x", ligne: {} as never, coche: false, rentre: false, plancher: null, aLaMain: null };
     expect(basculeDe("magasin", a)).toEqual({ rentrer: false, valeur: true });
     expect(basculeDe("maison", a)).toEqual({ rentrer: true, valeur: true });
     // Et la puce s'allume sur l'état du mode où l'on est, pas sur l'autre.

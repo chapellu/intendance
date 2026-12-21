@@ -1,0 +1,231 @@
+// T215 — « Ajouter à la liste » : ce qu'un doigt (ou Claude) met sur la liste
+// de courses, et comment ça en sort.
+
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, test } from "vitest";
+import { ajouterAuStock, annulerAjout, base, lireCourses, rentrer } from "../db";
+import { ajouterALaListe, lireAAcheter, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { lireJournal } from "../db/journal";
+import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
+import { articles, calculer, type Calcul } from "../model/calcul";
+import { lireCatalogue } from "../model/catalogue";
+import { creerJeu } from "../model/jeu";
+import type { Evenement } from "../model/journal";
+import { UNITE_PLANCHER, type LignePlancher } from "../model/plancherGardeManger";
+import type { Catalogue } from "../model/types";
+import { aLaMainVisibles, quantiteDeLArticle, raisonDeLArticle, vueDesCourses } from "./courses.vue";
+
+const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
+
+let calc: Calcul;
+beforeEach(async () => {
+  const jeu = creerJeu(catalogue, 7, new Date("2026-08-17T12:00:00Z"));
+  jeu.choix[jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === "diner")] = "lasagnes";
+  calc = calculer(jeu);
+  await Promise.all([base.courses.clear(), base.reglages.clear(), base.evenements.clear()]);
+});
+
+const ligne = (p: Partial<LigneAAcheter> & { ingredient: string }): LigneAAcheter => ({
+  nom: p.ingredient.replace(/-/g, " "),
+  unites: 1,
+  ajouteLe: new Date(2026, 11, 21, 9).getTime(),
+  ...p,
+});
+
+const entree = (ingredient: string, jour: string, maj: number, unites = 1): Evenement => ({
+  sorte: "entree",
+  jour,
+  saisi: jour,
+  maj,
+  lignes: [{ ingredient, unites, parUnite: null, zone: null, etat: "sec" }],
+});
+
+describe("ce qui reste à acheter", () => {
+  const PT = ligne({ ingredient: "papier-toilette" });
+
+  test("une entrée du même ingrédient, d'après l'ajout, la satisfait", () => {
+    expect(encoreAAcheter([PT], [])).toEqual([PT]);
+    expect(encoreAAcheter([PT], [entree("papier-toilette", "2026-12-21", PT.ajouteLe + 1)])).toEqual([]);
+  });
+
+  test("une entrée de la même milliseconde ne la satisfait pas : dans le doute, elle reste sur la liste", () => {
+    expect(encoreAAcheter([PT], [entree("papier-toilette", "2026-12-21", PT.ajouteLe)])).toEqual([PT]);
+  });
+
+  test("une entrée d'avant l'ajout ne la satisfait pas", () => {
+    expect(encoreAAcheter([PT], [entree("papier-toilette", "2026-12-20", PT.ajouteLe - 1)])).toEqual([PT]);
+  });
+
+  test("un vieux ticket importé après l'ajout ne la satisfait pas : il raconte des courses d'avant", () => {
+    // Saisi après (maj), mais l'achat date de la veille (jour).
+    expect(encoreAAcheter([PT], [entree("papier-toilette", "2026-12-20", PT.ajouteLe + 60_000)])).toEqual([PT]);
+  });
+
+  test("un autre ingrédient, ou zéro unité, ne la satisfait pas", () => {
+    const j = [entree("beurre", "2026-12-21", PT.ajouteLe + 1), entree("papier-toilette", "2026-12-21", PT.ajouteLe + 1, 0)];
+    expect(encoreAAcheter([PT], j)).toEqual([PT]);
+  });
+
+  test("les alias du catalogue comptent", () => {
+    const [alias, cible] = Object.entries(catalogue.rayons.aliases)[0]!;
+    const l = ligne({ ingredient: cible });
+    expect(encoreAAcheter([l], [entree(alias, "2026-12-21", l.ajouteLe + 1)], catalogue.rayons.aliases)).toEqual([]);
+  });
+});
+
+describe("la base", () => {
+  test("une clé par ingrédient : le second ajout remplace le premier et rend l'ancien", async () => {
+    expect(await ajouterALaListe(base, { ingredient: "pates", nom: "pâtes", unites: 2 }, 1_000)).toBeNull();
+    const avant = await ajouterALaListe(base, { ingredient: "pates", nom: "pâtes", unites: 3, par: "Claude" }, 2_000);
+    expect(avant?.unites).toBe(2);
+    expect(await lireAAcheter(base)).toEqual([
+      { ingredient: "pates", nom: "pâtes", unites: 3, ajouteLe: 2_000, par: "Claude" },
+    ]);
+    // Annuler remet exactement l'ancienne.
+    await remettreALaListe(base, "pates", avant);
+    expect(await lireAAcheter(base)).toEqual([avant]);
+  });
+
+  test("les quantités se comptent en entiers, au moins un", async () => {
+    await ajouterALaListe(base, { ingredient: "pates", nom: "pâtes", unites: 0 });
+    await ajouterALaListe(base, { ingredient: "riz", nom: "riz", unites: 2.6 });
+    expect((await lireAAcheter(base)).map((l) => l.unites)).toEqual([1, 3]);
+  });
+
+  test("retirer l'enlève ; remettre sans ancienne aussi", async () => {
+    await ajouterALaListe(base, { ingredient: "pates", nom: "pâtes", unites: 2 });
+    await retirerDeLaListe(base, "pates");
+    expect(await lireAAcheter(base)).toEqual([]);
+    await ajouterALaListe(base, { ingredient: "riz", nom: "riz", unites: 1 });
+    await remettreALaListe(base, "riz", null);
+    expect(await lireAAcheter(base)).toEqual([]);
+  });
+
+  test("ce que la base ne reconnaît pas comme une ligne est ignoré", async () => {
+    await base.reglages.put({ cle: "a-acheter|x", valeur: { nom: 3 }, maj: 1 });
+    expect(await lireAAcheter(base)).toEqual([]);
+  });
+});
+
+/** Une ligne de plancher, réduite à ce que la vue en regarde. */
+const sous = (p: Partial<LignePlancher> & { ingredient: string }): LignePlancher => ({
+  nom: p.ingredient.replace(/-/g, " "),
+  niveau: 2,
+  a: 0,
+  manque: 2,
+  confiance: "sur",
+  vuLe: "2026-08-26",
+  rentreLe: null,
+  usage: null,
+  fond: false,
+  ...p,
+});
+
+describe("la liste", () => {
+  const vue = async (main: LigneAAcheter[], planchers: LignePlancher[] = []) =>
+    vueDesCourses(catalogue, calc.panier, await lireCourses(base), planchers, 0, main);
+
+  test("une ligne à la main fait la ligne à elle seule, dans son rayon, et le dit", async () => {
+    const v = await vue([ligne({ ingredient: "papier-toilette", nom: "papier toilette", unites: 2 })]);
+    const a = v.articles.find((x) => x.ligne.id === "papier-toilette")!;
+    expect(a.cle).toBe(`papier-toilette|${UNITE_PLANCHER}`);
+    expect(a.ligne).toMatchObject({ nom: "papier toilette", qty: 2, n: 0 });
+    expect(raisonDeLArticle(a)).toBe("ajouté à la main");
+    expect(quantiteDeLArticle(a.ligne)).toBe("2 unités");
+    expect(v.panier.has(a.cle)).toBe(true);
+  });
+
+  test("ajoutée par Claude, elle le dit", async () => {
+    const v = await vue([ligne({ ingredient: "papier-toilette", par: "Claude" })]);
+    expect(raisonDeLArticle(v.articles.find((x) => x.ligne.id === "papier-toilette")!)).toBe("ajouté par Claude");
+  });
+
+  test("avec un plancher sur le même ingrédient : une ligne, la plus grande des deux quantités", async () => {
+    const v = await vue([ligne({ ingredient: "graines-courge", unites: 3 })], [sous({ ingredient: "graines-courge", manque: 2 })]);
+    const lignes = v.articles.filter((x) => x.ligne.id === "graines-courge");
+    expect(lignes.length).toBe(1);
+    expect(lignes[0]!.ligne.qty).toBe(3);
+    expect(raisonDeLArticle(lignes[0]!)).toMatch(/ · aussi demandé à la main$/);
+    // Et le plancher plus grand l'emporte.
+    const w = await vue([ligne({ ingredient: "graines-courge", unites: 1 })], [sous({ ingredient: "graines-courge", manque: 2 })]);
+    expect(w.articles.find((x) => x.ligne.id === "graines-courge")!.ligne.qty).toBe(2);
+  });
+
+  test("ce que la semaine réclame déjà ne fait pas une seconde ligne : la main annote, avec sa quantité", async () => {
+    const deja = articles(calc.panier)[0]!;
+    const v = await vue([ligne({ ingredient: deja.id, unites: 2 })]);
+    const lignes = v.articles.filter((x) => x.ligne.id === deja.id);
+    expect(lignes.length).toBe(1);
+    expect(lignes[0]!.ligne.unit).toBe(deja.unit);
+    expect(lignes[0]!.aLaMain?.unites).toBe(2);
+    expect(raisonDeLArticle(lignes[0]!)).toMatch(/aussi demandé à la main \(2\)$/);
+  });
+
+  test("un alias de ce que la semaine réclame se fond dans sa ligne, et garde sa clé d'origine", async () => {
+    const [alias, cible] = Object.entries(catalogue.rayons.aliases).find(([, c]) => [...calc.panier.values()].some((l) => l.id === c))
+      ?? Object.entries(catalogue.rayons.aliases)[0]!;
+    const v = await vue([ligne({ ingredient: alias, unites: 2 })]);
+    expect(v.articles.filter((x) => x.ligne.id === alias)).toEqual([]);
+    const lignes = v.articles.filter((x) => x.ligne.id === cible);
+    expect(lignes.length).toBe(1);
+    expect(lignes[0]!.aLaMain?.ingredient).toBe(alias);
+  });
+
+  test("un état d'avant l'ajout ne met pas la ligne dans le sac", async () => {
+    const cle = `papier-toilette|${UNITE_PLANCHER}`;
+    await base.courses.put({ cle, coche: true, rentre: false, maj: 1_000 });
+    expect((await vue([ligne({ ingredient: "papier-toilette", ajouteLe: 2_000 })])).articles.find((a) => a.cle === cle)!.coche).toBe(false);
+    expect((await vue([ligne({ ingredient: "papier-toilette", ajouteLe: 500 })])).articles.find((a) => a.cle === cle)!.coche).toBe(true);
+  });
+});
+
+describe("de la liste au placard, et retour", () => {
+  const visibles = async () => {
+    const toutes = await lireAAcheter(base);
+    const etats = await lireCourses(base);
+    const ouvertes = encoreAAcheter(toutes, await lireJournal(base), catalogue.rayons.aliases);
+    return { ouvertes, etats, lignes: aLaMainVisibles(toutes, ouvertes, etats, new Date().setHours(0, 0, 0, 0)) };
+  };
+
+  test("rangée depuis la liste : elle entre au stock, reste dans « déjà rangés » aujourd'hui, et ne se redemande plus", async () => {
+    await ajouterALaListe(base, { ingredient: "papier-toilette", nom: "papier toilette", unites: 2 }, Date.now() - 1_000);
+    const { lignes, etats } = await visibles();
+    const v = vueDesCourses(catalogue, calc.panier, etats, [], 0, lignes);
+    const a = v.articles.find((x) => x.ligne.id === "papier-toilette")!;
+    await rentrer(base, a.cle, true, v.panier);
+
+    const j = await lireJournal(base);
+    const e = j.find((x) => x.sorte === "entree");
+    expect(e?.sorte === "entree" && e.lignes[0]).toMatchObject({ ingredient: "papier-toilette", unites: 2 });
+
+    const apres = await visibles();
+    expect(apres.ouvertes).toEqual([]);
+    expect(apres.lignes.map((l) => l.ingredient)).toEqual(["papier-toilette"]);
+    const w = vueDesCourses(catalogue, calc.panier, apres.etats, [], 0, apres.lignes);
+    expect(w.articles.find((x) => x.ligne.id === "papier-toilette")!.rentre).toBe(true);
+  });
+
+  test("redemander une ligne rangée : rouverte, pas rangée, et l'entrée au stock reste", async () => {
+    await ajouterALaListe(base, { ingredient: "papier-toilette", nom: "papier toilette", unites: 2 }, Date.now() - 2_000);
+    const cle = `papier-toilette|${UNITE_PLANCHER}`;
+    const { lignes, etats } = await visibles();
+    const v = vueDesCourses(catalogue, calc.panier, etats, [], 0, lignes);
+    await rentrer(base, cle, true, v.panier);
+    const [m] = await lireAAcheter(base);
+    await redemander(base, cle, m!, Date.now() + 1);
+
+    const apres = await visibles();
+    expect(apres.ouvertes.map((l) => [l.ingredient, l.unites])).toEqual([["papier-toilette", 2]]);
+    const w = vueDesCourses(catalogue, calc.panier, apres.etats, [], 0, apres.lignes);
+    expect(w.articles.find((x) => x.cle === cle)).toMatchObject({ rentre: false, coche: false });
+    expect((await lireJournal(base)).filter((e) => e.sorte === "entree").length).toBe(1);
+  });
+
+  test("« J'ai acheté » la satisfait aussi, et « Annuler » la ramène", async () => {
+    await ajouterALaListe(base, { ingredient: "papier-toilette", nom: "papier toilette", unites: 1 }, Date.now() - 1_000);
+    const r = await ajouterAuStock(base, { ingredient: "papier-toilette", unites: 1, parUnite: null });
+    expect((await visibles()).ouvertes).toEqual([]);
+    await annulerAjout(base, r);
+    expect((await visibles()).ouvertes.map((l) => l.ingredient)).toEqual(["papier-toilette"]);
+  });
+});
