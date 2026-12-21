@@ -148,11 +148,14 @@ attente, 60 écritures par heure et par connexion, 64 Kio par requête.
   traitée qu'après le geste écrit au journal ; une boîte injoignable la
   laisse en attente, et la carte reviendra — le geste, lui, ne se rejoue pas
   (l'app garde les ids traités).
-- **« Ajouter à la liste »** n'existe pas encore : la liste se calcule (plan,
-  planchers, fond). Une ligne voulue à la main devient un événement du
-  journal (`a-acheter`), qui la met sur la liste jusqu'à ce qu'elle soit
-  rentrée ou retirée. Le geste existe aussi sans Claude, sur l'écran des
-  courses.
+- **« Ajouter à la liste »** est T215 (#119) : la liste se calcule (plan,
+  planchers, fond), et une ligne voulue à la main est une clé
+  `a-acheter|<ingrédient>` dans les réglages de l'app — pas un événement du
+  journal : sa sortie de liste se DÉDUIT des entrées au stock déjà
+  journalisées (même ingrédient, après l'ajout). Accepter une proposition
+  `a-la-liste` appelle `ajouterALaListe(…, par: "Claude")`, et la ligne dit
+  « ajouté par Claude ». Le geste existe d'abord sans Claude, sur l'écran
+  des courses (« + À acheter »).
 
 ## Les menaces, et ce qui les tient
 
@@ -194,7 +197,7 @@ Le détail est dans [`SECURITE.md`](SECURITE.md). En bref :
 
 1. Le serveur (boîte, OAuth, outils, API de l'app), ses tests, son image, ses
    manifestes, sa documentation de sécurité.
-2. L'app : « Ajouter à la liste » (`a-acheter`), l'envoi de la liste, l'écran
+2. L'app : « Ajouter à la liste » (T215, #119), l'envoi de la liste, l'écran
    des propositions.
 3. Le banc des petits modèles.
 4. Le déploiement (après « fusionne ») : la connexion depuis claude.ai — la
