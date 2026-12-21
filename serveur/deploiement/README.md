@@ -20,6 +20,13 @@ git commit -m "Activer la boîte aux lettres (T214)"
 git push
 ```
 
+LES PREMIÈRES MINUTES (revue Codex). Le commit qui active la boîte porte
+encore `intendance-boite:latest`, qui n'existe pas tant que le CI n'a pas
+publié : le pod attend l'image (`ImagePullBackOff`), puis le CI épingle le SHA
+et Flux le relance. Rien d'autre n'est touché — l'app est un autre pod. Pour
+ne pas voir cette attente : appliquer d'abord la partie CI du patch, puis la
+`kustomization` une fois le tag épinglé.
+
 Puis, après le premier passage du CI sur `main` : le paquet
 `intendance-boite` doit être lisible par le cluster comme celui de l'app
 (visibilité du paquet sur GHCR), et le connecteur s'ajoute dans claude.ai
