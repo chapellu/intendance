@@ -43,7 +43,7 @@ recipe:
     - {id: chou-frise, name: "chou vert frisé pas trop gros (on n'en prend que 500 g)", qty: 0.5, unit: pièce}
     - {id: beurre, name: beurre, qty: 80, unit: g}
     - {id: lait, name: lait, qty: 75, unit: g}
-    - {id: cantal, name: "cantal entre-deux (ou un autre fromage à pâte dure qui fond bien)", qty: 150, unit: g}
+    - {id: comte, name: "comté (ou un autre fromage à pâte dure qui fond bien)", qty: 150, unit: g}
     - {id: eau, name: eau de cuisson, qty: 4, unit: l}
     - {id: gros-sel, name: gros sel pour l'eau, qty: 1, unit: c. à s., seasoning: true}
     - {id: poivre, name: poivre, qty: 1, unit: pincée, seasoning: true}
@@ -82,7 +82,7 @@ recipe:
       action: "Pendant ce temps, râper le fromage"
       parallel_with: cuire-chou
       needs: []
-      uses: [cantal]
+      uses: [comte]
       time_min: 3
     - id: ecraser
       action: "Égoutter, ajouter beurre, lait, fromage et poivre, et mélanger vivement à la cuillère pour écraser les pommes de terre"

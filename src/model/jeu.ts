@@ -247,6 +247,17 @@ export const ROLES: Record<Role, { nom: string; un: string }> = {
  */
 export const faitUnRepas = (plat: Plat): boolean => plat.role === "plat";
 
+/**
+ * T206 — LES RATIONS DU FOYER SE COMPTENT, ELLES NE SE PROPOSENT PAS. Le
+ * petit-déjeuner et le goûter (`creneaux.yaml:routines`), le midi sans reste
+ * (`midi_sans_reste`) : l'app les retire d'office. Proposée comme un midi,
+ * l'omelette « rien à acheter » passerait chaque jour devant les recettes.
+ */
+export function estUneRation(catalogue: Pick<Catalogue, "creneaux">, id: string): boolean {
+  const c = catalogue.creneaux;
+  return c?.midiSansReste?.recette === id || (c?.routines?.liste.some((r) => r.recette === id) ?? false);
+}
+
 /** Un plat déclare les créneaux qui lui vont ; le silence vaut « repas
  *  principal ». */
 export function convient(jeu: Jeu, plat: Plat, i: number): boolean {

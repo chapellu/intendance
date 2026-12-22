@@ -20,7 +20,7 @@ import type {
   Accept, Cadre, DecorDuPlan, Mur, PlanCuisine, RangementDuPlan, TeinteDecor, TeinteRangement,
   Accompagnement, Agression, Catalogue, Denree, Emit, EmitKind, Espace, Etape, Etat,
   FamilleDeGarde, Fond, Format, Forme, Foyer, GardeManger, Ingredient, LigneStock, Nature, Outil,
-  Plat, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
+  MidiSansReste, Plat, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
 } from "./types";
 
 const ESPACES: readonly Espace[] = ["frigo", "congelo", "placard"];
@@ -759,6 +759,16 @@ function routines(v: unknown, plats: ReadonlySet<string>): Routines {
   return { depuis: texte(o["depuis"], "creneaux.routines.depuis"), liste };
 }
 
+/** T206 — le midi sans reste. Même exigence que les routines : une recette
+ *  absente ne compterait rien, en silence. */
+function midiSansReste(v: unknown, plats: ReadonlySet<string>): MidiSansReste {
+  const ou = "creneaux.midi_sans_reste";
+  const o = obj(v, ou);
+  const recette = texte(o["recette"], `${ou}.recette`);
+  if (!plats.has(recette)) throw new CatalogueInvalide(`${ou}.recette`, "l'id d'un plat", recette);
+  return { depuis: texte(o["depuis"], `${ou}.depuis`), recette };
+}
+
 function saisons(v: unknown, ou: string): Saisons {
   const o = obj(v, ou);
   const mois: Record<string, number[]> = {};
@@ -900,6 +910,9 @@ export function lireCatalogue(brut: unknown): Catalogue {
       emporte,
       equilibre_sur: listeDeTextes(creneauxBruts["equilibre_sur"], "creneaux.equilibre_sur"),
       ...(creneauxBruts["routines"] != null ? { routines: routines(creneauxBruts["routines"], vus) } : {}),
+      ...(creneauxBruts["midi_sans_reste"] != null
+        ? { midiSansReste: midiSansReste(creneauxBruts["midi_sans_reste"], vus) }
+        : {}),
     },
     rayons: {
       ordre: listeDeTextes(rayonsBruts["ordre"], "rayons.ordre"),

@@ -1,0 +1,127 @@
+// LE CATALOGUE — la même `cuisine-data.json` que l'app, embarquée dans l'image.
+//
+// Le serveur n'en lit que ce qu'il faut pour aider Claude à nommer juste : les
+// recettes (id, titre, parts) et les ingrédients (id, nom). C'est un catalogue
+// PUBLIC — le site le sert à qui le demande — et la boîte ne s'en sert que pour
+// refuser un id inventé : l'app revalide tout contre le sien.
+
+import { readFileSync } from "node:fs";
+
+export type Recette = { id: string; titre: string; parts: number; role?: string };
+export type Ingredient = { id: string; nom: string };
+
+/** Minuscules, sans accents ni ligatures, un espace entre les mots. */
+export const normaliser = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Le singulier grossier : « courgettes » cherche « courgette », « poireaux » « poireau ». */
+const racine = (mot: string): string => (mot.length > 3 ? mot.replace(/(s|x)$/, "") : mot);
+const MOTS_VIDES = new Set(["de", "du", "des", "la", "le", "les", "l", "d", "a", "au", "aux", "en", "et", "un", "une"]);
+const mots = (s: string): string[] =>
+  normaliser(s)
+    .split(" ")
+    .filter((m) => m && !MOTS_VIDES.has(m))
+    .map(racine);
+
+type Fiche<T> = { valeur: T; mots: string[]; exacts: string[]; longueur: number };
+
+/**
+ * Les fiches qui ressemblent le plus : chaque mot demandé trouvé vaut 2 (1 en
+ * préfixe), le texte entier égal au nom ou à l'id vaut 3 de plus (« pâtes »
+ * trouve `pates` avant « pâte brisée ») ; à égalité, la fiche qui porte le
+ * moins de mots en trop, puis la plus courte.
+ */
+function chercher<T>(fiches: Fiche<T>[], texte: string, n: number): T[] {
+  const demandes = mots(texte);
+  if (demandes.length === 0) return [];
+  const entier = normaliser(texte);
+  const notees: { f: Fiche<T>; note: number; enTrop: number }[] = [];
+  for (const f of fiches) {
+    let note = 0;
+    const pris = new Set<string>();
+    for (const d of demandes) {
+      if (f.mots.includes(d)) {
+        note += 2;
+        pris.add(d);
+      } else {
+        const m = f.mots.find((m) => m.startsWith(d) || (m.length >= 4 && d.startsWith(m)));
+        if (m) {
+          note += 1;
+          pris.add(m);
+        }
+      }
+    }
+    // Il faut au moins la moitié des mots demandés.
+    if (note === 0 || note < demandes.length) continue;
+    if (f.exacts.includes(entier)) note += 3;
+    notees.push({ f, note, enTrop: f.mots.filter((m) => !pris.has(m)).length });
+  }
+  notees.sort((a, b) => b.note - a.note || a.enTrop - b.enTrop || a.f.longueur - b.f.longueur);
+  return notees.slice(0, n).map((x) => x.f.valeur);
+}
+
+export class Catalogue {
+  readonly recettes = new Map<string, Recette>();
+  readonly ingredients = new Map<string, Ingredient>();
+  private fichesRecettes: Fiche<Recette>[] = [];
+  private fichesIngredients: Fiche<Ingredient>[] = [];
+
+  constructor(donnees: unknown) {
+    const d = donnees as {
+      plats?: { id: string; titre: string; portions?: number; role?: string; ingredients?: { id: string; nom: string; remplacants?: { id: string; nom: string }[] }[] }[];
+      rayons?: { noms?: Record<string, string>; aliases?: Record<string, string> };
+    };
+    for (const p of d.plats ?? []) {
+      this.recettes.set(p.id, { id: p.id, titre: p.titre, parts: p.portions ?? 4, ...(p.role && p.role !== "plat" ? { role: p.role } : {}) });
+      for (const i of p.ingredients ?? []) {
+        if (!this.ingredients.has(i.id)) this.ingredients.set(i.id, { id: i.id, nom: i.nom });
+        for (const r of i.remplacants ?? []) if (!this.ingredients.has(r.id)) this.ingredients.set(r.id, { id: r.id, nom: r.nom });
+      }
+    }
+    // Les noms du rayon l'emportent : ce sont ceux de la liste de courses.
+    for (const [id, nom] of Object.entries(d.rayons?.noms ?? {})) this.ingredients.set(id, { id, nom });
+    for (const [alias, id] of Object.entries(d.rayons?.aliases ?? {})) {
+      const i = this.ingredients.get(id);
+      if (i && !this.ingredients.has(alias)) this.ingredients.set(alias, i);
+    }
+    this.fichesRecettes = [...this.recettes.values()].map((r) => ({
+      valeur: r,
+      mots: [...new Set([...mots(r.titre), ...mots(r.id.replace(/-/g, " "))])],
+      exacts: [normaliser(r.titre), normaliser(r.id)],
+      longueur: r.titre.length,
+    }));
+    const vus = new Set<string>();
+    this.fichesIngredients = [];
+    for (const i of this.ingredients.values()) {
+      if (vus.has(i.id)) continue;
+      vus.add(i.id);
+      this.fichesIngredients.push({
+        valeur: i,
+        mots: [...new Set([...mots(i.nom), ...mots(i.id.replace(/-/g, " "))])],
+        exacts: [normaliser(i.nom), normaliser(i.id)],
+        longueur: i.nom.length,
+      });
+    }
+  }
+
+  static charger(fichier: string): Catalogue {
+    return new Catalogue(JSON.parse(readFileSync(fichier, "utf8")));
+  }
+
+  chercherRecettes(texte: string, n = 5): Recette[] {
+    const exacte = this.recettes.get(texte.trim());
+    return exacte ? [exacte] : chercher(this.fichesRecettes, texte, n);
+  }
+
+  chercherIngredients(texte: string, n = 5): Ingredient[] {
+    const exact = this.ingredients.get(texte.trim());
+    return exact ? [exact] : chercher(this.fichesIngredients, texte, n);
+  }
+}

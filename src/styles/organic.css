@@ -254,6 +254,8 @@ button { font-family: var(--font-body); color: inherit; }
 .co-kicker.accent { color: var(--color-accent-700); }
 .co-h { font-family: var(--font-heading); font-size: 32px; line-height: 1.05; }
 .co-note { font-size: 12.5px; line-height: 1.5; color: var(--color-neutral-700); }
+/* T206 — le geste d'une ligne calme : un lien, pas un bouton. */
+.co-note .co-lien { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .co-vide {
   border-radius: var(--radius-md); background: var(--color-surface);
   padding: var(--space-3); font-size: 13.5px; color: var(--color-neutral-700);
@@ -1015,6 +1017,13 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-soir .achats.zero { background: var(--color-accent-2-200); color: var(--color-accent-2-900); }
 .co-soir .achats.un { background: var(--color-accent-200); color: var(--color-accent-900); }
 .co-soir .achats.plusieurs { background: var(--color-neutral-200); color: var(--color-neutral-800); }
+/* T207 — « il en manque ? » : discret dans la pastille, il ne doit pas se lire
+   avant « rien à acheter ». */
+.co-soir .co-verifier {
+  margin-left: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 400;
+  color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px;
+}
+.co-soir .co-pese { margin-top: 8px; }
 .co-soir .heure { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-neutral-800); }
 /* T142 — le déjeuner de demain pris au dîner, ou les boîtes pleines. */
 .co-soir .midi { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-accent-2-900); font-weight: 500; }
@@ -1344,6 +1353,8 @@ button.bu-chiffre { cursor: pointer; outline: 1px dashed var(--color-neutral-500
 .co-pese { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .co-pese .k { flex-basis: 100%; font-size: 12.5px; color: var(--color-neutral-700); }
 button.p.peu { border: 0; font: inherit; cursor: pointer; text-decoration: underline dotted; }
+/* T207 — « en stock » se touche : même pointillé, sans la couleur d'alerte. */
+.co-ing button.p:not(.acheter):not(.peu) { border: 0; font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 
 /* — budget : les relevés et le mois réel — */
 .bu-import { margin: var(--space-2) 0; position: relative; overflow: hidden; }
