@@ -75,7 +75,7 @@ seulement ; `CHAOS=0` (défaut) ne change rien.
 | `impulsif` | un paquet du fond pris hors liste | rien |
 | appétit, restes | la recette mangée ±, la boîte plus ou moins pleine que la sortie ne le dit | la sortie |
 | garde, `reste-tourne` | chaque achat a sa durée ; un reste tourne avant sa date | « Fini », parfois |
-| `midi-dehors` | les restes du frigo ne sont pas mangés au midi | rien (l'app les croit mangés) |
+| `midi-dehors` | les restes du frigo ne sont pas mangés au midi | rien (l'app les croit mangés), sauf « pas ce midi » avec `GESTES=1` |
 | `grignotage` | un yaourt, une pomme, du fromage hors repas | rien |
 | `malade` | des épisodes d'un à quatre jours ; l'app peu ouverte | rien |
 
@@ -89,6 +89,24 @@ chose ou non.
 ```
 PERSONA=moi CHAOS=2 SEED=1 CHAOS_SEED=1 PROFILE=… OUT=/tmp/runs/c2-s1 node sim/annee.mjs 91
 python3 sim/chaos.py /tmp/runs        # les niveaux côte à côte (lance croyance.ts au besoin)
+```
+
+### Les gestes du foyer (`GESTES=1`)
+
+Le chaos seul mesure une app que personne ne reprend. Avec `GESTES=1`, le foyer
+corrige parfois ce qu'il voit — une fois sur un au niveau 0, 0,6 au niveau 1,
+0,4 au niveau 2, 0,2 au niveau 3 (`TAUX_GESTE`), tiré comme le chaos :
+
+| Il voit | Il le dit |
+|---|---|
+| un manque réel devant une carte « rien à acheter » | « il en manque ? » sur la carte du soir, puis la puce de la denrée (T207) ; la carte se recalcule, il relit la main |
+| un midi dehors | « pas ce midi » sur la ligne « Midi » du cockpit, à 11 h (T206) |
+
+Chaque geste est noté (`notes.jsonl`, type `geste`) et compté
+(`compte.gestes`) ; `chaos.py` les résume par niveau.
+
+```
+PERSONA=moi CHAOS=2 GESTES=1 SEED=1 CHAOS_SEED=1 PROFILE=… OUT=/tmp/runs-g/c2-s1 node sim/annee.mjs 91
 ```
 
 `croyance.ts` mesure aussi les restes, en présence par (type, endroit) — ce
