@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "../model/catalogue";
-import { creerJeu, SAUTE } from "../model/jeu";
+import { creerJeu, estUneRation, SAUTE } from "../model/jeu";
 import type { Catalogue, Etape } from "../model/types";
 import { echelleTexte, facteurAffiche } from "../model/calcul";
 import { vueDeLaSortie } from "./sortie.vue";
@@ -823,10 +823,16 @@ describe("la quantité de chaque étape — T113", () => {
   // les quatre recettes de fournée et de compote, et les deux rations.
   // 34 depuis T197 : vingt recettes rédigées pour ce dépôt sont retirées, à
   // mesure que celles de l'autrice prennent leur place. Ce compte doit baisser.
+  // T206 — LES RATIONS SE COMPTENT À PART (32 plats et 3 rations) : le
+  // petit-déjeuner, le goûter et le midi sans reste disent ce que le foyer
+  // mange, ce ne sont pas des plats inventés, et ils ne se proposent pas
+  // (`estUneRation`). C'est le compte des plats qui doit baisser.
   test("tous les plats du foyer disent ce que prend chaque étape", () => {
-    const foyer = catalogue.plats.filter((p) => p.source === null);
-    expect(foyer).toHaveLength(34);
-    for (const p of foyer) for (const e of p.steps) expect(e.uses, `${p.id} ${e.id}`).not.toBeNull();
+    const sansSource = catalogue.plats.filter((p) => p.source === null);
+    const foyer = sansSource.filter((p) => !estUneRation(catalogue, p.id));
+    expect(foyer).toHaveLength(32);
+    expect(sansSource.length - foyer.length).toBe(3);
+    for (const p of sansSource) for (const e of p.steps) expect(e.uses, `${p.id} ${e.id}`).not.toBeNull();
   });
 });
 

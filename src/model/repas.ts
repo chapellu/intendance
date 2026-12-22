@@ -21,7 +21,7 @@
 
 import { bandRepas, Depot, horlogesDu, type LotInitial } from "./depot";
 import { HEURE } from "./heures";
-import { joue, type Jeu } from "./jeu";
+import { estUneRation, joue, type Jeu } from "./jeu";
 import type { Rejeu } from "./journal";
 import { ceQuiManque } from "./ici";
 import { deSaison, saisonDuPlat } from "./saisons";
@@ -299,18 +299,32 @@ export function midisPasses(
  *
  * PURE : rend les prises, ne touche à rien.
  */
+/** Le jour d'après un jour `AAAA-MM-JJ`, au calendrier local. */
+const lendemain = (jour: string): string => {
+  const [a, m, j] = jour.split("-").map(Number);
+  return isoDuJour(new Date(a!, m! - 1, j! + 1, 12));
+};
+
 /** Un lot que le midi sans geste peut prendre le jour `jour` : un reste du
- *  frigo, né avant, qui n'est ni une routine ni un midi déjà prévu. */
+ *  frigo, né avant, qui n'est ni une routine ni un midi déjà prévu.
+ *
+ *  A3 — NI UNE BOÎTE SORTIE DU CONGÉLATEUR POUR LE DÎNER. Née il y a des
+ *  semaines, elle était toujours « le plus ancien reste », et le midi du
+ *  lendemain la mangeait — celle qu'on avait sortie, la veille au soir, pour
+ *  le dîner que la proposition nommait. Le jour de la sortie (elle était
+ *  gelée à midi) et le lendemain, elle est au dîner ; ensuite, si le dîner
+ *  s'est fait autrement, le midi la finit avant qu'elle tourne. */
 const auMidi = (routine: ReadonlySet<string>, jour: string) =>
-  (l: { type: string; kind?: string; born: string; location?: string; midiLe?: string }): boolean =>
-    l.location === "frigo" && (l.kind ?? "reste-plat") === "reste-plat" && !routine.has(l.type) && !l.midiLe && l.born < jour;
+  (l: { type: string; kind?: string; born: string; location?: string; midiLe?: string; sortiLe?: string }): boolean =>
+    l.location === "frigo" && (l.kind ?? "reste-plat") === "reste-plat" && !routine.has(l.type) && !l.midiLe && l.born < jour &&
+    !(l.sortiLe && jour <= lendemain(l.sortiLe));
 
 const typesDesRoutines = (catalogue: Catalogue): ReadonlySet<string> =>
   new Set(catalogue.creneaux.routines?.liste.flatMap((r) => r.duDepot?.types ?? []) ?? []);
 
 /** Le reste que le midi de `jour` prendra au frigo — le plus ancien. Ce que
  *  la ligne « Midi » du cockpit nomme, et ce que `midisDuFrigo` retire. */
-export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born: string; location?: string; midiLe?: string }>(
+export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born: string; location?: string; midiLe?: string; sortiLe?: string }>(
   catalogue: Catalogue,
   stock: readonly L[],
   jour: string,
@@ -321,7 +335,7 @@ export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born
 
 export function midisDuFrigo(
   catalogue: Catalogue,
-  lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string }[],
+  lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string; sortiLe?: string }[],
   jours: readonly string[],
   cuits: ReadonlySet<string>,
   /** Les midis prévus au dîner de la veille, et leurs parts — T155 : un midi
@@ -329,6 +343,30 @@ export function midisDuFrigo(
    *  `Set` (T146) les dit complets. */
   prevus: ReadonlySet<string> | ReadonlyMap<string, number>,
 ): Prise[] {
+  return couvertureDesMidis(catalogue, lots, jours, cuits, prevus).prises;
+}
+
+/** Ce que les midis passés ont pris au frigo, et ce qu'il leur a manqué. */
+export interface CouvertureDesMidis {
+  prises: Prise[];
+  /**
+   * T206 — LES PARTS QUE RIEN N'A COUVERTES, par jour : ni une cuisson, ni un
+   * midi prévu au dîner de la veille, ni un reste du frigo. C'est ce que le
+   * foyer a mangé sans le dire — l'omelette (`creneaux.yaml:midi_sans_reste`).
+   * Un jour couvert n'y est pas. Calculées ICI, dans la même boucle que les
+   * prises : un midi à moitié couvert par un reste ne compte qu'une
+   * demi-omelette, et la compter entière débiterait deux fois les mêmes parts.
+   */
+  sansReste: Map<string, number>;
+}
+
+export function couvertureDesMidis(
+  catalogue: Catalogue,
+  lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string }[],
+  jours: readonly string[],
+  cuits: ReadonlySet<string>,
+  prevus: ReadonlySet<string> | ReadonlyMap<string, number>,
+): CouvertureDesMidis {
   const routine = typesDesRoutines(catalogue);
   const parts = partsDuMidi(catalogue.foyer);
   const reste = new Map<number, number>();
@@ -337,6 +375,7 @@ export function midisDuFrigo(
     .sort((a, b) => a.born.localeCompare(b.born) || a.id - b.id);
   for (const l of frigo) reste.set(l.id, bandRepas(l.band));
   const touches = new Set<number>();
+  const sansReste = new Map<string, number>();
   for (const j of jours) {
     if (cuits.has(j)) continue;
     const prevu = prevus instanceof Map ? prevus.get(j) : prevus.has(j) ? parts : undefined;
@@ -352,11 +391,15 @@ export function midisDuFrigo(
       besoin -= pris;
       touches.add(l.id);
     }
+    if (besoin > 1e-9) sansReste.set(j, Math.round(besoin * 100) / 100);
   }
-  return [...touches].map((id) => {
-    const n = reste.get(id)!;
-    return { id, band: n > 1e-9 ? `${Math.round(n * 100) / 100}-repas` : null };
-  });
+  return {
+    prises: [...touches].map((id) => {
+      const n = reste.get(id)!;
+      return { id, band: n > 1e-9 ? `${Math.round(n * 100) / 100}-repas` : null };
+    }),
+    sansReste,
+  };
 }
 
 /** Le dernier jour dont le midi est passé à `maintenant` : aujourd'hui après
@@ -713,6 +756,7 @@ export function dejeunerDuStock(
         p.role === "plat" &&
         p.creneaux.includes("dejeuner") &&
         p.id !== RESTE_DE_LA_VEILLE &&
+        !estUneRation(catalogue, p.id) &&
         p.accepts.every((a) => !a.requis),
     )
     .map((p) => {

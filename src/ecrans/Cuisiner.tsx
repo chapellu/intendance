@@ -14,9 +14,9 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCuisine`).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { indexDuCreneau } from "../db";
+import { cleDuCreneau, indexDuCreneau } from "../db";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
-import { dejaCuisine, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
+import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
   cleEtape,
   cleMinuteur,
@@ -39,7 +39,7 @@ import { armer, arreter, demanderBandeau, desarmer, plateforme, promesse } from 
 import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
-import { options, repartir } from "../model/remplacants";
+import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -884,13 +884,13 @@ function Autrement({
 
 /* ─────────────────────────────────────────────────────────── les ingrédients */
 
-/** « farine T110 de blé ou de grand épeautre » → « farine T110 de blé » : la
- *  puce de l'original dit ce qu'il est, pas tout ce que la ligne accepte. */
 /** Les poids qu'on dit d'un coup d'œil sur un fond de sac. */
 const POIDS = [50, 150, 300, 500, 1000] as const;
 
-const nomCourt = (nom: string): string => nom.split(/,? ou |\s—|\s\(/)[0]!.trim();
-
+/** T207 — les provenances qu'un doigt peut démentir : ce que le stock, le
+ *  relevé ou la carte de 15 h tiennent pour là. Pas « placard » (le sel, que
+ *  le catalogue tient pour toujours là), ni « base » (le dépôt la porte). */
+const LA = new Set(["en stock", "au garde-manger", "déjà là"]);
 
 function Ingredients({
   p,
@@ -1039,7 +1039,7 @@ function Ingredients({
                         className={`co-avec-puce${o.id === pris ? " choisi" : ""}`}
                         onClick={() => choisir(x.ref, o.id)}
                       >
-                        {o.id === x.id ? nomCourt(x.nom) : o.nom}
+                        {o.id === x.id ? nomDeLOriginal(x, jeu.catalogue.plats) : o.nom}
                       </button>
                     ))}
                   </span>
@@ -1047,7 +1047,7 @@ function Ingredients({
                 {complete ? (
                   <span className="co-complete">
                     {parts
-                      .map((pt, n) => `${n ? "puis " : ""}${Math.round(pt.qty)} g de ${pt.remplacant ? pt.remplacant.nom : nomCourt(x.nom)}`)
+                      .map((pt, n) => `${n ? "puis " : ""}${Math.round(pt.qty)} g de ${pt.remplacant ? pt.remplacant.nom : nomDeLOriginal(x, jeu.catalogue.plats)}`)
                       .join(", ")}
                   </span>
                 ) : null}
@@ -1081,6 +1081,18 @@ function Ingredients({
                   >
                     {court}
                   </button>
+                ) : !prov.acheter && LA.has(prov.label) ? (
+                  /* T207 — « EN STOCK » SE TOUCHE AUSSI : c'est sur la fiche,
+                     le placard ouvert, qu'on voit qu'il n'y en a plus. La
+                     ligne repasse « à acheter » (ou prend son remplaçant) et
+                     la liste de courses le rachète. */
+                  <button
+                    className="p"
+                    aria-label={`${prov.avec?.nom ?? x.nom} : ${prov.label} — il en reste ?`}
+                    onClick={() => setPese(pese === x.ref ? null : x.ref)}
+                  >
+                    {prov.label}
+                  </button>
                 ) : (
                   <span className={`p ${prov.acheter ? "acheter" : ""}`}>{prov.label}</span>
                 )
@@ -1088,7 +1100,16 @@ function Ingredients({
               {pese === x.ref ? (
                 <span className="co-pese" role="group" aria-label="Il en reste combien, en tout ?">
                   <span className="k">Il en reste combien, en tout&nbsp;?</span>
-                  {POIDS.map((g) => (
+                  <button
+                    className="co-avec-puce"
+                    onClick={() => {
+                      void jeNenAiPlus(base, jeu.catalogue.rayons.aliases[pris] ?? pris, cleDuCreneau(jeu, i));
+                      setPese(null);
+                    }}
+                  >
+                    plus du tout
+                  </button>
+                  {(court || xq.unit === "g" || xq.unit === "kg" ? POIDS : []).map((g) => (
                     <button
                       key={g}
                       className="co-avec-puce"

@@ -1,0 +1,43 @@
+# Recette du foyer, rédigée pour ce dépôt le 2026-12-20 (T206) — aucune source
+# extérieure. CE N'EST PAS UNE CARTE : c'est LE MIDI QUAND IL N'Y A PAS DE
+# RESTE. Le frigo vide, rien de cuisiné, le foyer fait une omelette et des
+# tartines — et personne ne le tape. L'app la compte après le déjeuner, pour
+# les parts que ni un reste ni une cuisson n'ont couvertes
+# (`creneaux.yaml:midi_sans_reste`, `db/routines.ts`) ; « pas ce midi », au
+# cockpit, la retire.
+#
+# Quatre œufs pour le midi des quatre (trois parts : deux adultes, deux
+# enfants à la demi). Les tartines sont du pain maison, que le dépôt ne
+# débite pas encore au midi (ouvert, T206).
+
+recipe:
+  id: midi-omelette-tartines
+  title: Omelette et tartines
+  lang: fr
+  yields:
+    portions_eq: 3
+  time_min_total: 10
+  active_min: 10
+
+  creneaux: [dejeuner]
+  format: omelette
+
+  apports:
+    proteine: oeuf
+    feculent: pain
+    legumes: []
+    profil: routine
+    origine: francais
+
+  ingredients:
+    - {id: oeufs, name: œufs, qty: 4, unit: pièce}
+    - {id: beurre, name: beurre de la poêle et des tartines, qty: 15, unit: g}
+
+  steps:
+    - id: omelette
+      action: "Battre les œufs, les cuire à la poêle beurrée, et beurrer les tartines"
+      needs: [pan-fry]
+      uses: [oeufs, beurre]
+      time_min: 10
+
+  plan_b: []

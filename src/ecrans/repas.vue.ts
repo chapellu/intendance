@@ -9,10 +9,11 @@
 
 import { jourISO } from "../db/schema";
 import { bandRepas } from "../model/depot";
-import { joue, type Jeu } from "../model/jeu";
+import { joue, SAUTE, type Jeu } from "../model/jeu";
 import type { CarteDuSoir, PropositionDuSoir } from "../model/pause";
 import { nomDuType } from "../model/plancher";
-import { RESTE_DE_LA_VEILLE, resteDuFrigoAuMidi, typesDuGouter, type Fournee, type MidiDeDemain } from "../model/repas";
+import { partsDuMidi, RESTE_DE_LA_VEILLE, resteDuFrigoAuMidi, typesDuGouter, type Fournee, type MidiDeDemain } from "../model/repas";
+import type { Plat } from "../model/types";
 import type { Route } from "../nav/routes";
 
 /** « + le déjeuner de demain, 3 boîtes » — la ligne de la carte du soir. */
@@ -37,6 +38,28 @@ export interface LigneDuJour {
   cle: "petit-dejeuner" | "dejeuner" | "demain" | "gouter" | "fournee";
   texte: string;
   route?: Route;
+  /** T206 — le geste de la ligne du midi : « pas ce midi », ou le remettre. */
+  geste?: { libelle: string; faire: "pas-ce-midi" | "remettre" };
+  /** T206 — ce qui suit le lien, hors du lien : « sinon, omelette et tartines ». */
+  suite?: string;
+}
+
+/** T206 — ce que la base sait du midi sans reste d'aujourd'hui (`useMidiCompte`). */
+export interface MidiDuJour {
+  /** Les parts comptées en omelette, ou `null` si rien n'est écrit. */
+  parts: number | null;
+  pasCeMidi: boolean;
+  /** Le midi d'aujourd'hui est déjà compté (`CLE_MIDIS`) : un reste pris ne
+   *  revient plus, la ligne n'offre donc plus « pas ce midi » sur un reste. */
+  traite?: boolean;
+}
+
+/** « 4 œufs » : la première ligne de la ration, aux parts du midi. */
+function ceQuElleCompte(ration: Plat, parts: number): string {
+  const l = ration.ingredients[0];
+  if (!l) return ration.titre.toLowerCase();
+  const n = Math.ceil((l.qty * parts) / Math.max(ration.portions, 1e-9) - 1e-9);
+  return `${n} ${l.nom}`;
 }
 
 const plurielGouter = (n: number): string => `${fmt(n)} goûter${n >= 2 ? "s" : ""}`;
@@ -49,7 +72,7 @@ const nomDuLot = (type: string): string => nomDuType(type);
  * Les lignes calmes du cockpit : petit-déjeuner, midi, goûter, et la fournée
  * quand la pause en propose une.
  */
-export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null): LigneDuJour[] {
+export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJour?: MidiDuJour): LigneDuJour[] {
   const out: LigneDuJour[] = [];
   const cat = jeu.catalogue;
   const routines = cat.creneaux.routines?.liste ?? [];
@@ -78,15 +101,46 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null): LigneDuJ
     // premier de la liste « à finir » : c'est lui que l'app retire après.
     const reste = iso ? resteDuFrigoAuMidi(cat, jeu.stock, iso) : null;
     const creneau = jour0 ? { jour: iso, repas: "dejeuner" } : null;
-    if (pose === RESTE_DE_LA_VEILLE && de)
-      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}` });
+    // T206 — LE MIDI SANS RESTE, dit avant d'être compté : la ration que l'app
+    // retirera après le déjeuner, et le geste qui l'en empêche.
+    const msr = cat.creneaux.midiSansReste;
+    // Comme `consommerLesRoutines` : un midi sauté, ou un plat posé, ne compte
+    // rien ; le reste de la veille, si — l'omelette complète ce qu'il ne
+    // couvre pas. La ligne ne promet que ce qui se comptera (revue Codex).
+    const peutCompter = pose !== SAUTE && (!joue(pose) || pose === RESTE_DE_LA_VEILLE);
+    const ration = msr && iso >= msr.depuis && peutCompter ? jeu.plats[msr.recette] : undefined;
+    const pas = { libelle: "pas ce midi", faire: "pas-ce-midi" } as const;
+    // « Pas ce midi » vaut pour tout le midi — le reste du frigo compris —
+    // tant qu'il est dit avant d'être compté (`pasCeMidi`).
+    const pasReste = !midiDuJour?.traite && peutCompter ? { geste: pas } : {};
+    if (midiDuJour?.pasCeMidi && peutCompter)
+      out.push({
+        cle: "dejeuner",
+        texte: "Midi : pas à la maison — rien de compté",
+        geste: { libelle: "remettre", faire: "remettre" },
+      });
+    else if (ration && midiDuJour?.parts != null)
+      out.push({
+        cle: "dejeuner",
+        // Le reste de la veille ne couvrait pas tout : il se dit d'abord.
+        texte: `Midi : ${pose === RESTE_DE_LA_VEILLE && de ? `le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}, et ` : ""}${ration.titre.toLowerCase()}, comptée — ${ceQuElleCompte(ration, midiDuJour.parts)}`,
+        geste: pas,
+      });
+    else if (pose === RESTE_DE_LA_VEILLE && de)
+      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`, ...pasReste });
     else if (joue(pose) && jeu.plats[pose])
       out.push({
         cle: "dejeuner",
         texte: `Midi : ${jeu.plats[pose]!.titre}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau } as Route } : {}),
       });
-    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}` });
+    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}`, ...pasReste });
+    else if (ration && !soir?.dejeuner?.plat)
+      out.push({
+        cle: "dejeuner",
+        texte: `Midi : ${ration.titre.toLowerCase()} — ${ceQuElleCompte(ration, partsDuMidi(cat.foyer))}, comptés après le déjeuner`,
+        geste: pas,
+      });
     else if (soir?.dejeuner && !soir.dejeuner.plat)
       out.push({ cle: "dejeuner", texte: "Midi : rien ne se fait avec le stock — un reste, ou des tartines" });
     else if (soir?.dejeuner?.plat) {
@@ -95,6 +149,9 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null): LigneDuJ
         cle: "dejeuner",
         texte: `Midi : ${d.plat.titre}${d.chioca ? " (Chioca)" : ""} — ${d.manque ? `${d.manque} article à acheter` : "rien à acheter"}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau, plat: d.plat.id } as Route } : {}),
+        // T206 — PAS CUISINÉ, C'EST L'OMELETTE QUI SE COMPTE : la ligne le
+        // dit le matin, pas seulement après coup.
+        ...(ration ? { suite: `sinon, ${ration.titre.toLowerCase()}`, geste: pas } : {}),
       });
     }
   }
