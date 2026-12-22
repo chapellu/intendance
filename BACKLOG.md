@@ -7034,3 +7034,43 @@ Une denrée achetée sans poids et pesée par les recettes passe au mode non chi
 - [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
 - [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
 - [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui
+
+## T204 — L'année simulée bousculée : le chaos (`CHAOS=1|2|3`)
+
+Demandé le 19/12 : la simulation se confirmait elle-même — foyer parfait, recette mangée au gramme, liste achetée telle quelle, réponses justes. Une couche de chaos, tirée graine par graine, sépare ce qui se passe dans la cuisine de ce qu'on dit à l'app (rien, trop tard, ou faux). Dessinée avec un avis extérieur (Codex), relue par lui deux fois.
+
+**Le monde simulé flattait l'app** — six fautes, trouvées en lisant les résultats, corrigées avant de conclure :
+- [x] le reste sortait de nulle part : les parts rangées n'étaient pas retirées des ingrédients
+- [x] le congélateur du fond ne se vidait jamais (remplaçants sans unité de recette), un bocal valait une olive
+- [x] « manque réel » ignorait les remplaçants
+- [x] **pas un fruit ni un légume n'avait jamais pourri** : le rayon s'appelle « primeur », l'expression du frais ne le reconnaissait pas
+- [x] une seule date par denrée, remise à zéro à chaque achat : chaque achat est maintenant un lot daté, le plus ancien mangé d'abord
+- [x] le hasard de la garde touchait les dates imprimées : la brique UHT tombait à soixante-dix jours
+
+**Le chaos** :
+- [x] quinze natures (table dans `sim/README.md`) : l'autre adulte qui cuisine, le changement d'avis après « Je lance ça », l'enfant malade, les jours sans app, le drive qui change un format ou manque un article, la livraison à moitié, le rangement en retard, l'achat hors liste, l'appétit, le grignotage, le midi dehors, le reste qui tourne, la réponse fausse ; trois niveaux, tirages indépendants par (graine, jour, nature), chaque accident noté
+- [x] `croyance.ts` : écart moyen gradué, part des denrées fausses d'une unité, restes fantômes et invisibles en présence (type, endroit), le retour d'un trou puis une semaine après
+- [x] `sim/chaos.py` : les niveaux côte à côte, le gaspillage du frais court à part
+
+**Ce que disent douze passages de 91 jours** (trois graines par niveau), en relatif :
+- **aucun plantage** ; au niveau rude, un soir sans dîner, une fois
+- l'app guide de moins en moins de dîners : ~95 % (parfait) → ~72 % → ~49 % → ~29 % (rude) ; les taps baissent d'un tiers
+- les manques des repas montent d'environ 40 % aux niveaux 2–3 : le frais de la semaine (banane du petit-déjeuner, œufs du midi, pommes et yaourts du goûter) — ce que le drive change, que le grignotage mange, qui pourrit. La banane manque déjà au petit-déjeuner dans le monde parfait, une quinzaine de fois par trimestre
+- **la croyance se dégrade peu sous le chaos** (écart moyen +5 à 10 %) **parce qu'elle est déjà fausse dans le monde parfait** : deux denrées du fond sur trois à une unité ou plus. Le chaos n'est pas la cause principale ; l'app n'entend pas ce qui se passe
+- « croit à tort » (la liste ne rachète pas ce qui manque) +40 à 60 % ; « oublie » (elle rachète ce qui est là) +35 % au niveau rude — achats hors liste, formats du drive
+- **l'app ne se remet pas seule d'un trou** : l'écart au retour et une semaine après est le même, « croit à tort » monte même
+- le gaspillage monte de 70 % du parfait au rude ; **dans le monde parfait déjà**, l'essentiel vient du fond qui tient longtemps (carottes, pommes de terre, échalotes, oignons rouges) : le plancher remonte plus que ce que le foyer mange avant la fin de la fenêtre — l'échalote, un filet à peine entamé, jeté à six semaines, racheté, rejeté
+- restes fantômes et invisibles à peu près constants d'un niveau à l'autre, surtout « Sortir du congélo »
+
+**Trouvé dans le monde parfait** (les manques réels lus un par un) :
+- [x] le cercle du non chiffré — la courge, le sachet d'épinards : « rien à acheter » des semaines durant (T205)
+- [ ] **les œufs de l'omelette du midi** (T116, hors app) : une quinzaine de midis par trimestre ; l'app croit quatre boîtes quand il reste deux œufs, et ne les remet pas sur la liste. Soit l'app débite les œufs les midis où son propre modèle ne voit pas de reste au frigo, soit un geste « Midi : omelette »
+- [ ] **pas de « je n'en ai pas » là où l'on découvre le manque** — la carte du soir. La correction existe (T139), au garde-manger ; la même carte revient chaque jour
+- [ ] **« Sortir du congélo » ne déplace pas le lot** (le geste est noté, le lot reste au congélo) : un changement d'avis après décongélation laisse au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois
+- [ ] **le plancher qui jette** : le journal sait ce qui a pourri ; un plancher qui jette deux fois de suite pourrait se proposer plus bas, ou l'app proposer le plat qui finit le filet
+
+**Reste ouvert, côté simulation** :
+- [ ] le foyer simulé ne corrige jamais l'app (ni « je n'en ai plus », ni relevé) : un taux de correction au moment du manque mesurerait ce que vaut le geste
+- [ ] il ne mange jamais une carotte hors recette (crudités, goûter) : le gaspillage du bac est un plafond
+- [ ] poids de pièce : le harnais et l'app divergent encore (carotte, oignon, poireau)
+- [ ] revue Codex : la consommation hors app reste propre (au gramme) ; les accidents se chevauchent moins qu'en vrai ; les taux sont des ordres de grandeur, à recaler sur l'usage réel (la sauvegarde T203 en donne le journal, après les fêtes)
