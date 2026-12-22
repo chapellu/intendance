@@ -538,6 +538,16 @@ describe("le rôle — ce qui fait un repas, et ce qui n'en fait pas", () => {
     expect(e.find((x) => x.cle === "role")!.texte).toContain("accompagnement");
   });
 
+  // T206 — LA RATION DU MIDI SANS RESTE SE COMPTE, ELLE NE SE PROPOSE PAS :
+  // « rien à acheter », dix minutes, elle passerait chaque jour devant tout.
+  test("la ration du midi sans reste ne se propose pas, et le dit quand on la cherche", () => {
+    const slot = creneau(0, "dejeuner");
+    const ration = catalogue.plats.find((p) => p.id === "midi-omelette-tartines")!;
+    expect(offre(jeu, jeu.choix, slot).map((c) => c.plat.id)).not.toContain(ration.id);
+    const e = comptoir(jeu, jeu.choix, slot)!.ecarts(ration);
+    expect(e.find((x) => x.cle === "role")!.texte).toContain("ration du foyer");
+  });
+
   // AILLEURS, LA RÈGLE NE MORD PAS. Le dessert est `optionnel`, le goûter
   // `routine` : une boisson y est chez elle, et l'écarter au nom de son rôle
   // remplacerait un filtre trop large par un autre.

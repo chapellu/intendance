@@ -3968,7 +3968,7 @@
      "minutes": 3,
      "needs": [],
      "surveille": true,
-     "astuce": "Ni câpres ni cornichons dans la terrine : leur acidité empêcherait la prise. Les servir à côté.",
+     "astuce": "Pas de cornichons dans la terrine : leur acidité empêcherait la prise. Les servir à côté.",
      "uses": [],
      "enParallele": null,
      "attente": null,
@@ -6049,16 +6049,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "anchois",
-     "qty": 6,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "parmesan",
      "ref": "parmesan",
      "nom": "parmesan",
@@ -6183,7 +6173,7 @@
     },
     {
      "id": "lier",
-     "action": "Mêler hors du feu pignons, riz, parmesan, anchois en petits morceaux et 2 œufs",
+     "action": "Mêler hors du feu pignons, riz, parmesan et 2 œufs",
      "minutes": 3,
      "needs": [],
      "surveille": true,
@@ -6191,7 +6181,6 @@
      "uses": [
       "pignons-pin",
       "parmesan",
-      "anchois",
       "oeufs"
      ],
      "enParallele": null,
@@ -14700,8 +14689,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "cantal",
-       "nom": "cantal",
+       "id": "comte",
+       "nom": "comté",
        "ratio": 1
       }
      ]
@@ -20112,7 +20101,7 @@
   },
   {
    "id": "chiffonnade-chou-frise-cantal",
-   "titre": "Chiffonnade de chou frisé au cantal, noix et jambon cru",
+   "titre": "Chiffonnade de chou frisé au comté, noix et jambon cru",
    "minutes": 20,
    "minutesSurPlace": 20,
    "avanceMin": 20,
@@ -20163,9 +20152,9 @@
      "central": false
     },
     {
-     "id": "cantal",
-     "ref": "cantal",
-     "nom": "cantal jeune",
+     "id": "comte",
+     "ref": "comte",
+     "nom": "comté jeune",
      "qty": 100,
      "unit": "g",
      "base": false,
@@ -20287,14 +20276,14 @@
     },
     {
      "id": "garniture",
-     "action": "Recouper le jambon en lardons, le cantal en cubes, dénoyauter et couper les pruneaux aux ciseaux, casser les noix",
+     "action": "Recouper le jambon en lardons, le comté en cubes, dénoyauter et couper les pruneaux aux ciseaux, casser les noix",
      "minutes": 7,
      "needs": [],
      "surveille": true,
      "astuce": null,
      "uses": [
       "jambon-cru",
-      "cantal",
+      "comte",
       "pruneaux",
       "noix"
      ],
@@ -20309,7 +20298,7 @@
     },
     {
      "id": "reunir",
-     "action": "Réunir le chou, l'oignon, le cantal, le jambon, les pruneaux et les noix dans un saladier",
+     "action": "Réunir le chou, l'oignon, le comté, le jambon, les pruneaux et les noix dans un saladier",
      "minutes": 2,
      "needs": [],
      "surveille": true,
@@ -20349,7 +20338,7 @@
      "porteAssaisonnement": true
     }
    ],
-   "bebe": "quelques cubes de cantal et un peu de pruneau, AVANT l'assaisonnement",
+   "bebe": "quelques cubes de comté et un peu de pruneau, AVANT l'assaisonnement",
    "bebePrep": "écraser le pruneau à la fourchette ; ni chou cru ni noix, ni jambon",
    "bebeApres": null,
    "actifMin": 20,
@@ -21088,9 +21077,9 @@
      "central": false
     },
     {
-     "id": "cantal",
-     "ref": "cantal",
-     "nom": "cantal entre-deux",
+     "id": "comte",
+     "ref": "comte",
+     "nom": "comté",
      "qty": 140,
      "unit": "g",
      "base": false,
@@ -21263,7 +21252,7 @@
     },
     {
      "id": "farce",
-     "action": "Pendant ce temps : couper le rôti en petits morceaux et le hacher avec le jambon, le cantal, l'ail, le persil et l'oignon",
+     "action": "Pendant ce temps : couper le rôti en petits morceaux et le hacher avec le jambon, le comté, l'ail, le persil et l'oignon",
      "minutes": 15,
      "needs": [
       "chop-coarse"
@@ -21273,7 +21262,7 @@
      "uses": [
       "roti-porc",
       "jambon",
-      "cantal",
+      "comte",
       "ail",
       "persil",
       "oignon-rouge"
@@ -22990,9 +22979,9 @@
      "central": false
     },
     {
-     "id": "cantal",
-     "ref": "cantal",
-     "nom": "cantal entre-deux (ou un autre fromage à pâte dure qui fond bien)",
+     "id": "comte",
+     "ref": "comte",
+     "nom": "comté (ou un autre fromage à pâte dure qui fond bien)",
      "qty": 150,
      "unit": "g",
      "base": false,
@@ -23130,7 +23119,7 @@
      "surveille": true,
      "astuce": null,
      "uses": [
-      "cantal"
+      "comte"
      ],
      "enParallele": "cuire-chou",
      "attente": null,
@@ -26588,9 +26577,9 @@
      "central": false
     },
     {
-     "id": "cantal",
-     "ref": "cantal",
-     "nom": "cantal, comté, tomme de Savoie ou reblochon",
+     "id": "comte",
+     "ref": "comte",
+     "nom": "comté, tomme de Savoie ou reblochon",
      "qty": 160,
      "unit": "g",
      "base": false,
@@ -26698,7 +26687,7 @@
      "astuce": null,
      "uses": [
       "roti-cuit",
-      "cantal"
+      "comte"
      ],
      "enParallele": null,
      "attente": null,
@@ -27201,7 +27190,7 @@
   },
   {
    "id": "courge-buttercup-rotie-cantal-noix",
-   "titre": "Courge buttercup rôtie aux noix, cantal et lard fumé",
+   "titre": "Courge buttercup rôtie aux noix, comté et lard fumé",
    "minutes": 40,
    "minutesSurPlace": 40,
    "avanceMin": 41,
@@ -27260,9 +27249,9 @@
      ]
     },
     {
-     "id": "cantal",
-     "ref": "cantal",
-     "nom": "cantal entre-deux",
+     "id": "comte",
+     "ref": "comte",
+     "nom": "comté",
      "qty": 100,
      "unit": "g",
      "base": false,
@@ -27343,7 +27332,7 @@
    "steps": [
     {
      "id": "tailler",
-     "action": "Préchauffer le four à 180 °C ; ouvrir la courge, l'épépiner et la couper en croissants ; tailler le lard en gros lardons et l'oignon en dés, râper le cantal",
+     "action": "Préchauffer le four à 180 °C ; ouvrir la courge, l'épépiner et la couper en croissants ; tailler le lard en gros lardons et l'oignon en dés, râper le comté",
      "minutes": 8,
      "needs": [
       "chop-coarse"
@@ -27354,7 +27343,7 @@
       "courge",
       "lardons",
       "oignon",
-      "cantal"
+      "comte"
      ],
      "enParallele": null,
      "attente": null,
@@ -32627,8 +32616,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "cantal",
-       "nom": "cantal",
+       "id": "comte",
+       "nom": "comté",
        "ratio": 1
       }
      ]
@@ -32886,8 +32875,8 @@
      "central": false
     },
     {
-     "id": "petits-pois",
-     "ref": "petits-pois",
+     "id": "petits-pois-surgeles",
+     "ref": "petits-pois-surgeles",
      "nom": "petits pois surgelés",
      "qty": 50,
      "unit": "g",
@@ -32896,8 +32885,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "petits-pois-surgeles",
-       "nom": "petits pois surgelés",
+       "id": "petits-pois",
+       "nom": "petits pois frais",
        "ratio": 1
       }
      ]
@@ -33009,7 +32998,7 @@
      "astuce": "La préparation boit vite toute son eau : sans remuer, elle attache.",
      "uses": [
       "kasha",
-      "petits-pois",
+      "petits-pois-surgeles",
       "eau",
       "sel"
      ],
@@ -54401,17 +54390,6 @@
      "central": false
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 2,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false,
-     "facultatif": true
-    },
-    {
      "id": "champignons-conserve",
      "ref": "champignons-conserve",
      "nom": "petite boîte de champignons émincés",
@@ -54518,7 +54496,7 @@
     },
     {
      "id": "bolognaise",
-     "action": "Pendant ce temps : faire revenir l'oignon en cubes et le bœuf à l'huile, ajouter sauce tomate, olives, câpres et champignons, couvrir et mijoter 10 min",
+     "action": "Pendant ce temps : faire revenir l'oignon en cubes et le bœuf à l'huile, ajouter sauce tomate, olives et champignons, couvrir et mijoter 10 min",
      "minutes": 15,
      "needs": [
       "pan-fry"
@@ -54531,7 +54509,6 @@
       "huile-olive",
       "sauce-tomate",
       "olives-noires",
-      "capres",
       "champignons-conserve"
      ],
      "enParallele": "etaler",
@@ -55728,8 +55705,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "cantal",
-       "nom": "cantal",
+       "id": "comte",
+       "nom": "comté",
        "ratio": 1
       }
      ]
@@ -63377,6 +63354,92 @@
    "lotEntier": false,
    "calibreMax": null,
    "vaisselle": null,
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
+   "id": "midi-omelette-tartines",
+   "titre": "Omelette et tartines",
+   "minutes": 10,
+   "minutesSurPlace": 10,
+   "avanceMin": 10,
+   "anticipations": [],
+   "portions": 3,
+   "source": null,
+   "apports": {
+    "proteine": "oeuf",
+    "feculent": "pain",
+    "legumes": [],
+    "profil": "routine",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "oeufs",
+     "ref": "oeufs",
+     "nom": "œufs",
+     "qty": 4,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "beurre",
+     "ref": "beurre",
+     "nom": "beurre de la poêle et des tartines",
+     "qty": 15,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    }
+   ],
+   "role": "plat",
+   "format": "omelette",
+   "avec": [],
+   "steps": [
+    {
+     "id": "omelette",
+     "action": "Battre les œufs, les cuire à la poêle beurrée, et beurrer les tartines",
+     "minutes": 10,
+     "needs": [
+      "pan-fry"
+     ],
+     "surveille": true,
+     "astuce": null,
+     "uses": [
+      "oeufs",
+      "beurre"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 10,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [],
+   "lotEntier": false,
+   "calibreMax": null,
+   "vaisselle": {
+    "id": "sauteuse-28",
+    "label": "sauteuse 28 cm",
+    "facteurMax": 2.0
+   },
    "gainChainage": 0,
    "cuisinable": true
   },
@@ -76512,16 +76575,6 @@
      ]
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 2,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "mozzarella",
      "ref": "mozzarella",
      "nom": "mozzarella",
@@ -76611,18 +76664,17 @@
     },
     {
      "id": "assembler",
-     "action": "Hors du feu, jeter les pâtes sur les oignons dorés, ajouter tomates, basilic, ail, olives et câpres, verser l'eau froide et remettre sur feu moyen à couvert",
+     "action": "Hors du feu, jeter les pâtes sur les oignons dorés, ajouter tomates, basilic, ail et olives, verser l'eau froide et remettre sur feu moyen à couvert",
      "minutes": 3,
      "needs": [],
      "surveille": true,
-     "astuce": "SANS SALER : les câpres, les olives et le jambon salent déjà, et l'eau va réduire entièrement.",
+     "astuce": "SANS SALER : les olives et le jambon salent déjà, et l'eau va réduire entièrement.",
      "uses": [
       "pates",
       "tomates-cerises",
       "basilic",
       "ail",
       "olives-noires",
-      "capres",
       "eau"
      ],
      "enParallele": null,
@@ -76878,16 +76930,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "filets d'anchois à l'huile rincés",
-     "qty": 2,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "sel",
      "ref": "sel",
      "nom": "sel",
@@ -76993,7 +77035,7 @@
     },
     {
      "id": "gremolata",
-     "action": "Hacher finement aux ciseaux, dans un verre, le persil, le zeste du citron, l'ail et les anchois",
+     "action": "Hacher finement aux ciseaux, dans un verre, le persil, le zeste du citron et l'ail",
      "minutes": 5,
      "needs": [],
      "surveille": true,
@@ -77001,8 +77043,7 @@
      "uses": [
       "persil",
       "citron",
-      "ail",
-      "anchois"
+      "ail"
      ],
      "enParallele": "mijoter",
      "attente": null,
@@ -79697,16 +79738,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "filets d'anchois",
-     "qty": 18,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "vinaigre",
      "ref": "vinaigre",
      "nom": "vinaigre",
@@ -79819,14 +79850,13 @@
     },
     {
      "id": "garnir",
-     "action": "Découper un chapeau aux deux tiers des pains et les évider sans percer ; garnir de légumes, œufs, thon et anchois, saler, huiler, vinaigrer",
+     "action": "Découper un chapeau aux deux tiers des pains et les évider sans percer ; garnir de légumes, œufs et thon, saler, huiler, vinaigrer",
      "minutes": 12,
      "needs": [],
      "surveille": true,
      "astuce": null,
      "uses": [
       "thon-boite",
-      "anchois",
       "huile-olive",
       "vinaigre",
       "olives-noires"
@@ -80576,16 +80606,6 @@
      "central": false
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 1,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "graines-fenouil",
      "ref": "graines-fenouil",
      "nom": "cumin ou carvi",
@@ -80699,7 +80719,6 @@
      "astuce": null,
      "uses": [
       "pates",
-      "capres",
       "graines-fenouil",
       "huile-olive",
       "vinaigre-balsamique",
@@ -81159,16 +81178,6 @@
      "central": false
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 1,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "huile-olive",
      "ref": "huile-olive",
      "nom": "huile d'olive",
@@ -81309,7 +81318,7 @@
     },
     {
      "id": "sauce",
-     "action": "Ajouter les tomates épluchées en dés, câpres, ail émincé, olives, laurier et herbes ; saler, poivrer, pimenter et mijoter 10 min",
+     "action": "Ajouter les tomates épluchées en dés, ail émincé, olives, laurier et herbes ; saler, poivrer, pimenter et mijoter 10 min",
      "minutes": 15,
      "needs": [
       "simmer"
@@ -81318,7 +81327,6 @@
      "astuce": "Un économe pèle les tomates plus vite qu'un passage à l'eau bouillante.",
      "uses": [
       "tomates-roma",
-      "capres",
       "ail",
       "olives-noires",
       "laurier",
@@ -83987,14 +83995,7 @@
      "unit": "g",
      "base": false,
      "assaisonnement": false,
-     "central": false,
-     "remplacants": [
-      {
-       "id": "anchois",
-       "nom": "6 filets d'anchois",
-       "ratio": 0.3
-      }
-     ]
+     "central": false
     },
     {
      "id": "huile-olive",
@@ -88772,16 +88773,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "filets d'anchois",
-     "qty": 6,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "olives-noires",
      "ref": "olives-noires",
      "nom": "olives noires",
@@ -88890,13 +88881,12 @@
     },
     {
      "id": "garnir",
-     "action": "Couvrir des légumes confits, disposer olives et anchois en rosace, parsemer d'origan et de thym",
+     "action": "Couvrir des légumes confits, disposer les olives en rosace, parsemer d'origan et de thym",
      "minutes": 4,
      "needs": [],
      "surveille": true,
      "astuce": null,
      "uses": [
-      "anchois",
       "olives-noires",
       "origan",
       "thym-frais"
@@ -89007,16 +88997,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "filets d'anchois",
-     "qty": 6,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "origan",
      "ref": "origan",
      "nom": "origan séché",
@@ -89108,7 +89088,7 @@
     },
     {
      "id": "garnir-pissaladiere",
-     "action": "Déposer la poêlée ENCORE CHAUDE mais non brûlante sur la pâte, ajouter olives et anchois en rosace, puis saupoudrer d'origan et de thym",
+     "action": "Déposer la poêlée ENCORE CHAUDE mais non brûlante sur la pâte, ajouter les olives en rosace, puis saupoudrer d'origan et de thym",
      "minutes": 4,
      "needs": [],
      "surveille": true,
@@ -89116,7 +89096,6 @@
      "uses": [
       "poelee-legumes-verts",
       "olives-noires",
-      "anchois",
       "origan",
       "thym-frais"
      ],
@@ -90805,8 +90784,8 @@
      "central": false,
      "remplacants": [
       {
-       "id": "cantal",
-       "nom": "cantal",
+       "id": "comte",
+       "nom": "comté",
        "ratio": 1
       }
      ]
@@ -90817,16 +90796,6 @@
      "nom": "olives",
      "qty": 10,
      "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 1,
-     "unit": "c. à s.",
      "base": false,
      "assaisonnement": false,
      "central": false
@@ -90877,7 +90846,7 @@
     },
     {
      "id": "garnir-pizza",
-     "action": "Étaler la pâte en disque d'environ 25 cm sur un papier huilé et fariné, puis garnir de ratatouille, poulet en morceaux, olives, câpres et fromage",
+     "action": "Étaler la pâte en disque d'environ 25 cm sur un papier huilé et fariné, puis garnir de ratatouille, poulet en morceaux, olives et fromage",
      "minutes": 8,
      "needs": [],
      "surveille": true,
@@ -90887,8 +90856,7 @@
       "ratatouille",
       "poulet-cuit",
       "tomme-savoie",
-      "olives-noires",
-      "capres"
+      "olives-noires"
      ],
      "enParallele": null,
      "attente": null,
@@ -102392,16 +102360,6 @@
      "central": false
     },
     {
-     "id": "anchois",
-     "ref": "anchois",
-     "nom": "filets d'anchois, à la place de la sauce Worcestershire",
-     "qty": 2,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "sel",
      "ref": "sel",
      "nom": "sel",
@@ -102480,7 +102438,7 @@
     },
     {
      "id": "sauce-cesar",
-     "action": "Mélanger huile, jus de citron, moutarde, anchois hachés très fin et sel, puis verser dans un petit flacon qui ferme bien",
+     "action": "Mélanger huile, jus de citron, moutarde et sel, puis verser dans un petit flacon qui ferme bien",
      "minutes": 3,
      "needs": [],
      "surveille": true,
@@ -102489,7 +102447,6 @@
       "huile-olive",
       "citron",
       "moutarde",
-      "anchois",
       "sel"
      ],
      "enParallele": null,
@@ -102627,16 +102584,6 @@
      ]
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 2,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "huile-olive",
      "ref": "huile-olive",
      "nom": "huile d'olive",
@@ -102713,7 +102660,7 @@
     },
     {
      "id": "sauce-au-persil",
-     "action": "Hacher le persil avec les câpres, l'huile, le vinaigre, la moutarde et le poivre",
+     "action": "Hacher le persil avec l'huile, le vinaigre, la moutarde et le poivre",
      "minutes": 3,
      "needs": [
       "chop-coarse"
@@ -102722,7 +102669,6 @@
      "astuce": null,
      "uses": [
       "persil",
-      "capres",
       "huile-olive",
       "vinaigre",
       "moutarde",
@@ -103427,16 +103373,6 @@
      "facultatif": true
     },
     {
-     "id": "capres",
-     "ref": "capres",
-     "nom": "câpres",
-     "qty": 1,
-     "unit": "c. à s.",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "vinaigre-balsamique",
      "ref": "vinaigre-balsamique",
      "nom": "vinaigre balsamique",
@@ -103533,7 +103469,6 @@
      "astuce": null,
      "uses": [
       "haricots-blancs-cuits",
-      "capres",
       "vinaigre-balsamique",
       "huile-olive",
       "sel",
@@ -129747,6 +129682,10 @@
      "parts": 1
     }
    }
+  },
+  "midi_sans_reste": {
+   "depuis": "2026-12-21",
+   "recette": "midi-omelette-tartines"
   }
  },
  "rayons": {
@@ -133238,7 +133177,8 @@
    "ids": [
     "fromage-rape",
     "parmesan",
-    "cantal"
+    "cantal",
+    "comte"
    ]
   },
   {
@@ -133578,14 +133518,14 @@
     "minimum": 1,
     "jusqua": 2,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "petits-pois-surgeles",
     "minimum": 2,
     "jusqua": null,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "haricots-verts-surgeles",
@@ -133599,7 +133539,7 @@
     "minimum": 1,
     "jusqua": null,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "legumes-surgeles",
@@ -133677,13 +133617,6 @@
     "jusqua": null,
     "hebdo": false,
     "unite": "pièce (butternut ou potimarron)"
-   },
-   {
-    "ingredient": "poireau",
-    "minimum": 2,
-    "jusqua": 4,
-    "hebdo": true,
-    "unite": "pièce"
    },
    {
     "ingredient": "parmesan",
@@ -133847,7 +133780,7 @@
     "unite": "brique de 20 cl"
    },
    {
-    "ingredient": "cantal",
+    "ingredient": "comte",
     "minimum": 1,
     "jusqua": null,
     "hebdo": false,
@@ -133866,20 +133799,6 @@
     "jusqua": null,
     "hebdo": false,
     "unite": "pot de 300 g"
-   },
-   {
-    "ingredient": "anchois",
-    "minimum": 1,
-    "jusqua": null,
-    "hebdo": false,
-    "unite": "bocal de 90 g"
-   },
-   {
-    "ingredient": "capres",
-    "minimum": 1,
-    "jusqua": null,
-    "hebdo": false,
-    "unite": "bocal de 100 g"
    },
    {
     "ingredient": "vinaigre-balsamique",

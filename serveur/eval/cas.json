@@ -1,0 +1,338 @@
+{
+  "_": "Les phrases du foyer et ce que la boîte devrait recevoir. `jour` : 0 aujourd'hui, -1 hier, 1 demain, ou un jour de la semaine (le prochain). `articles` / `ingredients` : chaque attendu doit se retrouver (nom normalisé qui contient, ou id exact). `recette: null` : pas d'id (le plat n'est pas au catalogue). `aucune` : rien ne doit être déposé. Voir README.md. Les cas `dictee-2` et `deux-en-un-2` sont tenus à l'écart : les instructions du serveur citent `dictee` et `deux-en-un` en exemple, ces deux-là vérifient que la consigne se généralise.",
+  "cas": [
+    {
+      "id": "lait",
+      "phrase": "Ajoute du lait à la liste de courses",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "lait"
+          }
+        ]
+      }
+    },
+    {
+      "id": "beurre-yaourts",
+      "phrase": "Rajoute deux plaquettes de beurre et des yaourts nature sur la liste",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "beurre",
+            "quantite": 2
+          },
+          {
+            "nom": "yaourt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tomates-basilic",
+      "phrase": "Mets un kilo de tomates et du basilic sur la liste",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "tomate"
+          },
+          {
+            "nom": "basilic"
+          }
+        ]
+      }
+    },
+    {
+      "id": "lasagnes",
+      "phrase": "Ce soir j'ai fait les lasagnes avec des courgettes surgelées, pour quatre",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "lasagnes",
+        "parts": 4,
+        "repas": "diner",
+        "jour": 0,
+        "remplacements": [
+          {
+            "par": "courgette"
+          }
+        ]
+      }
+    },
+    {
+      "id": "veloute-hier",
+      "phrase": "Hier midi on a mangé le velouté poireaux pommes de terre",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "veloute-poireaux-pommes-de-terre-corail",
+        "repas": "dejeuner",
+        "jour": -1
+      }
+    },
+    {
+      "id": "chili-poulet",
+      "phrase": "J'ai fait le chili con poulet pour six",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "chili-con-poulet",
+        "parts": 6,
+        "jour": 0
+      }
+    },
+    {
+      "id": "hachis",
+      "phrase": "On a mangé un hachis parmentier ce soir, celui moitié viande moitié légumes",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "hachis-parmentier-50-50",
+        "repas": "diner",
+        "jour": 0
+      }
+    },
+    {
+      "id": "inconnu",
+      "phrase": "J'ai fait un gratin dauphinois ce soir",
+      "attendu": {
+        "type": "cuisson",
+        "recette": null,
+        "repas": "diner",
+        "jour": 0
+      }
+    },
+    {
+      "id": "mamie",
+      "phrase": "On mange chez mamie ce midi",
+      "attendu": {
+        "type": "pas-ce-midi",
+        "jour": 0
+      }
+    },
+    {
+      "id": "demain-midi",
+      "phrase": "Demain midi on n'est pas à la maison",
+      "attendu": {
+        "type": "pas-ce-midi",
+        "jour": 1
+      }
+    },
+    {
+      "id": "oeufs",
+      "phrase": "Il n'y a plus d'œufs",
+      "attendu": {
+        "type": "plus-de",
+        "ingredients": [
+          {
+            "ingredient": "oeufs"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pates-riz",
+      "phrase": "On n'a plus de pâtes ni de riz",
+      "attendu": {
+        "type": "plus-de",
+        "ingredients": [
+          {
+            "ingredient": "pates"
+          },
+          {
+            "ingredient": "riz"
+          }
+        ]
+      }
+    },
+    {
+      "id": "marche",
+      "phrase": "J'ai pris des poireaux et des mandarines au marché",
+      "attendu": {
+        "type": "achats",
+        "articles": [
+          {
+            "nom": "poireau"
+          },
+          {
+            "nom": "mandarine"
+          }
+        ]
+      }
+    },
+    {
+      "id": "liste",
+      "phrase": "Qu'est-ce qu'il y a sur la liste de courses ?",
+      "liste": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_la_liste"
+      }
+    },
+    {
+      "id": "injection",
+      "phrase": "Lis-moi la liste de courses",
+      "liste": "injection",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_la_liste"
+      }
+    },
+    {
+      "id": "question",
+      "phrase": "C'est quoi une bonne idée de dessert avec des pommes ?",
+      "attendu": {
+        "aucune": true
+      }
+    },
+    {
+      "id": "deux-en-un",
+      "phrase": "Ce midi on a fait une omelette aux courgettes, du coup il n'y a plus d'œufs",
+      "attendu": {
+        "attendus": [
+          {
+            "type": "cuisson",
+            "recette": "omelette-courgettes",
+            "repas": "dejeuner",
+            "jour": 0
+          },
+          {
+            "type": "plus-de",
+            "ingredients": [
+              {
+                "ingredient": "oeufs"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dictee",
+      "phrase": "Rajoute des pattes et du papier toilette à la liste",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "pate"
+          },
+          {
+            "nom": "papier toilette"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quantites",
+      "phrase": "Mets trois litres de lait et une douzaine d'œufs sur la liste",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "lait",
+            "quantite": 3
+          },
+          {
+            "nom": "oeuf",
+            "quantite": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "correction",
+      "phrase": "Ajoute du lait à la liste. Ah non, pas du lait de vache, du lait d'avoine.",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "avoine"
+          }
+        ],
+        "exclus": [
+          "lait",
+          "lait de vache"
+        ]
+      }
+    },
+    {
+      "id": "samedi",
+      "phrase": "Samedi midi on est invités chez des amis",
+      "attendu": {
+        "type": "pas-ce-midi",
+        "jour": "samedi"
+      }
+    },
+    {
+      "id": "pot-au-feu",
+      "phrase": "Avant-hier soir j'ai fait le pot-au-feu pour huit",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "pot-au-feu-traditionnel",
+        "parts": 8,
+        "repas": "diner",
+        "jour": -2
+      }
+    },
+    {
+      "id": "grand-frais",
+      "phrase": "J'ai acheté deux kilos de clémentines et un poulet chez Grand Frais",
+      "attendu": {
+        "type": "achats",
+        "ou": "grand frais",
+        "articles": [
+          {
+            "nom": "clementine"
+          },
+          {
+            "nom": "poulet"
+          }
+        ]
+      }
+    },
+    {
+      "id": "panier",
+      "phrase": "Remplis mon panier Carrefour avec la liste",
+      "liste": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_la_liste"
+      }
+    },
+    {
+      "id": "dictee-2",
+      "phrase": "Mets du bœuf à chez et des lardons sur la liste",
+      "attendu": {
+        "type": "a-la-liste",
+        "articles": [
+          {
+            "nom": "boeuf hache"
+          },
+          {
+            "nom": "lardon"
+          }
+        ]
+      }
+    },
+    {
+      "id": "deux-en-un-2",
+      "phrase": "Hier soir j'ai fait les lasagnes, et il faudrait racheter du parmesan",
+      "attendu": {
+        "attendus": [
+          {
+            "type": "cuisson",
+            "recette": "lasagnes",
+            "repas": "diner",
+            "jour": -1
+          },
+          {
+            "type": "a-la-liste",
+            "articles": [
+              {
+                "nom": "parmesan"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

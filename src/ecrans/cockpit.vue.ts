@@ -22,6 +22,7 @@
 
 import { jourISO, type EtatCourse } from "../db";
 import { cleGeste } from "../db/reglages";
+import type { ASortirDuCongelo } from "../db/congelo";
 import { minutesParJour, type Calcul } from "../model/calcul";
 import { joue, SAUTE, type Jeu } from "../model/jeu";
 import { heureDuDiner, horaire, type PropositionDuSoir } from "../model/pause";
@@ -66,6 +67,9 @@ export interface Tache {
    * bocal apprend à ne plus lire le cockpit (T16).
    */
   cocher?: string;
+  /** A3 — le geste coché est « sortir du congélo » : « Fait » déplace CE lot
+   *  au frigo, dans la même écriture que le drapeau (`db/congelo.ts`). */
+  sortir?: ASortirDuCongelo;
   /**
    * Le plat que « Je lance ça » pose sur le dîner de ce soir avant d'ouvrir sa
    * mise en place — T129. Seulement sur la ligne « Ce soir ».
@@ -224,7 +228,12 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
         ? `Pour demain : ${aSortir.plat.titre} — une nuit au frigo, il sera prêt.`
         : "Pour demain — une nuit au frigo, et il se réchauffe tel quel.",
       route: { ecran: "ce-soir" },
-      ...(jour0 ? { cocher: cleGeste(jourISO(jour0.date), aSortir.lot.type) } : {}),
+      ...(jour0
+        ? {
+            cocher: cleGeste(jourISO(jour0.date), aSortir.lot.type),
+            sortir: { jour: jourISO(jour0.date), type: aSortir.lot.type, ref: aSortir.lot.ref },
+          }
+        : {}),
     });
   if (geste && !etat.gesteFait)
     taches.push({
@@ -233,7 +242,12 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
       titre: titreDuGeste(geste),
       detail: JOURS_VISIBLES ? detailDuGeste(geste) : detailDuGesteSansJours(geste),
       route: JOURS_VISIBLES ? { ecran: "aujourdhui" } : { ecran: "cuisiner", creneau: geste.creneau },
-      ...(!JOURS_VISIBLES && jour0 ? { cocher: cleGeste(jourISO(jour0.date), geste.type) } : {}),
+      ...(!JOURS_VISIBLES && jour0
+        ? {
+            cocher: cleGeste(jourISO(jour0.date), geste.type),
+            sortir: { jour: jourISO(jour0.date), type: geste.type, ref: geste.ref },
+          }
+        : {}),
     });
 
   // 3. CE QUI EST PASSÉ AU FRIGO — T103. Après le geste du jour parce que c'est

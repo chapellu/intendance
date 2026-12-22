@@ -2,7 +2,8 @@
 
 import { describe, expect, test } from "vitest";
 import type { CarteDuSoir, LotMange } from "../model/pause";
-import { ceQuiAttend, classeAchats, de, ligneAchats, ligneHeure, nomCourt, phraseDuLot, raison } from "./ceSoir.vue";
+import type { PropositionDuSoir } from "../model/pause";
+import { ceQuiAttend, classeAchats, de, ligneAchats, ligneASortir, ligneHeure, nomCourt, phraseDuLot, raison } from "./ceSoir.vue";
 
 const lot = (o: Partial<LotMange>): LotMange => ({
   type: "lentilles",
@@ -10,6 +11,7 @@ const lot = (o: Partial<LotMange>): LotMange => ({
   location: "frigo",
   band: "2-repas",
   joursRestants: 1,
+  ref: null,
   ...o,
 });
 
@@ -131,5 +133,23 @@ describe("une raison, la première, dans l'ordre du rang", () => {
       "mange 3 repas d’escalopes au congélo",
     );
     expect(raison(carte({}))).toBeNull();
+  });
+});
+
+describe("A3 — « à sortir ce soir » se dit fait, et n'en demande pas une seconde", () => {
+  const p = (aSortir: PropositionDuSoir["aSortir"]) => ({ aSortir }) as PropositionDuSoir;
+  const lasagnes = lot({ type: "lasagnes", location: "congelo", band: "3-repas", ref: "8" });
+  const gratin = lot({ type: "gratin-pates", location: "congelo", band: "3-repas", ref: "7" });
+
+  test("rien de sorti : les deux premiers blocs, à sortir", () => {
+    expect(ligneASortir(p([{ lot: lasagnes, plat: null, sorti: false }, { lot: gratin, plat: null, sorti: false }]))).toMatch(
+      /^À sortir ce soir pour demain : .*lasagnes.* · .*gratin/,
+    );
+  });
+
+  test("un bloc sorti ce soir : la ligne le confirme, et ne nomme plus les autres", () => {
+    const l = ligneASortir(p([{ lot: { ...lasagnes, location: "frigo" }, plat: null, sorti: true }, { lot: gratin, plat: null, sorti: false }]));
+    expect(l).toMatch(/^Sorti ce soir pour demain : .*lasagnes/);
+    expect(l).not.toMatch(/gratin/);
   });
 });

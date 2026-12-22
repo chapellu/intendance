@@ -155,7 +155,12 @@ export function Coquille({
                 // seulement sur son ouverture : `poser` et `parts` sont des
                 // détours du même geste, et un onglet qui s'éteint sous le doigt
                 // fait croire qu'on a quitté ce qu'on était en train de faire.
-                actif={route.ecran === o.route.ecran || (o.route.ecran === "fil" && EN_PASSE.has(route.ecran))}
+                actif={
+                  route.ecran === o.route.ecran ||
+                  (o.route.ecran === "fil" && EN_PASSE.has(route.ecran)) ||
+                  // T216 — la boîte aux lettres s'ouvre depuis les courses.
+                  (o.route.ecran === "courses" && route.ecran === "claude")
+                }
               />
             ))}
           </nav>

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { repartir, retenir } from "./remplacants";
+import { lireCatalogue } from "./catalogue";
+import { nomCourt, nomDeLOriginal, options, repartir, retenir } from "./remplacants";
 
 const farine = {
   id: "farine-complete",
@@ -70,5 +72,43 @@ describe("repartir — un fond qui ne suffit pas se complète", () => {
     const miel = { id: "sirop", unit: "g", remplacants: [{ id: "miel", nom: "miel", ratio: 1.5 }] };
     const p = repartir(miel, 30, (id) => (id === "sirop" ? 10 : null));
     expect(p.map((x) => [x.id, x.qty])).toEqual([["sirop", 10], ["miel", 30]]);
+  });
+});
+
+describe("deux puces ne disent jamais le même mot", () => {
+  const catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
+  const ligne = (plat: string, id: string) =>
+    catalogue.plats.find((p) => p.id === plat)!.ingredients.find((i) => i.id === id)!;
+  const puces = (ing: Parameters<typeof nomDeLOriginal>[0]) =>
+    options(ing).map((o, n) => (n === 0 ? nomDeLOriginal(ing, catalogue.plats) : o.nom));
+
+  test("sur tout le corpus, chaque ligne à remplaçants a des puces distinctes", () => {
+    const doublons = catalogue.plats.flatMap((p) =>
+      p.ingredients
+        .filter((i) => i.remplacants?.length)
+        .flatMap((i) => {
+          const noms = puces(i).map((n) => n.toLocaleLowerCase("fr"));
+          return new Set(noms).size < noms.length ? [`${p.id} · ${i.nom}`] : [];
+        }),
+    );
+    expect(doublons).toEqual([]);
+  });
+
+  test("le fromage en bloc de la bolognaise et son parmesan", () => {
+    expect(puces(ligne("pates-bolognaise", "fromage-rape"))).toEqual(["fromage râpé", "parmesan"]);
+  });
+
+  test("la « farine T110 » des gâteaux du blog est du grand épeautre, et la T110 de blé la remplace", () => {
+    expect(puces(ligne("brownies-foret-noire-griottes", "farine-epeautre"))).toEqual(["farine de grand épeautre", "farine T110"]);
+  });
+
+  test("sans collision, la puce garde le nom court de la ligne", () => {
+    const l = ligne("blinis-de-legumes", "farine-complete");
+    expect(l.nom).toMatch(/ ou /);
+    expect(nomDeLOriginal(l, catalogue.plats)).toBe(nomCourt(l.nom));
+  });
+
+  test("les petits pois surgelés des croquettes sont des surgelés, que les frais remplacent", () => {
+    expect(puces(ligne("croquettes-kasha", "petits-pois-surgeles"))).toEqual(["petits pois surgelés", "petits pois frais"]);
   });
 });

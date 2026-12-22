@@ -3,13 +3,20 @@
 // Un bouton, un panneau qui monte du bas : on cherche, on compte, on ajoute.
 // C'est le geste qui manquait : deux plaquettes de beurre achetées en passant
 // n'avaient aucun chemin vers le stock, sauf à relever tout le frigo.
+//
+// T215 — LE MÊME PANNEAU MET SUR LA LISTE (`vers="liste"`). Chercher, compter,
+// créer un produit que le catalogue ne connaît pas : c'est le même geste,
+// seule la destination change — et le rangement, qui n'a pas de sens pour ce
+// qu'on n'a pas encore acheté.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ajouterAuStock, annulerAjout, base } from "../db";
+import { ajouterALaListe, remettreALaListe } from "../db/aAcheter";
 import { useJournal, usePlacard } from "../db/hooks";
 import { poidsConnu } from "../db/journal";
 import { chercherIngredient, idDuNom, ingredientsConnus } from "../ecrans/stock.vue";
 import { placesDuReleve } from "../model/journal";
+import type { LigneAAcheter } from "../model/aAcheter";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
 import { Feuille as FeuilleDuKit } from "./kit";
@@ -21,10 +28,11 @@ export interface Suggestion {
   unites?: number;
 }
 
-interface Ajout {
-  evenement: number;
-  cles: string[];
+export interface Ajout {
   texte: string;
+  /** Défaire exactement ce qui vient d'être fait — l'entrée au stock, ou la
+   *  ligne de liste (remise telle qu'elle était). */
+  annuler: () => Promise<void>;
 }
 
 export function AjouterAuStock({
@@ -37,6 +45,10 @@ export function AjouterAuStock({
   onFerme,
   libelle = "+ Ajouter",
   className = "btn btn-primary",
+  vers = "stock",
+  aLaMain = [],
+  voulues = [],
+  onAjoute,
 }: {
   catalogue: Catalogue;
   /** Les clés de la liste en cours : ce qu'on ajoute y passe « rangé ». */
@@ -51,6 +63,16 @@ export function AjouterAuStock({
   onFerme?: () => void;
   libelle?: string;
   className?: string;
+  /** T215 — où va ce qu'on ajoute : au stock (c'est rangé), ou sur la liste. */
+  vers?: "stock" | "liste";
+  /** Les lignes à la main encore à acheter : « Déjà sur la liste : 2 ». */
+  aLaMain?: readonly LigneAAcheter[];
+  /** Toutes celles jamais demandées, achetées comprises : redemander du papier
+   *  toilette repart de la quantité de la dernière fois, pas de 1. */
+  voulues?: readonly LigneAAcheter[];
+  /** Quand l'écran tient son propre « Annuler » : UN toast par écran, pas un
+   *  par bouton, sans quoi deux se posent au même endroit. */
+  onAjoute?: (a: Ajout) => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [dernier, setDernier] = useState<Ajout | null>(null);
@@ -85,9 +107,13 @@ export function AjouterAuStock({
           titreSuggestions={titreSuggestions}
           depart={ouvrirSur ?? null}
           nomDepart={nomDepart}
+          vers={vers}
+          aLaMain={aLaMain}
+          voulues={voulues}
           onFerme={fermer}
           onAjoute={(a) => {
-            setDernier(a);
+            if (onAjoute) onAjoute(a);
+            else setDernier(a);
             fermer();
           }}
         />
@@ -98,7 +124,7 @@ export function AjouterAuStock({
           <button
             className="btn btn-ghost"
             onClick={() => {
-              void annulerAjout(base, dernier);
+              void dernier.annuler();
               setDernier(null);
             }}
           >
@@ -117,6 +143,9 @@ function Feuille({
   titreSuggestions,
   depart,
   nomDepart,
+  vers,
+  aLaMain,
+  voulues,
   onFerme,
   onAjoute,
 }: {
@@ -126,16 +155,34 @@ function Feuille({
   titreSuggestions: string;
   depart: string | null;
   nomDepart?: string | undefined;
+  vers: "stock" | "liste";
+  aLaMain: readonly LigneAAcheter[];
+  voulues: readonly LigneAAcheter[];
   onFerme: () => void;
   onAjoute: (a: Ajout) => void;
 }) {
+  const liste = vers === "liste";
   const journal = useJournal();
   const placard = usePlacard(catalogue);
   const champ = useRef<HTMLInputElement>(null);
   const [cherche, setCherche] = useState("");
   const [choisi, setChoisi] = useState<string | null>(depart);
-  const nom = (id: string) => (id === depart && nomDepart ? nomDepart : nomLisible(catalogue, id));
-  const [n, setN] = useState(() => suggestions.find((s) => s.id === depart)?.unites ?? 1);
+  // Le nom TAPÉ d'un produit nouveau : son id perd les accents (`idDuNom`), la
+  // ligne de liste doit les garder — « pâtes fraîches », pas « pates fraiches ».
+  const [tape, setTape] = useState<{ id: string; nom: string } | null>(null);
+  const nom = (id: string) =>
+    id === depart && nomDepart
+      ? nomDepart
+      : tape?.id === id
+        ? tape.nom
+        : (voulues.find((l) => l.ingredient === id)?.nom ?? nomLisible(catalogue, id));
+  const dejaSurLaListe = (id: string | null) => (liste && id ? aLaMain.find((l) => l.ingredient === id) : undefined);
+  const depuisLaListe = (id: string | null) =>
+    dejaSurLaListe(id)?.unites ??
+    (liste ? voulues.find((l) => l.ingredient === id)?.unites : undefined) ??
+    suggestions.find((s) => s.id === id)?.unites ??
+    1;
+  const [n, setN] = useState(() => depuisLaListe(depart));
 
   // T180 — RANGÉ OÙ ? La place que le relevé donne à l'ingrédient est proposée
   // d'office : des tomates pelées vont sur l'étagère où sont les autres, sans un
@@ -179,12 +226,24 @@ function Feuille({
 
   const choisir = (id: string) => {
     setChoisi(id);
-    setN(suggestions.find((s) => s.id === id)?.unites ?? 1);
+    setN(depuisLaListe(id));
     setZone(placeDe(id));
   };
 
   const ajouter = async () => {
-    if (!choisi || !journal) return;
+    if (!choisi) return;
+    if (liste) {
+      // L'id d'achat, alias résolu : c'est celui de la semaine et des
+      // planchers, avec lesquels la ligne doit se fondre.
+      const ingredient = catalogue.rayons.aliases[choisi] ?? choisi;
+      const avant = await ajouterALaListe(base, { ingredient, nom: nom(choisi), unites: n });
+      onAjoute({
+        texte: `${nom(choisi)} × ${n} sur la liste`,
+        annuler: () => remettreALaListe(base, ingredient, avant),
+      });
+      return;
+    }
+    if (!journal) return;
     const cles = panier ? [...panier.keys()].filter((k) => k.startsWith(`${choisi}|`)) : [];
     const r = await ajouterAuStock(
       base,
@@ -192,7 +251,10 @@ function Feuille({
       cles,
     );
     const ou = zones.find((z) => z.id === zone)?.label;
-    onAjoute({ ...r, texte: `${nom(choisi)} × ${n} ajouté au stock${ou ? ` — ${ou}` : ""}` });
+    onAjoute({
+      texte: `${nom(choisi)} × ${n} ajouté au stock${ou ? ` — ${ou}` : ""}`,
+      annuler: () => annulerAjout(base, r),
+    });
   };
 
   const deja = choisi ? (placard?.parIngredient.get(choisi)?.unites ?? 0) : 0;
@@ -215,12 +277,18 @@ function Feuille({
     ) : null;
 
   return (
-    <FeuilleDuKit titre={choisi ? nom(choisi) : "Ajouter au stock"} nom="Ajouter au stock" focus={champ} onFerme={onFerme}>
+    <FeuilleDuKit
+      titre={choisi ? nom(choisi) : liste ? "Ajouter à la liste" : "Ajouter au stock"}
+      nom={liste ? "Ajouter à la liste" : "Ajouter au stock"}
+      focus={champ}
+      onFerme={onFerme}
+    >
         {choisi ? (
           <>
             <div className="co-note">
+              {dejaSurLaListe(choisi) ? `Déjà sur la liste : ${dejaSurLaListe(choisi)!.unites}. ` : ""}
               {deja > 0 ? `Vous en avez déjà ${deja}.` : "Vous n’en avez pas en ce moment."}
-              {poids ? ` Compté par ${poids.amount} ${poids.unit}.` : ""}
+              {poids && !liste ? ` Compté par ${poids.amount} ${poids.unit}.` : ""}
             </div>
             <div className="aj-compte">
               <button className="aj-rond" aria-label="un de moins" onClick={() => setN(Math.max(1, n - 1))}>
@@ -236,7 +304,7 @@ function Feuille({
             <div className="co-note" style={{ textAlign: "center" }}>
               paquets, boîtes ou pièces
             </div>
-            {zones.length ? (
+            {zones.length && !liste ? (
               <>
                 <div className="co-kicker" style={{ margin: "var(--space-3) 0 var(--space-1)" }}>
                   Rangé où ?
@@ -259,7 +327,7 @@ function Feuille({
               </>
             ) : null}
             <button className="btn btn-primary btn-block aj-go" onClick={() => void ajouter()}>
-              Ajouter {n} au stock
+              {liste ? `Mettre ${n} sur la liste` : `Ajouter ${n} au stock`}
             </button>
             {depart === null ? (
               <button className="btn btn-ghost btn-block" onClick={() => setChoisi(null)}>
@@ -299,7 +367,13 @@ function Feuille({
                   </>
                 ) : null}
                 {nouveau && !existe ? (
-                  <button className="aj-ligne aj-nouveau" onClick={() => choisir(nouveau)}>
+                  <button
+                    className="aj-ligne aj-nouveau"
+                    onClick={() => {
+                      setTape({ id: nouveau, nom: cherche.trim() });
+                      choisir(nouveau);
+                    }}
+                  >
                     + Nouveau produit : « {cherche.trim()} »
                   </button>
                 ) : null}

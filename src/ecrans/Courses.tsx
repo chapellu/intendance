@@ -5,6 +5,7 @@
 // sac. L'ancien interrupteur « Au magasin / À la maison » obligeait à savoir
 // qu'au magasin un toucher ne changeait PAS le stock — et c'est exactement là
 // qu'on se perdait. « + J'ai acheté » couvre ce qui n'est pas sur la liste.
+// « + À acheter » (T215) y met ce qu'aucun calcul ne pouvait y mettre.
 //
 // C'EST LE PREMIER ÉCRAN QUI VIT VRAIMENT SUR LA PERSISTANCE. Une liste de
 // courses qu'on ouvre au magasin, qu'on met en poche entre deux rayons et qui
@@ -15,69 +16,53 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { base, cocher, jourISO, rentrer, rentrerLesCoches, viderCourses } from "../db";
-import { useCatalogue, useCourses, usePlacard, usePlanchersDenrees, useSemaine } from "../db/hooks";
+import { redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { useCatalogue, useSemaine } from "../db/hooks";
+import { useClaude } from "../db/boite";
+import { chemin } from "../nav/routes";
+import type { LigneAAcheter } from "../model/aAcheter";
+import { useListeDeCourses } from "./useListe";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
-import { fruitsDeLaSemaine, sousLeurPlancher } from "../model/plancherGardeManger";
 import { Corps } from "../ui/Coquille";
 import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
 import { listeParIngredient } from "./ticket.vue";
 import {
   aVerifierParRaison,
-  phraseDuPlancher,
   quantiteDeLArticle,
-  vueDesCourses,
+  raisonDeLArticle,
+  texteDeLaListe,
   type Article,
+  type VueCourses,
 } from "./courses.vue";
 import { correspond, pluriel } from "./stock.vue";
 import { nomLisibleDe } from "../ui/noms";
-import { AjouterAuStock } from "../ui/Ajouter";
+import { AjouterAuStock, type Ajout } from "../ui/Ajouter";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import { ageDuReleve, phraseDeReference, referenceDe, type References } from "../model/references";
 import { phraseDIssue, poserCle, rafraichirReferences, useReferences, type Issue } from "../db/references";
-import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
 
 export function Courses() {
   const { catalogue } = useCatalogue();
   const { jeu, calc } = useSemaine(catalogue);
-  const etats = useCourses();
-  // LE PLACARD ET LES PLANCHERS — T41. La liste ne vient plus seulement de la
-  // semaine : ce qui est sous son plancher EST la liste Carrefour. On attend les
-  // deux, comme on attend `etats` : une liste affichée puis complétée d'une
-  // ligne un instant plus tard est une liste dans laquelle on ne peut pas avoir
-  // confiance, et c'est le seul écran qu'on lit debout dans un rayon.
-  const placard = usePlacard(catalogue);
-  const planchers = usePlanchersDenrees();
-  if (!jeu || !calc || !etats || !placard || !planchers) return null;
-  return (
-    <Contenu
-      jeu={jeu}
-      calc={calc}
-      etats={etats}
-      sous={avecLesFruits(
-        sousLeurPlancher(jeu.catalogue, placard, planchers),
-        fruitsDeLaSemaine(jeu.catalogue, placard, new Date().getMonth() + 1),
-      )}
-    />
-  );
+  // T216 — la liste est calculée là où la boîte aux lettres la prend aussi.
+  const liste = useListeDeCourses(jeu ?? null, calc ?? null);
+  if (!jeu || !calc || !liste) return null;
+  return <Contenu jeu={jeu} calc={calc} {...liste} />;
 }
-
-/** T145 — un fruit qui a déjà un plancher validé ne fait pas deux lignes. */
-const avecLesFruits = <L extends { ingredient: string }>(planchers: L[], fruits: L[]): L[] => [
-  ...planchers,
-  ...fruits.filter((f) => !planchers.some((p) => p.ingredient === f.ingredient)),
-];
 
 function Contenu({
   jeu,
   calc,
-  etats,
-  sous,
+  vue,
+  aLaMain,
+  ouvertes,
 }: {
   jeu: Jeu;
   calc: Calcul;
-  etats: NonNullable<ReturnType<typeof useCourses>>;
-  sous: ReturnType<typeof sousLeurPlancher>;
+  vue: VueCourses;
+  aLaMain: readonly LigneAAcheter[];
+  ouvertes: LigneAAcheter[];
 }) {
   // T138 — la photo du ticket vit ici, en mémoire, le temps de la revue.
   // T160 — ou la facture PDF du drive, au même titre.
@@ -89,10 +74,14 @@ function Contenu({
   // frappe AMINCIT la liste, rayons gardés, sans rien réordonner ; elle passe
   // aussi dans « Déjà rangés », pour défaire un rangement trop vite fait.
   const [cherche, setCherche] = useState("");
-  const vue = useMemo(
-    () => vueDesCourses(jeu.catalogue, calc.panier, etats, sous, new Date().setHours(0, 0, 0, 0)),
-    [jeu.catalogue, calc.panier, etats, sous],
-  );
+  // UN SEUL « ANNULER » POUR L'ÉCRAN : ce qu'on vient d'acheter, de mettre
+  // sur la liste ou d'en retirer. Deux toasts se poseraient au même endroit.
+  const [dernier, setDernier] = useState<Ajout | null>(null);
+  useEffect(() => {
+    if (!dernier) return;
+    const t = setTimeout(() => setDernier(null), 6000);
+    return () => clearTimeout(t);
+  }, [dernier]);
   const aVerifier = useMemo(() => aVerifierParRaison(calc.aVerifier), [calc.aVerifier]);
   // T179 — LES RÉFÉRENCES DU MAGASIN, quand le téléphone en a une copie. Elles
   // annotent la ligne ; elles ne la font ni n'en retirent aucune.
@@ -105,7 +94,19 @@ function Contenu({
     // `vue.panier` ET NON `calc.panier` : c'est la semaine PLUS les lignes de
     // plancher, et c'est elle qui porte la quantité au moment où un article
     // rentre au stock (T27).
+    if (a.rentre && a.aLaMain && a.ligne.n === 0) {
+      // T215 — L'ENTRÉE AU STOCK RESTE, LA DEMANDE REVIENT. Dérentrer ne
+      // retire rien du placard (c'est vrai de toutes les lignes) ; une ligne à
+      // la main, elle, est satisfaite par cette entrée et sortirait de la
+      // liste au lieu d'y revenir. On la redemande, à partir de maintenant.
+      void redemander(base, a.cle, a.aLaMain);
+      return;
+    }
     void (a.rentre ? rentrer(base, a.cle, false) : cocher(base, a.cle, !a.coche));
+  };
+  const retirer = (m: LigneAAcheter) => {
+    void retirerDeLaListe(base, m.ingredient);
+    setDernier({ texte: `${m.nom} retiré de la liste`, annuler: () => remettreALaListe(base, m.ingredient, m) });
   };
 
   const restants = vue.articles.filter((a) => !a.rentre);
@@ -137,12 +138,24 @@ function Contenu({
     <Corps plat>
       <div className="st-tete">
         <div className="co-h">Courses</div>
+      </div>
+      <div className="co-gestes">
+        <AjouterAuStock
+          catalogue={jeu.catalogue}
+          vers="liste"
+          aLaMain={ouvertes}
+          voulues={aLaMain}
+          libelle="+ À acheter"
+          className="btn btn-secondary"
+          onAjoute={setDernier}
+        />
         <AjouterAuStock
           catalogue={jeu.catalogue}
           panier={vue.panier}
           suggestions={suggestions}
           libelle="+ J’ai acheté"
           className="btn btn-secondary"
+          onAjoute={setDernier}
         />
       </div>
       <div className="co-note" style={{ margin: "0 var(--space-1) var(--space-3)" }}>
@@ -172,7 +185,7 @@ function Contenu({
       ) : null}
       {filtre && trouves + rangesVus.length === 0 ? (
         <div className="co-vide" data-testid="courses-rien">
-          Rien de tel sur la liste. Acheté quand même ? « + J’ai acheté », en haut.
+          Rien de tel sur la liste. Il en faut ? « + À acheter ». Déjà acheté ? « + J’ai acheté ».
         </div>
       ) : null}
 
@@ -189,7 +202,15 @@ function Contenu({
               {r.nom}
             </div>
             {arts.map((a) => (
-              <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />
+              <Ligne
+                key={a.cle}
+                a={a}
+                refs={refs}
+                onClick={() => toucher(a)}
+                // Le ✕ seulement sur ce qui n'existe QUE par la main : sur une
+                // ligne que la semaine ou le plancher portent, il mentirait.
+                {...(a.aLaMain && a.ligne.n === 0 && !a.plancher ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
+              />
             ))}
           </div>
         );
@@ -250,6 +271,7 @@ function Contenu({
       </div>
 
       <ReferencesDuMagasin />
+      <LienClaude />
 
       {vue.orphelins > 0 || vue.coches + vue.rentres > 0 ? (
         <div className="co-note" style={{ marginTop: "var(--space-3)" }}>
@@ -258,6 +280,21 @@ function Contenu({
             onClick={() => void viderCourses(base)}
           >
             Remettre la liste à zéro
+          </button>
+        </div>
+      ) : null}
+
+      {dernier ? (
+        <div className="aj-toast" role="status">
+          <span>{dernier.texte}</span>
+          <button
+            className="btn btn-ghost"
+            onClick={() => {
+              void dernier.annuler();
+              setDernier(null);
+            }}
+          >
+            Annuler
           </button>
         </div>
       ) : null}
@@ -274,14 +311,20 @@ function Contenu({
   );
 }
 
-function Ligne({ a, refs, onClick }: { a: Article; refs: References | null; onClick: () => void }) {
+function Ligne({
+  a,
+  refs,
+  onClick,
+  onRetirer,
+}: {
+  a: Article;
+  refs: References | null;
+  onClick: () => void;
+  onRetirer?: () => void;
+}) {
   const etat = a.rentre ? " rentre" : a.coche ? " coche" : "";
-  const raison = a.plancher
-    ? phraseDuPlancher(a.plancher, a.ligne.n, a.ligne.achat)
-    : a.ligne.n > 1
-      ? `pour ${a.ligne.n} plats`
-      : "pour 1 plat";
-  return (
+  const raison = raisonDeLArticle(a);
+  const bouton = (
     <button className={`co-art${etat}`} aria-pressed={a.coche || a.rentre} onClick={onClick}>
       <span className="puce">{a.rentre ? "↓" : a.coche ? "✓" : ""}</span>
       <span style={{ flex: 1 }}>
@@ -291,6 +334,15 @@ function Ligne({ a, refs, onClick }: { a: Article; refs: References | null; onCl
       </span>
       <span className="q">{quantiteDeLArticle(a.ligne)}</span>
     </button>
+  );
+  if (!onRetirer) return bouton;
+  return (
+    <div className="co-main">
+      {bouton}
+      <button className="co-retirer" aria-label={`retirer ${a.ligne.nom} de la liste`} onClick={onRetirer}>
+        ✕
+      </button>
+    </div>
   );
 }
 
@@ -377,18 +429,7 @@ function ReferencesDuMagasin() {
  */
 function CopierPourCarrefour({ articles, refs }: { articles: Article[]; refs: References | null }) {
   const [etat, setEtat] = useState<"copie" | "echec" | null>(null);
-  const texte = useMemo(
-    () =>
-      texteCarrefour(
-        panierCarrefour(
-          articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
-          refs,
-        ),
-        jourISO(new Date()),
-        refs,
-      ),
-    [articles, refs],
-  );
+  const texte = useMemo(() => texteDeLaListe(articles, refs, jourISO(new Date())), [articles, refs]);
   useEffect(() => setEtat(null), [texte]);
   if (!articles.length) return null;
   const copier = async () => {
@@ -424,6 +465,20 @@ function CopierPourCarrefour({ articles, refs }: { articles: Article[]; refs: Re
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** T216 — la boîte aux lettres s'ouvre d'ici : c'est la liste qu'elle partage. */
+function LienClaude() {
+  const etat = useClaude();
+  if (!etat) return null;
+  const n = etat.enAttente.length;
+  return (
+    <div style={{ marginTop: "var(--space-2)" }}>
+      <a className="btn btn-ghost" href={chemin({ ecran: "claude" })}>
+        ▸ Claude{etat.actif ? (n ? ` · ${n} proposition${n > 1 ? "s" : ""}` : " · allumé") : ""}
+      </a>
     </div>
   );
 }

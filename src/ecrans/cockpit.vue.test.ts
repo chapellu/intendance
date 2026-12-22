@@ -13,6 +13,7 @@ import { JOURS_VISIBLES } from "../nav/jours";
 import { eteint } from "../nav/routes";
 import { aFaire, detailDesCourses, resumeCuisine, resumeSansJours, typeDuGeste, vueDuCockpit } from "./cockpit.vue";
 import { vueAPrevoir } from "./prevoir.vue";
+import { gesteDuJour } from "./aujourdhui.vue";
 
 const LUNDI = new Date("2026-08-17T12:00:00Z");
 const catalogue: Catalogue = lireCatalogue(
@@ -138,6 +139,24 @@ describe("T129 — la ligne « Ce soir » nomme le plat, et ce qui attend", () =
     expect(v.taches.find((x) => x.cle === "ce-soir")!.detail).not.toMatch(/lasagnes/);
   });
 
+  test("A3 — « Fait » porte le lot que la proposition a nommé", () => {
+    jeu.stock = [
+      { type: "lasagnes", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-08-10", location: "congelo", ref: "8" },
+    ];
+    const t = avecProposition().vue.taches.find((x) => x.cle.startsWith("geste|"))!;
+    expect(t.sortir).toEqual({ jour: "2026-08-17", type: "lasagnes", ref: "8" });
+  });
+
+  test("A3 — sorti ce soir, le geste reste le sien : le cockpit ne réclame pas une seconde boîte", () => {
+    jeu.stock = [
+      // Le gratin presse davantage ; les lasagnes viennent d'être sorties.
+      { type: "gratin-pates", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-06-01", location: "congelo", ref: "7" },
+      { type: "lasagnes", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-08-10", location: "frigo", ref: "8", sortiLe: "2026-08-17" },
+    ];
+    const { soir } = avecProposition();
+    expect(typeDuGeste(null, soir)).toBe("lasagnes");
+  });
+
   test("le geste d'un plat posé demain passe devant celui de la proposition", () => {
     jeu.stock = [
       { type: "lasagnes", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-08-10", location: "congelo", ref: "8" },
@@ -164,6 +183,21 @@ describe("le geste du jour", () => {
 
   test("coché, il quitte la liste — sinon le cockpit réclame ce qui est fait", () => {
     expect(vue(new Map(), true).taches.find((x) => x.cle.startsWith("geste|"))).toBeUndefined();
+  });
+
+  test("A3 — il nomme le lot, et le garde une fois sorti ce soir : « Fait ✓ » reste décochable", () => {
+    // Des copies : `jeu.stock` partage ses lots avec le catalogue du module.
+    const i = jeu.stock.findIndex((l) => l.type === "sauce-bolognaise" && l.location === "congelo");
+    const lot = { ...jeu.stock[i]!, ref: "42" };
+    const avec = (l: typeof lot) => (jeu.stock = jeu.stock.map((x, k) => (k === i ? l : x)));
+    avec(lot);
+    expect(gesteDuJour(jeu, calculer(jeu))).toMatchObject({ type: "sauce-bolognaise", ref: "42" });
+    // « Fait » : le lot passe au frigo, daté de ce soir.
+    avec({ ...lot, location: "frigo", sortiLe: "2026-08-17" });
+    expect(gesteDuJour(jeu, calculer(jeu))).toMatchObject({ type: "sauce-bolognaise", ref: "42" });
+    // Sorti hier, il n'est plus le geste d'aujourd'hui.
+    avec({ ...lot, location: "frigo", sortiLe: "2026-08-16" });
+    expect(gesteDuJour(jeu, calculer(jeu))).toBeNull();
   });
 });
 

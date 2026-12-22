@@ -23,6 +23,8 @@ export interface GesteDuJour {
    * plat posé ne l'est pas.
    */
   creneau: CleCreneau;
+  /** A3 — la clé de base du lot à sortir : « Fait » déplace celui-là. */
+  ref: string | null;
 }
 
 /**
@@ -42,7 +44,17 @@ export function gesteDuJour(jeu: Jeu, calc: Calcul): GesteDuJour | null {
     // « Reste réchauffé » prend demain midi, se DESTINE au congélateur mais
     // dort au frigo : le lire par `espace` réclamait de « sortir du congélo »
     // un velouté qui n'y était jamais entré.
-    const lot = calc.depot.lignes.find((l) => l.type === ch.type && l.location === "congelo");
+    //
+    // A3 — OU DÉJÀ SORTI CE SOIR. « Fait » déplace le lot au frigo ; le geste
+    // reste le même jusqu'à minuit, pour que « Fait ✓ » s'affiche et se
+    // décoche — sans ça il disparaissait sous le doigt, et la ligne suivante
+    // demandait de sortir une seconde boîte.
+    // `sortiLe` est lu comme `born` (`new Date("AAAA-MM-JJ")`) : on compare
+    // deux dates lues de la même façon, jamais une date UTC à un jour local.
+    const ce = new Date(jourISO(jeu.jours[0]!.date)).getTime();
+    const lot =
+      calc.depot.lignes.find((l) => l.type === ch.type && l.location !== "congelo" && l.sortiLe?.getTime() === ce) ??
+      calc.depot.lignes.find((l) => l.type === ch.type && l.location === "congelo");
     if (!lot) continue;
     const jour = jeu.jours[c.jour];
     if (!jour) continue;
@@ -51,6 +63,7 @@ export function gesteDuJour(jeu: Jeu, calc: Calcul): GesteDuJour | null {
       quand: `${c.label} de demain`,
       titre: jeu.plats[rid as string]?.titre ?? "",
       creneau: { jour: jourISO(jour.date), repas: c.repas },
+      ref: lot.ref,
     };
   }
   return null;

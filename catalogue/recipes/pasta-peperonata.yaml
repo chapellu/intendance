@@ -35,7 +35,6 @@ recipe:
     - {id: poivron, name: "poivrons (2 rouges, 1 vert)", qty: 3, unit: pièce}
     - {id: tomates-roma, name: grosses tomates Roma, qty: 6, unit: pièce}
     - {id: oignon, name: oignons, qty: 2, unit: pièce}
-    - {id: capres, name: câpres, qty: 1, unit: c. à s.}
     - {id: huile-olive, name: huile d'olive, qty: 4, unit: c. à s.}
     - {id: ail, name: ail, qty: 1, unit: gousse}
     - {id: olives-noires, name: olives noires, qty: 15, unit: pièce}
@@ -61,10 +60,10 @@ recipe:
       parallel_with: griller
       attended: true
     - id: sauce
-      action: "Ajouter les tomates épluchées en dés, câpres, ail émincé, olives, laurier et herbes ; saler, poivrer, pimenter et mijoter 10 min"
+      action: "Ajouter les tomates épluchées en dés, ail émincé, olives, laurier et herbes ; saler, poivrer, pimenter et mijoter 10 min"
       astuce: "Un économe pèle les tomates plus vite qu'un passage à l'eau bouillante."
       needs: [simmer]
-      uses: [tomates-roma, capres, ail, olives-noires, laurier, origan, sel, poivre, piment-espelette]
+      uses: [tomates-roma, ail, olives-noires, laurier, origan, sel, poivre, piment-espelette]
       time_min: 15
     - id: pates
       action: "Cuire les pâtes al dente"

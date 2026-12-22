@@ -16,7 +16,11 @@
 import { useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
 import { useCatalogue, useCourses, useCuisines, useSemaine } from "../db/hooks";
+import { sortirDuCongelo } from "../db/congelo";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
+import { pasCeMidi, remettreLeMidi, useMidiCompte } from "../db/routines";
+import { useClaude } from "../db/boite";
+import { titreDe } from "../model/boite";
 import { soirDe } from "../model/pause";
 import { aller } from "../nav/useRoute";
 import { LIBELLE_LANCER } from "../ui/phrases";
@@ -56,8 +60,10 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   const type = typeDuGeste(geste, soir);
   const fait = useDrapeau(type && jour0 ? cleGeste(jourISO(jour0.date), type) : null);
   const cuisines = useCuisines(jour0 ? jourISO(jour0.date) : "", jour0 ? jourISO(jour0.date) : "");
-  if (!courses || fait === undefined || !soir || !cuisines) return null;
-  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines }), repas: lignesDuJour(jeu, soir) };
+  // T206 — ce que la base a compté du midi sans reste, et « pas ce midi ».
+  const midi = useMidiCompte(jeu.catalogue, jour0 ? jourISO(jour0.date) : "");
+  if (!courses || fait === undefined || !soir || !cuisines || !midi) return null;
+  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines }), repas: lignesDuJour(jeu, soir, midi) };
 }
 
 export function Cockpit() {
@@ -83,6 +89,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
             aujourd'hui » suivi d'une liste de trois lignes est un mensonge
             court, mais c'en est un. */}
         <Note>{vue ? vue.entree : "…"}</Note>
+        <ClaudePropose />
         {vue?.taches.map((t) => (
           <Ligne key={t.cle} tache={t} />
         ))}
@@ -95,7 +102,26 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         <div className="co-repas" aria-label="les autres repas">
           {vue.repas.map((l) => (
             <div key={l.cle} className="co-note" data-repas={l.cle}>
-              {l.route ? <a href={chemin(l.route)}>{l.texte}</a> : l.texte}
+              <span>
+                {l.route ? <a href={chemin(l.route)}>{l.texte}</a> : l.texte}
+                {l.suite ? ` · ${l.suite}` : null}
+                {l.geste ? " · " : null}
+              </span>
+              {/* T206 — « pas ce midi » : la ration du midi sans reste ne se
+                  compte pas, ou se remet. */}
+              {l.geste ? (
+                <Bouton
+                  variante="discret"
+                  onClick={() => {
+                    const jour = jourISO(jour0.date);
+                    void (l.geste!.faire === "pas-ce-midi"
+                      ? pasCeMidi(base, jeu.catalogue, jour)
+                      : remettreLeMidi(base, jeu.catalogue, jour));
+                  }}
+                >
+                  {l.geste.libelle}
+                </Bouton>
+              ) : null}
             </div>
           ))}
         </div>
@@ -174,7 +200,11 @@ function Ligne({ tache }: { tache: Tache }) {
         ) : lancer ? (
           <Lancer plat={lancer} ici={tache.ici} midi={tache.midi} />
         ) : cocher ? (
-          <Bouton onClick={() => void poserReglage(cocher, true)}>Fait</Bouton>
+          // Le même drapeau que le « Fait » d'« Aujourd'hui » : cocher ici ou
+          // là-bas est un seul geste, et la clé porte le jour.
+          <Bouton onClick={() => void (tache.sortir ? sortirDuCongelo(base, tache.sortir) : poserReglage(cocher, true))}>
+            Fait
+          </Bouton>
         ) : null}
       </div>
     );
@@ -245,5 +275,28 @@ function Lancer({ plat, ici, midi }: { plat: string; ici?: readonly string[] | u
     >
       {LIBELLE_LANCER}
     </Bouton>
+  );
+}
+
+/**
+ * T216 — « Claude propose : N ». Rien quand Claude est éteint ou que la boîte
+ * est vide : une ligne vraie tous les jours apprend à ne plus lire le cockpit.
+ */
+function ClaudePropose() {
+  const etat = useClaude();
+  const n = etat?.enAttente.length ?? 0;
+  if (!n) return null;
+  const premiere = etat!.enAttente[0]!;
+  return (
+    <a className="co-tache" href={chemin({ ecran: "claude" })}>
+      <span className="quoi">
+        <span className="t">Claude propose : {n}</span>
+        <span className="d">
+          {titreDe(premiere, jourISO(new Date()))}
+          {n > 1 ? "…" : ""}
+        </span>
+      </span>
+      <span aria-hidden>›</span>
+    </a>
   );
 }

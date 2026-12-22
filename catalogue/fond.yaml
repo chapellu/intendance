@@ -133,10 +133,14 @@ denrees:
   # T154 — au demi-kilo, pour que 1 kg au moins et 2,5 kg au rachat se disent.
   - {ingredient: pomme-de-terre, minimum: 2, jusqua: 5, unite: 500 g en vrac}
   # ── Congélateur — les légumes de toute la famille
-  - {ingredient: epinards-surgeles, minimum: 1, jusqua: 2, unite: sachet}
-  - {ingredient: petits-pois-surgeles, minimum: 2, unite: sachet}
+  # T205 — LE SACHET A UN POIDS. « Sachet » tout court : les recettes pèsent
+  # (« 400 g d'épinards »), le sachet ne pouvait que s'entamer, et le plat
+  # suivant, qui devait le finir, ne se faisait pas — le sachet réel était vide.
+  # « Rien à acheter » trois mois durant. Le kilo, le format courant.
+  - {ingredient: epinards-surgeles, minimum: 1, jusqua: 2, unite: sachet de 1 kg}
+  - {ingredient: petits-pois-surgeles, minimum: 2, unite: sachet de 1 kg}
   - {ingredient: haricots-verts-surgeles, minimum: 2, unite: sachet}
-  - {ingredient: champignons-surgeles, minimum: 1, unite: sachet}
+  - {ingredient: champignons-surgeles, minimum: 1, unite: sachet de 1 kg}
   - {ingredient: legumes-surgeles, minimum: 1, jusqua: 2, unite: sachet de poêlée}
   # ── Conserves et bocaux
   # T140 : le poids d'une boîte, pour que le plat la prenne ENTIÈRE (voir
@@ -161,7 +165,12 @@ denrees:
   # écartant ce qui coûte ou ne plaît pas (céleri-rave, huile de coco) : on
   # adapte la recette plutôt que de multiplier les achats.
   - {ingredient: courge, minimum: 1, unite: pièce (butternut ou potimarron)}
-  - {ingredient: poireau, minimum: 2, jusqua: 4, unite: pièce, hebdo: true}
+  # T212 — PLUS DE POIREAUX FRAIS CHAQUE SEMAINE. L'année simulée (T204)
+  # rachetait deux à quatre poireaux par semaine pour trois à cinq dîners
+  # aux poireaux par trimestre : 3 à 5 kg jetés en treize semaines, sur
+  # toutes les graines. Les 39 lignes « poireau » du corpus prennent le
+  # sachet surgelé (`equivalences.yaml`), plus bas : sans les frais, les
+  # mêmes dîners se font, et rien ne se jette.
   - {ingredient: parmesan, minimum: 1, unite: morceau de 200 g}
   - {ingredient: sauce-tomate, minimum: 1, jusqua: 2, unite: bocal de 500 g}
   # EXPÉRIENCE (année simulée des cinq repas, 2026-11-23) — sept denrées qui
@@ -207,12 +216,12 @@ denrees:
   - {ingredient: tofu-fume, minimum: 1, jusqua: 2, unite: bloc de 200 g}
   - {ingredient: jambon-cru, minimum: 1, jusqua: 2, unite: barquette de 90 g}
   - {ingredient: creme, minimum: 1, jusqua: 2, unite: brique de 20 cl}
-  - {ingredient: cantal, minimum: 1, unite: morceau de 250 g}
+  # Le comté, que le foyer préfère au cantal (30/11).
+  - {ingredient: comte, minimum: 1, unite: morceau de 250 g}
   - {ingredient: oignon-rouge, minimum: 1, unite: filet de 500 g}
   - {ingredient: miso-blanc, minimum: 1, unite: pot de 300 g}
   # Le placard.
-  - {ingredient: anchois, minimum: 1, unite: bocal de 90 g}
-  - {ingredient: capres, minimum: 1, unite: bocal de 100 g}
+  # Ni anchois ni câpres : le foyer n'en mange pas (30/11).
   - {ingredient: vinaigre-balsamique, minimum: 1, unite: bouteille de 25 cl}
   - {ingredient: pignons-pin, minimum: 1, unite: sachet de 100 g}
   - {ingredient: cepes-seches, minimum: 1, unite: sachet de 30 g}

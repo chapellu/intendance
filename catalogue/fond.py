@@ -66,7 +66,20 @@ def disponibles_du_fond(fond: dict, rayons: dict) -> set:
             | set(rayons.get("placard") or []))
 
 
-def manques(recette: dict, disponibles: set, rayons: dict) -> list:
+_EQUIVALENCES: dict | None = None
+
+
+def equivalences_du_catalogue() -> dict:
+    """`equivalences.yaml`, lu une fois : la table que l'export applique à
+    toutes les lignes (`export_json._remplacants`)."""
+    global _EQUIVALENCES
+    if _EQUIVALENCES is None:
+        f = Path(__file__).parent / "equivalences.yaml"
+        _EQUIVALENCES = ((yaml.safe_load(f.read_text()) or {}).get("equivalences") or {}) if f.exists() else {}
+    return _EQUIVALENCES
+
+
+def manques(recette: dict, disponibles: set, rayons: dict, equivalences: dict | None = None) -> list:
     """Les ingrédients d'une recette qui ne sont PAS dans `disponibles`.
 
     UNE BASE CHAÎNÉE SE REMPLACE PAR SON `sans_reste` : la salade de lentilles
@@ -83,10 +96,19 @@ def manques(recette: dict, disponibles: set, rayons: dict) -> list:
     # remplaçants (`subs` portant un id) est au fond : l'huile de coco du dahl
     # se fait à l'huile d'olive, et le foyer n'achète pas l'une pour l'autre.
     # La ligne facultative ne manque jamais.
+    # ET CELLES DE `equivalences.yaml` (T178), lues comme l'export les donne à
+    # l'app (`export_json._remplacants`) : le poireau surgelé fait le poireau
+    # de toutes les recettes. Sans elles, la mesure comptait manquant ce que
+    # l'app, elle, trouve au fond.
+    equivalences = equivalences_du_catalogue() if equivalences is None else equivalences
+
     def couverte(i):
         if i.get("optional"):
             return True
         ids = [i["id"]] + [s["id"] for s in i.get("subs") or [] if "id" in s]
+        if i.get("equivalences") is not False and not i.get("from_accepts"):
+            entree = equivalences.get(alias.get(i["id"], i["id"])) or {}
+            ids += [e["id"] for e in entree.get("par") or [] if "unites" not in e or i.get("unit") in e["unites"]]
         return any(alias.get(x, x) in disponibles for x in ids)
     return sorted({alias.get(i["id"], i["id"]) for i in lignes if not couverte(i)})
 
@@ -282,6 +304,29 @@ def verifier_routines(creneaux: dict, cat: dict) -> tuple:
         p = dd.get("parts", 1)
         if not isinstance(p, (int, float)) or isinstance(p, bool) or p <= 0:
             err.append(f"{ou} : `du_depot.parts` doit être un nombre > 0")
+    return err, warn
+
+
+def verifier_midi_sans_reste(creneaux: dict, cat: dict) -> tuple:
+    """T206 — la ration du midi sans reste se compte : ce qu'elle nomme doit exister.
+
+    Sans `depuis`, une base neuve rejouerait des mois d'omelettes ; une recette
+    absente ne compterait rien, en silence ; une recette d'un livre n'est pas
+    la ration du foyer.
+    """
+    err, warn = [], []
+    m = creneaux.get("midi_sans_reste")
+    if not m:
+        return err, warn
+    if m.get("depuis") is None:
+        err.append("midi_sans_reste : `depuis` manquant — une base neuve compterait des mois d'omelettes")
+    rec = cat.get(m.get("recette"))
+    if rec is None:
+        err.append(f"midi_sans_reste : recette « {m.get('recette')} » absente du catalogue")
+    elif rec.get("source"):
+        err.append("midi_sans_reste : la ration est une recette DU FOYER, pas celle d'un livre")
+    elif "dejeuner" not in (rec.get("creneaux") or ["dejeuner", "diner"]):
+        err.append("midi_sans_reste : la recette ne se mange pas au déjeuner")
     return err, warn
 
 

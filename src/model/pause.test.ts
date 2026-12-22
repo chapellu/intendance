@@ -8,8 +8,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "./catalogue";
-import type { LotInitial } from "./depot";
-import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, estLa, suffitAuStock } from "./ici";
+import { Depot, DECONGELE_JOURS, horlogesDu, type LotInitial } from "./depot";
+import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, ceSurQuoiCompte, estLa, suffitAuStock } from "./ici";
 import { calculer } from "./calcul";
 import { creerJeu, type Jeu } from "./jeu";
 import { contexte, rejouer, type Evenement } from "./journal";
@@ -606,6 +606,88 @@ describe("trois heures ne décongèlent pas un bloc : ce qui demande la veille s
   });
 });
 
+/* ══════════════════ A3 — « Sortir du congélo » déplace le lot (T204, chaos) */
+
+describe("A3 — le geste déplace le lot : la proposition lit où il est, pas un drapeau", () => {
+  const deux = (sorti: LotInitial): LotInitial[] => [sorti, { ...resteDe("lasagnes", veille(LUNDI, 40), "congelo"), ref: "2" }];
+
+  test("sorti ce soir, il est au frigo mais encore gelé : aucune carte du soir, et le geste se dit fait", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [{ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: iso(LUNDI) }],
+    });
+    expect([...proposition.cartes, ...proposition.plus].find((c) => c.plat.id === "reste-de-la-veille")).toBeUndefined();
+    expect(proposition.aSortir.map((a) => [a.lot.type, a.lot.ref, a.sorti])).toEqual([["lasagnes", "1", true]]);
+  });
+
+  test("sorti hier soir, il a dégelé : il fait le dîner sans drapeau, et il presse", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [{ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: veille(LUNDI) }],
+    });
+    expect(proposition.aSortir).toEqual([]);
+    expect(proposition.cartes[0]!.plat.id).toBe("reste-de-la-veille");
+  });
+
+  test("deux boîtes, une sortie hier : le drapeau de la veille ne dégèle pas la seconde", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: deux({ ...resteDe("lasagnes", veille(LUNDI, 70), "frigo"), sortiLe: veille(LUNDI) }),
+      sortis: ["lasagnes"],
+    });
+    // La seconde reste au congélateur, à sortir pour demain si l'on veut.
+    expect(proposition.aSortir.map((a) => [a.lot.ref, a.sorti])).toEqual([["2", false]]);
+  });
+
+  test("ce qui est sorti ce soir passe devant les autres blocs : le cockpit lit le premier", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [
+        // Le gratin presse plus (plus vieux) ; les lasagnes sont sorties.
+        { ...resteDe("gratin-pates", veille(LUNDI, 85), "congelo"), ref: "7" },
+        { ...resteDe("lasagnes", veille(LUNDI, 10), "frigo"), sortiLe: iso(LUNDI) },
+      ],
+    });
+    expect(proposition.aSortir[0]!.lot.type).toBe("lasagnes");
+    expect(proposition.aSortir[0]!.sorti).toBe(true);
+  });
+
+  test("l'horloge d'un décongelé court depuis la sortie, pas depuis la cuisson", () => {
+    const sorti = { ...resteDe("lasagnes", veille(LUNDI, 40), "frigo"), sortiLe: veille(LUNDI) };
+    const depot = new Depot(horlogesDu(catalogue), [sorti]);
+    const l = depot.lignes[0]!;
+    // Né il y a quarante jours, sorti hier : il se mange aujourd'hui.
+    expect(depot.vie(l, LUNDI)).toMatchObject({ fenetre: DECONGELE_JOURS, source: "decongele", dur: true });
+    expect(depot.perime(l, LUNDI)).toBe(false);
+    // Le lendemain, il a tourné : la tâche « à jeter » le portera.
+    expect(depot.perime(l, new Date(LUNDI.getTime() + 86_400_000))).toBe(true);
+    // Remis au congélateur (« Fait » décoché le soir même), il reprend l'horloge du congélateur.
+    const gele = new Depot(horlogesDu(catalogue), [{ ...sorti, location: "congelo" }]);
+    expect(gele.vie(gele.lignes[0]!, LUNDI)!.source).toBe("congelateur");
+  });
+
+  test("le pain du matin et les goûters ne se sortent pas la veille : la routine les prend au congélateur", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [
+        { ...resteDe("pain-de-mie-maison", veille(LUNDI, 50), "congelo"), ref: "p" },
+        { ...resteDe("banana-bread", veille(LUNDI, 60), "congelo"), ref: "b" },
+        { ...resteDe("lasagnes", veille(LUNDI, 10), "congelo"), ref: "l" },
+      ],
+    });
+    expect(proposition.aSortir.map((a) => a.lot.type)).toEqual(["lasagnes"]);
+  });
+
+  test("un drapeau d'avant le correctif (aucun lot déplacé) débloque toujours son type", () => {
+    const { proposition } = monde({
+      evts: [fondRentre(veille(LUNDI))],
+      stock: [resteDe("lasagnes", veille(LUNDI, 70), "congelo")],
+      sortis: ["lasagnes"],
+    });
+    expect(proposition.cartes[0]!.plat.id).toBe("reste-de-la-veille");
+  });
+});
+
 /* ═══════════════ T198 — un congélateur qui tourne (année simulée du 24/11) */
 
 describe("le congélateur chargé : le plus ancien reste passe devant", () => {
@@ -783,5 +865,44 @@ describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
       expect(c.table).toBe(12 * 60 + 30);
       expect(c.midi.etat).toBe("non");
     }
+  });
+});
+
+/* ═══════════════════════ T207 — « il en manque ? » sur la carte du soir */
+
+describe("T207 — ce sur quoi la carte compte, pour qu'un doigt dise « pas là »", () => {
+  const p = plat("mitonnee-lentilles");
+  const ici = new Set([...catalogue.rayons.placard, "lentilles-seches", "oignon", "poireaux-surgeles", "carottes"]);
+
+  test("elle nomme les denrées, pas le sel, ni le laurier, ni l'eau", () => {
+    const ids = ceSurQuoiCompte(catalogue, p, ici, ceQuiManque(catalogue, p, ici)).map((a) => a.id);
+    expect(ids.sort()).toEqual(["carottes", "lentilles-seches", "oignon", "poireaux-surgeles"]);
+  });
+
+  test("le remplaçant qui sert, sous son nom : « plus de poireaux » corrige le sachet", () => {
+    const a = ceSurQuoiCompte(catalogue, p, ici, ceQuiManque(catalogue, p, ici)).find((x) => x.id === "poireaux-surgeles");
+    expect(a?.nom).toMatch(/surgel/i);
+  });
+
+  test("ce qui manque déjà n'y est pas : la carte le dit dans « il manque »", () => {
+    const sans = new Set([...ici].filter((id) => id !== "carottes"));
+    const m = ceQuiManque(catalogue, p, sans);
+    expect(m.ingredients.map((x) => x.id)).toContain("carottes");
+    expect(ceSurQuoiCompte(catalogue, p, sans, m).map((a) => a.id)).not.toContain("carottes");
+  });
+
+  test("l'instantané « déjà là » retient le même id que la puce : le remplaçant", () => {
+    const m = ceQuiManque(catalogue, p, ici);
+    const deja = ceQueLaCarteDitIci(catalogue, p, m, false, ici);
+    expect(deja).toContain("poireaux-surgeles");
+    expect(deja).not.toContain("poireau");
+    for (const a of ceSurQuoiCompte(catalogue, p, ici, m)) expect(deja).toContain(a.id);
+  });
+
+  test("la carte du soir le porte", () => {
+    const { proposition } = monde({});
+    const c = [...proposition.cartes, ...proposition.plus].find((x) => x.compteSur.length > 0);
+    expect(c).toBeDefined();
+    for (const a of c!.compteSur) expect(catalogue.rayons.placard).not.toContain(a.id);
   });
 });

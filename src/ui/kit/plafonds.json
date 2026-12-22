@@ -13,13 +13,21 @@
     "style": 7,
     "btn": 5
   },
+  "src/ecrans/CeSoir.tsx": {
+    "brut": 2
+  },
+  "src/ecrans/Claude.tsx": {
+    "brut": 11,
+    "style": 11,
+    "btn": 12
+  },
   "src/ecrans/Courses.tsx": {
-    "brut": 13,
-    "style": 18,
-    "btn": 10
+    "brut": 15,
+    "style": 19,
+    "btn": 13
   },
   "src/ecrans/Cuisiner.tsx": {
-    "brut": 25,
+    "brut": 27,
     "style": 22,
     "btn": 14
   },
@@ -83,7 +91,7 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 192
+    "corps": 198
   },
   "src/ui/AVenir.tsx": {
     "style": 1

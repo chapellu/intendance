@@ -10,9 +10,12 @@
 
 import type { EtatCourse } from "../db";
 import { cleDeLArticle } from "../db";
+import type { LigneAAcheter } from "../model/aAcheter";
 import { boitesAAcheter, type LignePanier } from "../model/calcul";
 import { pluriel } from "../model/paquet";
 import { enUnitesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
+import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
+import type { References } from "../model/references";
 import { parRayon } from "../model/scoring";
 import type { Catalogue, Provenance } from "../model/types";
 import { fmt } from "../ui/format";
@@ -35,6 +38,13 @@ export interface Article {
    * exactement le propos de T41 : le canal ne vient pas du plan.
    */
   plancher: LignePlancher | null;
+  /**
+   * T215 — la ligne voulue à la main, quand il y en a une. Même règle que le
+   * plancher : la semaine porte la ligne et la main l'annote ; sans semaine,
+   * elle se fond dans la ligne du plancher (la plus grande des deux quantités)
+   * ou fait la ligne à elle seule.
+   */
+  aLaMain: LigneAAcheter | null;
 }
 
 export interface Rayon {
@@ -69,6 +79,31 @@ export interface VueCourses {
 }
 
 /**
+ * Les lignes à la main que la liste montre : celles qui restent à acheter,
+ * plus celles rangées AUJOURD'HUI depuis la liste.
+ *
+ * SANS LES SECONDES, « DÉJÀ RANGÉS » MENTIRAIT. Ranger une ligne voulue à la
+ * main la satisfait — l'entrée au stock est là —, donc le calcul la sort de la
+ * liste, et le rangement trop vite fait n'aurait plus d'endroit où se défaire.
+ * L'état « rentré » de sa clé, posé depuis l'ajout et depuis ce matin, la garde
+ * à l'écran avec les autres rangés.
+ */
+export function aLaMainVisibles(
+  toutes: readonly LigneAAcheter[],
+  ouvertes: readonly LigneAAcheter[],
+  etats: ReadonlyMap<string, EtatCourse>,
+  depuis = 0,
+  aliases: Readonly<Record<string, string>> = {},
+): LigneAAcheter[] {
+  const ouv = new Set(ouvertes.map((l) => l.ingredient));
+  return toutes.filter((l) => {
+    if (ouv.has(l.ingredient)) return true;
+    const e = etats.get(`${aliases[l.ingredient] ?? l.ingredient}|${UNITE_PLANCHER}`);
+    return !!e?.rentre && e.maj >= l.ajouteLe && e.maj >= depuis;
+  });
+}
+
+/**
  * La liste, telle qu'elle se lit dans un rayon.
  *
  * DEUX SOURCES QUI SE FONDENT AVANT LE TRI, JAMAIS DEUX SECTIONS. Un rayon se
@@ -90,9 +125,16 @@ export function vueDesCourses(
    * gardent leur état : elles ont leur propre « vider ».
    */
   depuis = 0,
+  /** T215 — les lignes voulues à la main, déjà filtrées (`aLaMainVisibles`). */
+  aLaMain: readonly LigneAAcheter[] = [],
 ): VueCourses {
   const parIngredient = new Map(planchers.map((p) => [p.ingredient, p]));
   const dejaDemandes = new Set([...panier.values()].map((l) => l.id));
+  // LES ALIAS, COMME LA SEMAINE ET LES PLANCHERS : leurs ids sont déjà ceux
+  // d'achat, une ligne à la main doit l'être aussi pour se fondre avec eux.
+  // La ligne d'origine reste attachée à l'article — c'est sa clé en base.
+  const canon = (id: string): string => catalogue.rayons.aliases[id] ?? id;
+  const parLaMain = new Map(aLaMain.map((l) => [canon(l.ingredient), l]));
 
   // Les planchers que la semaine ne réclame pas deviennent des lignes à part
   // entière. Ceux qu'elle réclame déjà n'en font pas une de plus : ils
@@ -113,8 +155,30 @@ export function vueDesCourses(
       n: 0,
     });
   }
+  // LA MAIN, APRÈS LE PLANCHER : quand les deux demandent le même ingrédient
+  // hors semaine, c'est une seule ligne à la plus grande des deux quantités —
+  // « il en manque 1 » et « prends-en 2 » font 2, pas 3.
+  for (const [id, m] of parLaMain) {
+    if (dejaDemandes.has(id)) continue;
+    const cle = `${id}|${UNITE_PLANCHER}`;
+    const deja = complet.get(cle);
+    complet.set(
+      cle,
+      deja
+        ? { ...deja, qty: Math.max(deja.qty, m.unites) }
+        : {
+            id,
+            nom: m.nom,
+            qty: m.unites,
+            unit: UNITE_PLANCHER,
+            ...(achats.has(id) ? { achat: achats.get(id)! } : {}),
+            n: 0,
+          },
+    );
+  }
 
   const vus = new Set<string>();
+  const annotesMain = new Set<string>();
   const annotes = new Set<string>();
   const rayons = parRayon(catalogue, complet).map(([nom, lignes]) => ({
     nom,
@@ -122,13 +186,19 @@ export function vueDesCourses(
       const cle = cleDeLArticle(ligne);
       vus.add(cle);
       const brut = etats.get(cle);
-      const e = brut && ligne.unit === UNITE_PLANCHER && ligne.n === 0 && brut.maj < depuis ? undefined : brut;
+      const m = annotesMain.has(ligne.id) ? null : (parLaMain.get(ligne.id) ?? null);
+      if (m) annotesMain.add(ligne.id);
+      // T215 — un état d'avant l'ajout à la main est celui d'une AUTRE
+      // demande : remettre des pâtes sur la liste ne les met pas dans le sac.
+      const horsSemaine = ligne.unit === UNITE_PLANCHER && ligne.n === 0;
+      const seuil = Math.max(horsSemaine ? depuis : 0, horsSemaine && m ? m.ajouteLe : 0);
+      const e = brut && brut.maj < seuil ? undefined : brut;
       // UNE SEULE ANNOTATION PAR INGRÉDIENT. `farine` peut paraître en `g` et en
       // `kg` sur la même semaine ; répéter « sous son plancher » sur chaque
       // ligne ferait croire à deux manques.
       const p = annotes.has(ligne.id) ? null : (parIngredient.get(ligne.id) ?? null);
       if (p) annotes.add(ligne.id);
-      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p };
+      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m };
     }),
   }));
 
@@ -192,6 +262,27 @@ export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string
   return bouts.join(" · ");
 }
 
+/**
+ * Pourquoi cette ligne est là — la petite phrase sous le nom.
+ *
+ * T215 — LA MAIN SE DIT, ET QUI. « ajouté à la main » quand c'est le doigt,
+ * « ajouté par Claude » quand c'est la boîte aux lettres (T214) : une ligne
+ * dont personne ne se souvient d'avoir voulu doit pouvoir dire d'où elle vient.
+ */
+export function raisonDeLArticle(a: Pick<Article, "ligne" | "plancher" | "aLaMain">): string {
+  const bouts: string[] = [];
+  if (a.plancher) bouts.push(phraseDuPlancher(a.plancher, a.ligne.n, a.ligne.achat));
+  else if (a.ligne.n > 0) bouts.push(a.ligne.n > 1 ? `pour ${a.ligne.n} plats` : "pour 1 plat");
+  if (a.aLaMain) {
+    const qui = a.aLaMain.par ? `par ${a.aLaMain.par}` : "à la main";
+    // Sur une ligne que la semaine porte, la quantité de la main ne se voit
+    // pas dans celle de la ligne : on la dit.
+    const combien = a.ligne.n > 0 ? ` (${a.aLaMain.unites})` : "";
+    bouts.push(a.ligne.n > 0 || a.plancher ? `aussi demandé ${qui}${combien}` : `ajouté ${qui}`);
+  }
+  return bouts.filter(Boolean).join(" · ");
+}
+
 /** La quantité d'un article, dite comme elle se compte. Les unités d'achat
  *  s'accordent — « 2 unité » se lit comme un bug, et une liste de courses qui a
  *  l'air cassée ne se croit plus. Les autres unités ne s'accordent pas : on
@@ -251,3 +342,22 @@ export function aVerifierParRaison(
   for (const v of aVerifier.values()) (v.prov === "garde-manger" ? stock : fond).push(v.nom);
   return { stock, fond };
 }
+
+/**
+ * Ce qui reste à acheter — ni rangé, ni déjà dans le sac —, rayon par rayon.
+ * C'est ce que copie « Copier pour Carrefour » (T199) et ce que lit Claude
+ * (T216) : une seule définition, pour qu'ils ne divergent jamais.
+ */
+export const aAcheterEncore = (vue: VueCourses): { article: Article; rayon: string }[] =>
+  vue.rayons.flatMap((r) => r.articles.filter((a) => !a.rentre && !a.coche).map((article) => ({ article, rayon: r.nom })));
+
+/** Le texte « Copier pour Carrefour » d'une liste d'articles. */
+export const texteDeLaListe = (articles: readonly Article[], refs: References | null, jour: string): string =>
+  texteCarrefour(
+    panierCarrefour(
+      articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
+      refs,
+    ),
+    jour,
+    refs,
+  );

@@ -11,7 +11,8 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranAujourdhui`, `gesteDuJour`).
 
 import { useMemo } from "react";
-import { cleDuCreneau, jourISO } from "../db";
+import { base, cleDuCreneau, jourISO } from "../db";
+import { rentrerAuCongelo, sortirDuCongelo } from "../db/congelo";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { cleGeste, cleRappel, poserReglage, useDrapeau } from "../db/reglages";
 import { facteurAffiche, type Calcul } from "../model/calcul";
@@ -188,7 +189,14 @@ function Geste({ jour, geste }: { jour: string; geste: GesteDuJour }) {
         <div className="t">{titreDuGeste(geste)}</div>
         <div className="d">{detailDuGeste(geste)}</div>
       </div>
-      <button className={fait ? "fait" : ""} onClick={() => void poserReglage(cle, !fait)}>
+      <button
+        className={fait ? "fait" : ""}
+        onClick={() =>
+          void (fait
+            ? rentrerAuCongelo(base, { jour, type: geste.type })
+            : sortirDuCongelo(base, { jour, type: geste.type, ref: geste.ref }))
+        }
+      >
         {fait ? "Fait ✓" : "Fait"}
       </button>
     </div>

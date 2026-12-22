@@ -23,6 +23,8 @@ import { contexte, cuissonsRecentes, rejouer, type Evenement, type Rejeu } from 
 import type { PlancherDenree } from "../model/plancherGardeManger";
 import { passeDuJour } from "../model/questions";
 import type { Savoir } from "../model/scoring";
+import type { LigneAAcheter } from "../model/aAcheter";
+import { lireAAcheter } from "./aAcheter";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
 import { lireJournal } from "./journal";
@@ -319,6 +321,11 @@ export function useCourses(): Map<string, EtatCourse> | undefined {
   return etats;
 }
 
+/** T215 — les lignes posées à la main sur la liste, satisfaites ou non. */
+export function useAAcheter(): LigneAAcheter[] | undefined {
+  return useLiveQuery(() => lireAAcheter(base), []);
+}
+
 /** Le stock réel, vivant. */
 export function useStock(): LotStock[] | undefined {
   return useLiveQuery(() => base.stock.toArray(), []);
@@ -336,7 +343,8 @@ export function useCuisines(debut: string, fin: string): ReadonlySet<string> | u
     if (!debut) return new Set<string>();
     const evts = await base.evenements.where("jour").between(debut, fin, true, true).toArray();
     return new Set(
-      evts.filter((e) => e.sorte === "cuisine" && !e.horsCreneau).map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
+      // T206 — la ration du midi sans reste ne marque pas le créneau cuisiné.
+      evts.filter((e) => e.sorte === "cuisine" && !e.horsCreneau && !e.routine).map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
     );
   }, [debut, fin]);
 }

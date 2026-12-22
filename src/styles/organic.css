@@ -262,6 +262,10 @@ button { font-family: var(--font-body); color: inherit; }
 .co-kicker.accent { color: var(--color-accent-700); }
 .co-h { font-family: var(--font-heading); font-size: 32px; line-height: 1.05; }
 .co-note { font-size: 12.5px; line-height: 1.5; color: var(--color-neutral-700); }
+/* T206 — le geste d'une ligne calme se tient à côté de sa phrase. */
+.co-repas .co-note { display: flex; align-items: center; gap: var(--space-2); }
+.co-repas .co-note > span { flex: 1; min-width: 0; }
+.co-repas .co-note:has(a) { min-height: 44px; }
 .co-vide {
   border-radius: var(--radius-md); background: var(--color-surface);
   padding: var(--space-3); font-size: 13.5px; color: var(--color-neutral-700);
@@ -699,6 +703,17 @@ button { font-family: var(--font-body); color: inherit; }
 .co-art .nom { font-size: 14px; font-weight: 600; }
 .co-art.coche .nom { opacity: .65; }
 .co-art .pour { font-size: 11.5px; color: var(--color-neutral-700); }
+/* T215 — une ligne voulue à la main se retire d'un ✕, à côté, jamais dedans :
+   un bouton dans un bouton ne se touche pas proprement. */
+.co-main { display: flex; align-items: stretch; gap: var(--space-1); }
+.co-main .co-art { flex: 1; min-width: 0; }
+.co-art + .co-main, .co-main + .co-art, .co-main + .co-main { margin-top: var(--space-1); }
+.co-retirer {
+  min-width: 44px; border-radius: var(--radius-md); cursor: pointer; font: 600 14px var(--font-body);
+  border: 1px solid var(--color-divider); background: var(--color-bg); color: var(--color-neutral-700);
+}
+.co-gestes { display: flex; gap: var(--space-2); margin: var(--space-2) 0 var(--space-1); }
+.co-gestes > .btn { flex: 1; }
 /* T179 — la référence du magasin : le produit, son format, son prix. Discrète :
    elle aide devant le rayon, elle ne fait pas la ligne. */
 .co-art .co-ref { color: var(--color-neutral-600); font-style: italic; }
@@ -823,7 +838,8 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-tache.soir .t { font-family: var(--font-heading); font-weight: 400; font-size: 24px; line-height: 1.15; }
 .co-tache.soir .d { margin-top: var(--space-1); font-size: 14px; color: var(--color-neutral-800); }
 .co-repas { display: flex; flex-direction: column; }
-.co-repas a { display: flex; align-items: center; min-height: 44px; color: inherit; }
+/* Le lien reste dans sa phrase ; c'est sa marge intérieure qui fait la place du pouce. */
+.co-repas a { padding-block: var(--space-3); color: inherit; }
 .co-tache .p {
   flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
   text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
@@ -1026,6 +1042,13 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-soir .achats.zero { background: var(--color-accent-2-200); color: var(--color-accent-2-900); }
 .co-soir .achats.un { background: var(--color-accent-200); color: var(--color-accent-900); }
 .co-soir .achats.plusieurs { background: var(--color-neutral-200); color: var(--color-neutral-800); }
+/* T207 — « il en manque ? » : discret dans la pastille, il ne doit pas se lire
+   avant « rien à acheter ». */
+.co-soir .co-verifier {
+  margin-left: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 400;
+  color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px;
+}
+.co-soir .co-pese { margin-top: 8px; }
 .co-soir .heure { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-neutral-800); }
 /* T142 — le déjeuner de demain pris au dîner, ou les boîtes pleines. */
 .co-soir .midi { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-accent-2-900); font-weight: 500; }
@@ -1354,6 +1377,8 @@ button.bu-chiffre { cursor: pointer; outline: 1px dashed var(--color-neutral-500
 .co-pese { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .co-pese .k { flex-basis: 100%; font-size: 12.5px; color: var(--color-neutral-700); }
 button.p.peu { border: 0; font: inherit; cursor: pointer; text-decoration: underline dotted; }
+/* T207 — « en stock » se touche : même pointillé, sans la couleur d'alerte. */
+.co-ing button.p:not(.acheter):not(.peu) { border: 0; font: inherit; font-size: 11px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 
 /* — budget : les relevés et le mois réel — */
 .bu-import { margin: var(--space-2) 0; position: relative; overflow: hidden; }
@@ -1433,3 +1458,18 @@ button.bu-reel {
 
 /* Répertoire par ingrédient : la ligne qui a répondu. */
 .co-rep .co-rep-avec { color: var(--color-accent-700); }
+
+/* — Claude : la boîte aux lettres (T216) —
+   Une carte par proposition : le titre, la phrase entendue, les gestes. */
+.cl-carte {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-3); display: grid; gap: var(--space-1);
+}
+.cl-titre { font-size: 15px; font-weight: 600; }
+.cl-dit { font-size: 13px; font-style: italic; color: var(--color-neutral-700); }
+.cl-articles { margin: 0; padding-left: 1.2em; font-size: 14px; }
+.cl-nouveau { color: var(--color-neutral-700); font-size: 12.5px; }
+.cl-pied { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); }
+.cl-reglages > summary { list-style: none; cursor: pointer; }
+.cl-reglages > summary::-webkit-details-marker { display: none; }
+.cl-reglages code { font-size: 12px; word-break: break-all; }
