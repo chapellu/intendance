@@ -7291,3 +7291,10 @@ Accordé le 22/12. L'écran parle comme on parle à table ; le code garde ses no
 - [x] « Proposer » → « Repas » ; « Posés » → « Prévus », et poser → prévoir partout
 - [x] « facettes » → « rubriques » ; « cellule » → « emplacement » ; « créneau » et « passe » → « repas »
 - [x] Gardés : « Cockpit », « fournée », « lot »
+
+## T219 — « Connect » ouvrait l'app au lieu de demander la clé
+
+Vu le 22/12, au premier branchement réel : claude.ai ouvre `/oauth/authorize`, sur le même hôte que l'app. Là où l'app est installée, son service worker répond à toute navigation par `/index.html` ; le serveur ne voyait jamais la demande.
+
+- [x] Une seule liste de chemins laissés au réseau (`AU_RESEAU`, `src/pwa/sw.js`) : `/prive`, `/api`, et désormais `/oauth`, `/mcp`, `/.well-known`
+- [x] Un parcours avec le worker actif (`e2e/connexion-claude.spec.ts`), rouge avant la correction
