@@ -18,6 +18,7 @@ const TOUTES: Route[] = [
   { ecran: "stock" },
   { ecran: "repertoire" },
   { ecran: "ce-soir" },
+  { ecran: "claude" },
   { ecran: "fil" },
   { ecran: "fil", creneau: { jour: "2026-08-19", repas: "diner" } },
   { ecran: "poser", creneau: { jour: "2026-08-19", repas: "diner" } },

@@ -19,6 +19,8 @@ import { useCatalogue, useCourses, useCuisines, useSemaine } from "../db/hooks";
 import { sortirDuCongelo } from "../db/congelo";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
 import { pasCeMidi, remettreLeMidi, useMidiCompte } from "../db/routines";
+import { useClaude } from "../db/boite";
+import { titreDe } from "../model/boite";
 import { soirDe } from "../model/pause";
 import { aller } from "../nav/useRoute";
 import { LIBELLE_LANCER } from "../ui/phrases";
@@ -88,6 +90,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
       </p>
 
       <div style={{ margin: "var(--space-4) 0 var(--space-6)" }}>
+        <ClaudePropose />
         {vue?.taches.map((t) => (
           <Ligne key={t.cle} tache={t} />
         ))}
@@ -306,5 +309,31 @@ function Lancer({ plat, ici, midi }: { plat: string; ici?: readonly string[] | u
     >
       {LIBELLE_LANCER}
     </button>
+  );
+}
+
+/**
+ * T216 — « Claude propose : N ». Rien quand Claude est éteint ou que la boîte
+ * est vide : une ligne vraie tous les jours apprend à ne plus lire le cockpit.
+ */
+function ClaudePropose() {
+  const etat = useClaude();
+  const n = etat?.enAttente.length ?? 0;
+  if (!n) return null;
+  const premiere = etat!.enAttente[0]!;
+  return (
+    <a className="co-tache" href={chemin({ ecran: "claude" })} style={{ textDecoration: "none", color: "inherit" }}>
+      <span className="p">Claude</span>
+      <span style={{ flex: 1 }}>
+        <span className="t" style={{ display: "block" }}>
+          Claude propose : {n}
+        </span>
+        <span className="d" style={{ display: "block" }}>
+          {titreDe(premiere, jourISO(new Date()))}
+          {n > 1 ? "…" : ""}
+        </span>
+      </span>
+      <span style={{ fontSize: 15, color: "var(--color-neutral-700)" }}>›</span>
+    </a>
   );
 }

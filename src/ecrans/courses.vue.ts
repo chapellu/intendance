@@ -14,6 +14,8 @@ import type { LigneAAcheter } from "../model/aAcheter";
 import { boitesAAcheter, type LignePanier } from "../model/calcul";
 import { pluriel } from "../model/paquet";
 import { enUnitesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
+import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
+import type { References } from "../model/references";
 import { parRayon } from "../model/scoring";
 import type { Catalogue, Provenance } from "../model/types";
 import { fmt } from "../ui/format";
@@ -340,3 +342,22 @@ export function aVerifierParRaison(
   for (const v of aVerifier.values()) (v.prov === "garde-manger" ? stock : fond).push(v.nom);
   return { stock, fond };
 }
+
+/**
+ * Ce qui reste à acheter — ni rangé, ni déjà dans le sac —, rayon par rayon.
+ * C'est ce que copie « Copier pour Carrefour » (T199) et ce que lit Claude
+ * (T216) : une seule définition, pour qu'ils ne divergent jamais.
+ */
+export const aAcheterEncore = (vue: VueCourses): { article: Article; rayon: string }[] =>
+  vue.rayons.flatMap((r) => r.articles.filter((a) => !a.rentre && !a.coche).map((article) => ({ article, rayon: r.nom })));
+
+/** Le texte « Copier pour Carrefour » d'une liste d'articles. */
+export const texteDeLaListe = (articles: readonly Article[], refs: References | null, jour: string): string =>
+  texteCarrefour(
+    panierCarrefour(
+      articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
+      refs,
+    ),
+    jour,
+    refs,
+  );

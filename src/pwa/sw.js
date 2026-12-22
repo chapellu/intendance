@@ -93,6 +93,10 @@ self.addEventListener("fetch", (e) => {
   // T179 — `/prive/` N'EST PAS DU BUILD, et il ne se garde pas : il est servi
   // derrière une clé (en-tête), et la copie vit dans la base. Le réseau seul.
   if (url.pathname.startsWith("/prive/")) return;
+  // T216 — `/api/` non plus : la boîte aux lettres répond en direct, derrière
+  // la même clé. La laisser au worker la ferait passer par sa logique de cache,
+  // et une page d'accueil servie à la place d'un JSON se lirait « illisible ».
+  if (url.pathname.startsWith("/api/")) return;
   if (url.pathname.startsWith("/ocr/")) return e.respondWith(servirOcr(url.pathname, requete));
   e.respondWith(servir(requete.mode === "navigate" ? "/index.html" : url.pathname, requete));
 });
