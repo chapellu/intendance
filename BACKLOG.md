@@ -7000,6 +7000,41 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
 
+## T203 — La sauvegarde : toute la base dans un fichier, et retour
+
+Relevé en prenant du recul sur l'app (19/12) : tout ce qu'elle sait — le journal de la cuisine, le stock, les relevés importés, le budget — ne vit que dans la base du téléphone. Aucun export, et la persistance du stockage n'était pas demandée : un téléphone perdu, remplacé ou réinitialisé emportait tout.
+
+- [x] Au pied du cockpit, « Sauvegarde » : la date de la dernière, « Sauvegarder » (la feuille de partage quand le téléphone sait partager un fichier — Fichiers, AirDrop, courriel —, sinon un téléchargement), « Restaurer… » (un fichier, ce qu'il contient en mots, puis « Remplacer »). Un partage annulé ne compte pas comme une sauvegarde
+- [x] Le fichier : toutes les tables, la version du schéma, la date. Un fichier d'une autre app, d'un autre format, d'un schéma plus récent ou portant une table inconnue est refusé sans rien toucher ; un schéma plus ancien se lit. La restauration est une transaction : tout ou rien
+- [x] La clé de l'appareil (`magasin|cle`) ne sort jamais : c'est un secret par téléphone, elle se recolle. Une restauration garde celle qui est là, et ignore une clé glissée dans le fichier
+- [x] `navigator.storage.persist()` au démarrage : la base ne doit pas être évincée quand l'espace manque
+- [x] Le même fichier sert à mesurer l'usage réel : le journal date chaque geste
+
+Le fichier se range hors du téléphone et JAMAIS dans le dépôt : il porte les données du foyer.
+
+Reste ouvert : aucun rappel quand la dernière sauvegarde est ancienne — à voir à l'usage, une tâche du cockpit qui revient chaque mois apprend vite à ne plus être lue.
+
+## T200 — Ni anchois ni câpres ; le comté plutôt que le cantal
+
+Demandé le 30/11 : « on n'en mange pas » (anchois, câpres) ; « pour le cantal on préfère le comté ».
+
+- [x] Le fond perd les anchois et les câpres ; le cantal y devient du comté (morceau de 250 g, famille « fromage en bloc »)
+- [x] Quatorze recettes perdent leur ligne d'anchois ou de câpres, et les étapes qui les nommaient (barbajuans, osso buco d'été, pans bagnats, les deux pissaladières, salade César, pesto de cavolo nero — la variante sans lactose aux anchois —, gnocchis de polenta, peperonata, pasta-box, pizza ratatouille, one pot capriciosa, salade de haricots blancs, salade de pot-au-feu) ; deux mentions en passant aussi (aspic, bruschettas)
+- [x] Cinq recettes passent du cantal au comté, titres compris ; la source garde son intitulé. La tomme de Savoie se remplace par du comté
+- [x] `verifier.py` refuse une ligne ou un remplaçant `anchois` ou `capres`, comme le céleri-rave
+- [ ] Sur le téléphone : les planchers déjà posés sur anchois, câpres et cantal restent jusqu'à ce qu'on les retire dans le Stock
+
+## T205 — Le cercle du non chiffré : la courge, le sachet surgelé
+
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : les premiers manques réels de l'année. Un plat à la courge, un velouté d'épinards, que « Ce soir » disait « rien à acheter » jour après jour, quand la cuisine n'en avait plus.
+
+Une denrée achetée sans poids et pesée par les recettes passe au mode non chiffré : la première recette l'**entame** sans un gramme, l'app la croit entière jusqu'au plat suivant, qui doit la finir. Or ce plat suivant ne se fait pas — faute de la denrée — et la croyance ne bouge plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette), plus le cercle.
+
+- [x] La courge s'achète à la pièce, quinze recettes sur seize la pèsent : `POIDS_PIECE` courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais
+- [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
+- [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
+- [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui
+
 ## T204 — L'année simulée bousculée : le chaos (`CHAOS=1|2|3`)
 
 Demandé le 19/12 : la simulation se confirmait elle-même — foyer parfait, recette mangée au gramme, liste achetée telle quelle, réponses justes. Une couche de chaos, tirée graine par graine, sépare ce qui se passe dans la cuisine de ce qu'on dit à l'app (rien, trop tard, ou faux). Dessinée avec un avis extérieur (Codex), relue par lui deux fois.

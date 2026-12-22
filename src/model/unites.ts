@@ -38,6 +38,15 @@ export const POIDS_PIECE: Readonly<Record<string, number>> = {
   aubergine: 300,
   poireau: 150,
   "champignons-paris": 20,
+  // T205 — LA COURGE, MÊME PIÈGE, ET UN CERCLE EN PLUS. Achetée à la pièce,
+  // pesée par quinze recettes sur seize (« 1 kg », « 500 g ») : la première
+  // l'entamait sans un gramme, l'app la croyait entière jusqu'au plat suivant
+  // qui devait la finir. Or ce plat suivant ne se faisait pas, faute de courge :
+  // « Ce soir » disait « rien à acheter » des semaines durant — le premier
+  // manque réel de l'année simulée, monde parfait compris. Le potimarron, son
+  // remplaçant dans les deux sens, se pèse de même. Les poids du harnais.
+  courge: 1000,
+  potimarron: 1200,
 };
 
 /** `qty unit` dans l'unité où l'on additionne : le kilo en grammes, le litre

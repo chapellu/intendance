@@ -43,7 +43,6 @@ recipe:
     - {id: pousses-epinards, name: épinards, qty: 500, unit: g}
     - {id: riz, name: riz basmati complet (cru), qty: 35, unit: g}
     - {id: oignon, name: oignons, qty: 2, unit: pièce}
-    - {id: anchois, name: anchois, qty: 6, unit: pièce}
     - {id: parmesan, name: parmesan, qty: 150, unit: g}
     - {id: huile-olive, ref: huile-farce, name: huile d'olive (farce), qty: 4, unit: c. à s.}
     - {id: pignons-pin, name: pignons, qty: 50, unit: g}
@@ -72,9 +71,9 @@ recipe:
       time_min: 12
       attended: true
     - id: lier
-      action: "Mêler hors du feu pignons, riz, parmesan, anchois en petits morceaux et 2 œufs"
+      action: "Mêler hors du feu pignons, riz, parmesan et 2 œufs"
       needs: []
-      uses: [pignons-pin, parmesan, anchois, oeufs]
+      uses: [pignons-pin, parmesan, oeufs]
       time_min: 3
     - id: plier
       action: "Préchauffer à 180 °C ; découper la pâte étalée en carrés de 8 cm, y poser un boudin de farce, mouiller les bords, replier et souder"
