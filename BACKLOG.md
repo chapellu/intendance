@@ -7023,3 +7023,14 @@ Demandé le 30/11 : « on n'en mange pas » (anchois, câpres) ; « pour le cant
 - [x] Cinq recettes passent du cantal au comté, titres compris ; la source garde son intitulé. La tomme de Savoie se remplace par du comté
 - [x] `verifier.py` refuse une ligne ou un remplaçant `anchois` ou `capres`, comme le céleri-rave
 - [ ] Sur le téléphone : les planchers déjà posés sur anchois, câpres et cantal restent jusqu'à ce qu'on les retire dans le Stock
+
+## T205 — Le cercle du non chiffré : la courge, le sachet surgelé
+
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : les premiers manques réels de l'année. Un plat à la courge, un velouté d'épinards, que « Ce soir » disait « rien à acheter » jour après jour, quand la cuisine n'en avait plus.
+
+Une denrée achetée sans poids et pesée par les recettes passe au mode non chiffré : la première recette l'**entame** sans un gramme, l'app la croit entière jusqu'au plat suivant, qui doit la finir. Or ce plat suivant ne se fait pas — faute de la denrée — et la croyance ne bouge plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette), plus le cercle.
+
+- [x] La courge s'achète à la pièce, quinze recettes sur seize la pèsent : `POIDS_PIECE` courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais
+- [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
+- [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
+- [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui

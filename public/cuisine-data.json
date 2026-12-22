@@ -133428,14 +133428,14 @@
     "minimum": 1,
     "jusqua": 2,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "petits-pois-surgeles",
     "minimum": 2,
     "jusqua": null,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "haricots-verts-surgeles",
@@ -133449,7 +133449,7 @@
     "minimum": 1,
     "jusqua": null,
     "hebdo": false,
-    "unite": "sachet"
+    "unite": "sachet de 1 kg"
    },
    {
     "ingredient": "legumes-surgeles",
