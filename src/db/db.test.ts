@@ -21,7 +21,7 @@ import {
 import { calculer } from "../model/calcul";
 import { contexte, rejouer } from "../model/journal";
 import { hydraterGardeManger } from "./gardeManger";
-import { corrigerLigne, lireJournal, releverZone } from "./journal";
+import { corrigerLigne, jeNenAiPlus, lireJournal, releverZone } from "./journal";
 
 const catalogue: Catalogue = lireCatalogue(
   JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown,
@@ -507,6 +507,25 @@ describe("relever une zone à vide met ses denrées sur la liste", () => {
     expect([...calculer(j).panier.values()].map((a) => a.id)).toContain("mais");
     // Le reste de l'étagère ouverte est toujours là : seul le maïs est sorti.
     expect(j.gardeManger).toEqual(avant.filter((id) => id !== "mais"));
+  });
+
+  test("T207 — « je n'en ai plus » sur la fiche : au panier, et l'instantané « déjà là » l'oublie", async () => {
+    const i = creneau(jeu, 0, "diner");
+    // La carte de 15 h tenait le maïs pour là, et « Je lance ça » l'a écrit.
+    await poser(base, jeu, i, "chili-sin-carne", ["mais", "oignon"]);
+    const cle = cleCreneau(jourISO(MARDI), "diner");
+    await jeNenAiPlus(base, "mais", cle, MARDI);
+
+    expect((await base.creneaux.get(cle))?.ici).toEqual(["oignon"]);
+    const j = await aJour(await recharger(MARDI));
+    expect([...calculer(j).panier.values()].map((a) => a.id)).toContain("mais");
+  });
+
+  test("T207 — sans créneau (la carte du soir, pas encore lancée), seule l'observation s'écrit", async () => {
+    await jeNenAiPlus(base, "mais", null, MARDI);
+    const evts = await lireJournal(base);
+    expect(evts.at(-1)).toMatchObject({ sorte: "observation", constats: [{ ingredient: "mais", unites: 0 }] });
+    expect(await base.creneaux.count()).toBe(0);
   });
 
   test("T139 — une denrée ajoutée à une zone entre au garde-manger du jeu", async () => {

@@ -285,6 +285,29 @@ def verifier_routines(creneaux: dict, cat: dict) -> tuple:
     return err, warn
 
 
+def verifier_midi_sans_reste(creneaux: dict, cat: dict) -> tuple:
+    """T206 — la ration du midi sans reste se compte : ce qu'elle nomme doit exister.
+
+    Sans `depuis`, une base neuve rejouerait des mois d'omelettes ; une recette
+    absente ne compterait rien, en silence ; une recette d'un livre n'est pas
+    la ration du foyer.
+    """
+    err, warn = [], []
+    m = creneaux.get("midi_sans_reste")
+    if not m:
+        return err, warn
+    if m.get("depuis") is None:
+        err.append("midi_sans_reste : `depuis` manquant — une base neuve compterait des mois d'omelettes")
+    rec = cat.get(m.get("recette"))
+    if rec is None:
+        err.append(f"midi_sans_reste : recette « {m.get('recette')} » absente du catalogue")
+    elif rec.get("source"):
+        err.append("midi_sans_reste : la ration est une recette DU FOYER, pas celle d'un livre")
+    elif "dejeuner" not in (rec.get("creneaux") or ["dejeuner", "diner"]):
+        err.append("midi_sans_reste : la recette ne se mange pas au déjeuner")
+    return err, warn
+
+
 def verifier_saisons(saisons: dict, rayons: dict) -> tuple:
     err, warn = [], []
     connus = gm.vocabulaire(rayons)

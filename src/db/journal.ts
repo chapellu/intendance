@@ -259,6 +259,16 @@ export async function journaliserCuisson(
           .filter((r) => r.location === "congelo")
           .reduce((n, r) => n + Math.max(1, Math.ceil(bandRepas(r.band) / Math.max(sac.portions, 1) - 1e-9)), 0)
       : 0;
+    // T206 — UN MIDI CUISINÉ GAGNE TOUJOURS : la ration du midi sans reste
+    // comptée pour ce jour-là (un midi noté tard, après 13 h 30) s'efface, dans
+    // la même transaction. Hors créneau compris : une cuisson du midi est une
+    // cuisson du midi.
+    if (repas === "dejeuner")
+      await base.evenements
+        .where("jour")
+        .equals(jour)
+        .filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner" && !!e.routine)
+        .delete();
     const evt: EvtCuisine = {
       sorte: "cuisine", jour, saisi, repas, plat: plat.id, parts, maj,
       ...(sacs ? { sacs } : {}),
@@ -301,7 +311,9 @@ const defaut = (plat: Plat, parts: number, foyer: Pick<Foyer, "parts" | "mangeur
  */
 export async function dejaCuisine(base: Base, jour: string, repas: RepasId): Promise<boolean> {
   const jours = await base.evenements.where("jour").equals(jour).toArray();
-  return jours.some((e) => e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau);
+  // T206 — la ration du midi sans reste n'est pas une cuisson du créneau : un
+  // midi cuisiné tard se note encore, et la remplace (`journaliserCuisson`).
+  return jours.some((e) => e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau && !e.routine);
 }
 
 /** Annule une cuisson mal cochée. Le journal rend ce geste ordinaire — c'est
@@ -431,6 +443,34 @@ export async function corrigerLigne(
     maj: Date.now(),
   };
   return (await base.evenements.add(evt as never)) as number;
+}
+
+/**
+ * « Je n'en ai plus », dit là où on le découvre — T207.
+ *
+ * LA CARTE DU SOIR ET LA FICHE, PAS LE GARDE-MANGER. C'est devant le bac qu'on
+ * voit qu'il n'y a plus de carottes, la carte de 15 h sous les yeux ; la
+ * correction de T139 attendait trois écrans plus loin. Même événement que
+ * `corrigerLigne(…, 0, null)` — l'ingrédient entier, toutes zones confondues.
+ *
+ * `cle` : le créneau dont la fiche lit « déjà là » (`DecisionCreneau.ici`).
+ * L'instantané de la carte, figé au geste « Je lance ça », dirait encore
+ * « déjà là » sous le doigt qui vient de dire le contraire, et la liste ne le
+ * rachèterait pas. Il perd cet id, dans la même transaction.
+ */
+export async function jeNenAiPlus(
+  base: Base,
+  ingredient: string,
+  cle: string | null = null,
+  aujourdhui = new Date(),
+): Promise<void> {
+  await base.transaction("rw", base.evenements, base.creneaux, async () => {
+    await corrigerLigne(base, ingredient, 0, null, aujourdhui);
+    if (!cle) return;
+    const d = await base.creneaux.get(cle);
+    if (!d?.ici?.includes(ingredient)) return;
+    await base.creneaux.put({ ...d, ici: d.ici.filter((id) => id !== ingredient), maj: Date.now() });
+  });
 }
 
 /**
