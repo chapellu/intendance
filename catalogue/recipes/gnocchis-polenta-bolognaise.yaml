@@ -41,7 +41,6 @@ recipe:
     - {id: parmesan, name: parmesan râpé, qty: 100, unit: g}
     - {id: boeuf-hache, name: bœuf haché, qty: 200, unit: g}
     - {id: olives-noires, name: "olives noires dénoyautées, coupées en deux", qty: 15, unit: pièce}
-    - {id: capres, name: câpres, qty: 2, unit: c. à s., optional: true}
     - {id: champignons-conserve, name: petite boîte de champignons émincés, qty: 1, unit: pièce, optional: true}
     - {id: oignon, name: oignon, qty: 1, unit: pièce}
     - {id: huile-olive, name: "huile d'olive (+ un peu pour le plat)", qty: 4, unit: c. à s.}
@@ -68,9 +67,9 @@ recipe:
       attente_min: 120
       attente_raison: "refroidissement : la polenta doit être solide pour se découper"
     - id: bolognaise
-      action: "Pendant ce temps : faire revenir l'oignon en cubes et le bœuf à l'huile, ajouter sauce tomate, olives, câpres et champignons, couvrir et mijoter 10 min"
+      action: "Pendant ce temps : faire revenir l'oignon en cubes et le bœuf à l'huile, ajouter sauce tomate, olives et champignons, couvrir et mijoter 10 min"
       needs: [pan-fry]
-      uses: [oignon, boeuf-hache, huile-olive, sauce-tomate, olives-noires, capres, champignons-conserve]
+      uses: [oignon, boeuf-hache, huile-olive, sauce-tomate, olives-noires, champignons-conserve]
       time_min: 15
       parallel_with: etaler
     - id: prechauffer

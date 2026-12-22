@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "./catalogue";
 import { Depot, DECONGELE_JOURS, horlogesDu, type LotInitial } from "./depot";
-import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, estLa, suffitAuStock } from "./ici";
+import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, ceSurQuoiCompte, estLa, suffitAuStock } from "./ici";
 import { calculer } from "./calcul";
 import { creerJeu, type Jeu } from "./jeu";
 import { contexte, rejouer, type Evenement } from "./journal";
@@ -865,5 +865,44 @@ describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
       expect(c.table).toBe(12 * 60 + 30);
       expect(c.midi.etat).toBe("non");
     }
+  });
+});
+
+/* ═══════════════════════ T207 — « il en manque ? » sur la carte du soir */
+
+describe("T207 — ce sur quoi la carte compte, pour qu'un doigt dise « pas là »", () => {
+  const p = plat("mitonnee-lentilles");
+  const ici = new Set([...catalogue.rayons.placard, "lentilles-seches", "oignon", "poireaux-surgeles", "carottes"]);
+
+  test("elle nomme les denrées, pas le sel, ni le laurier, ni l'eau", () => {
+    const ids = ceSurQuoiCompte(catalogue, p, ici, ceQuiManque(catalogue, p, ici)).map((a) => a.id);
+    expect(ids.sort()).toEqual(["carottes", "lentilles-seches", "oignon", "poireaux-surgeles"]);
+  });
+
+  test("le remplaçant qui sert, sous son nom : « plus de poireaux » corrige le sachet", () => {
+    const a = ceSurQuoiCompte(catalogue, p, ici, ceQuiManque(catalogue, p, ici)).find((x) => x.id === "poireaux-surgeles");
+    expect(a?.nom).toMatch(/surgel/i);
+  });
+
+  test("ce qui manque déjà n'y est pas : la carte le dit dans « il manque »", () => {
+    const sans = new Set([...ici].filter((id) => id !== "carottes"));
+    const m = ceQuiManque(catalogue, p, sans);
+    expect(m.ingredients.map((x) => x.id)).toContain("carottes");
+    expect(ceSurQuoiCompte(catalogue, p, sans, m).map((a) => a.id)).not.toContain("carottes");
+  });
+
+  test("l'instantané « déjà là » retient le même id que la puce : le remplaçant", () => {
+    const m = ceQuiManque(catalogue, p, ici);
+    const deja = ceQueLaCarteDitIci(catalogue, p, m, false, ici);
+    expect(deja).toContain("poireaux-surgeles");
+    expect(deja).not.toContain("poireau");
+    for (const a of ceSurQuoiCompte(catalogue, p, ici, m)) expect(deja).toContain(a.id);
+  });
+
+  test("la carte du soir le porte", () => {
+    const { proposition } = monde({});
+    const c = [...proposition.cartes, ...proposition.plus].find((x) => x.compteSur.length > 0);
+    expect(c).toBeDefined();
+    for (const a of c!.compteSur) expect(catalogue.rayons.placard).not.toContain(a.id);
   });
 });

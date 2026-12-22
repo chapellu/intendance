@@ -132,3 +132,16 @@ routines:
               muffins-choco-courgettes, quatre-quarts-poire, mini-brownies,
               cookies-figues-noisettes, mini-cakes-fruits]
       parts: 1
+
+# T206 — LE MIDI SANS RESTE. Le frigo vide, rien de cuisiné ni de prévu, le
+# foyer fait une omelette et des tartines, et personne ne le tape. L'année
+# simulée (T204) l'a compté : une quinzaine de midis par trimestre, l'app
+# croyait quatre boîtes d'œufs quand il en restait deux, et ne les remettait
+# pas sur la liste. Après le déjeuner, l'app compte la ration pour les parts
+# que ni un reste, ni un midi prévu, ni une cuisson n'ont couvertes — une
+# fois par jour, au démarrage (`db/routines.ts`). « Pas ce midi », au
+# cockpit, la retire. `depuis` : rien ne se compte avant, une base neuve ne
+# rejoue pas des mois d'omelettes.
+midi_sans_reste:
+  depuis: 2026-12-21
+  recette: midi-omelette-tartines

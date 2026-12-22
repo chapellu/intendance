@@ -7000,6 +7000,175 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
 
+## T203 — La sauvegarde : toute la base dans un fichier, et retour
+
+Relevé en prenant du recul sur l'app (19/12) : tout ce qu'elle sait — le journal de la cuisine, le stock, les relevés importés, le budget — ne vit que dans la base du téléphone. Aucun export, et la persistance du stockage n'était pas demandée : un téléphone perdu, remplacé ou réinitialisé emportait tout.
+
+- [x] Au pied du cockpit, « Sauvegarde » : la date de la dernière, « Sauvegarder » (la feuille de partage quand le téléphone sait partager un fichier — Fichiers, AirDrop, courriel —, sinon un téléchargement), « Restaurer… » (un fichier, ce qu'il contient en mots, puis « Remplacer »). Un partage annulé ne compte pas comme une sauvegarde
+- [x] Le fichier : toutes les tables, la version du schéma, la date. Un fichier d'une autre app, d'un autre format, d'un schéma plus récent ou portant une table inconnue est refusé sans rien toucher ; un schéma plus ancien se lit. La restauration est une transaction : tout ou rien
+- [x] La clé de l'appareil (`magasin|cle`) ne sort jamais : c'est un secret par téléphone, elle se recolle. Une restauration garde celle qui est là, et ignore une clé glissée dans le fichier
+- [x] `navigator.storage.persist()` au démarrage : la base ne doit pas être évincée quand l'espace manque
+- [x] Le même fichier sert à mesurer l'usage réel : le journal date chaque geste
+
+Le fichier se range hors du téléphone et JAMAIS dans le dépôt : il porte les données du foyer.
+
+Reste ouvert : aucun rappel quand la dernière sauvegarde est ancienne — à voir à l'usage, une tâche du cockpit qui revient chaque mois apprend vite à ne plus être lue.
+
+## T200 — Ni anchois ni câpres ; le comté plutôt que le cantal
+
+Demandé le 30/11 : « on n'en mange pas » (anchois, câpres) ; « pour le cantal on préfère le comté ».
+
+- [x] Le fond perd les anchois et les câpres ; le cantal y devient du comté (morceau de 250 g, famille « fromage en bloc »)
+- [x] Quatorze recettes perdent leur ligne d'anchois ou de câpres, et les étapes qui les nommaient (barbajuans, osso buco d'été, pans bagnats, les deux pissaladières, salade César, pesto de cavolo nero — la variante sans lactose aux anchois —, gnocchis de polenta, peperonata, pasta-box, pizza ratatouille, one pot capriciosa, salade de haricots blancs, salade de pot-au-feu) ; deux mentions en passant aussi (aspic, bruschettas)
+- [x] Cinq recettes passent du cantal au comté, titres compris ; la source garde son intitulé. La tomme de Savoie se remplace par du comté
+- [x] `verifier.py` refuse une ligne ou un remplaçant `anchois` ou `capres`, comme le céleri-rave
+- [ ] Sur le téléphone : les planchers déjà posés sur anchois, câpres et cantal restent jusqu'à ce qu'on les retire dans le Stock
+
+## T205 — Le cercle du non chiffré : la courge, le sachet surgelé
+
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : les premiers manques réels de l'année. Un plat à la courge, un velouté d'épinards, que « Ce soir » disait « rien à acheter » jour après jour, quand la cuisine n'en avait plus.
+
+Une denrée achetée sans poids et pesée par les recettes passe au mode non chiffré : la première recette l'**entame** sans un gramme, l'app la croit entière jusqu'au plat suivant, qui doit la finir. Or ce plat suivant ne se fait pas — faute de la denrée — et la croyance ne bouge plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette), plus le cercle.
+
+- [x] La courge s'achète à la pièce, quinze recettes sur seize la pèsent : `POIDS_PIECE` courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais
+- [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
+- [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
+- [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui
+
+## T204 — L'année simulée bousculée : le chaos (`CHAOS=1|2|3`)
+
+Demandé le 19/12 : la simulation se confirmait elle-même — foyer parfait, recette mangée au gramme, liste achetée telle quelle, réponses justes. Une couche de chaos, tirée graine par graine, sépare ce qui se passe dans la cuisine de ce qu'on dit à l'app (rien, trop tard, ou faux). Dessinée avec un avis extérieur (Codex), relue par lui deux fois.
+
+**Le monde simulé flattait l'app** — six fautes, trouvées en lisant les résultats, corrigées avant de conclure :
+- [x] le reste sortait de nulle part : les parts rangées n'étaient pas retirées des ingrédients
+- [x] le congélateur du fond ne se vidait jamais (remplaçants sans unité de recette), un bocal valait une olive
+- [x] « manque réel » ignorait les remplaçants
+- [x] **pas un fruit ni un légume n'avait jamais pourri** : le rayon s'appelle « primeur », l'expression du frais ne le reconnaissait pas
+- [x] une seule date par denrée, remise à zéro à chaque achat : chaque achat est maintenant un lot daté, le plus ancien mangé d'abord
+- [x] le hasard de la garde touchait les dates imprimées : la brique UHT tombait à soixante-dix jours
+
+**Le chaos** :
+- [x] quinze natures (table dans `sim/README.md`) : l'autre adulte qui cuisine, le changement d'avis après « Je lance ça », l'enfant malade, les jours sans app, le drive qui change un format ou manque un article, la livraison à moitié, le rangement en retard, l'achat hors liste, l'appétit, le grignotage, le midi dehors, le reste qui tourne, la réponse fausse ; trois niveaux, tirages indépendants par (graine, jour, nature), chaque accident noté
+- [x] `croyance.ts` : écart moyen gradué, part des denrées fausses d'une unité, restes fantômes et invisibles en présence (type, endroit), le retour d'un trou puis une semaine après
+- [x] `sim/chaos.py` : les niveaux côte à côte, le gaspillage du frais court à part
+
+**Ce que disent douze passages de 91 jours** (trois graines par niveau), en relatif :
+- **aucun plantage** ; au niveau rude, un soir sans dîner, une fois
+- l'app guide de moins en moins de dîners : ~95 % (parfait) → ~72 % → ~49 % → ~29 % (rude) ; les taps baissent d'un tiers
+- les manques des repas montent d'environ 40 % aux niveaux 2–3 : le frais de la semaine (banane du petit-déjeuner, œufs du midi, pommes et yaourts du goûter) — ce que le drive change, que le grignotage mange, qui pourrit. La banane manque déjà au petit-déjeuner dans le monde parfait, une quinzaine de fois par trimestre
+- **la croyance se dégrade peu sous le chaos** (écart moyen +5 à 10 %) **parce qu'elle est déjà fausse dans le monde parfait** : deux denrées du fond sur trois à une unité ou plus. Le chaos n'est pas la cause principale ; l'app n'entend pas ce qui se passe
+- « croit à tort » (la liste ne rachète pas ce qui manque) +40 à 60 % ; « oublie » (elle rachète ce qui est là) +35 % au niveau rude — achats hors liste, formats du drive
+- **l'app ne se remet pas seule d'un trou** : l'écart au retour et une semaine après est le même, « croit à tort » monte même
+- le gaspillage monte de 70 % du parfait au rude ; **dans le monde parfait déjà**, l'essentiel vient du fond qui tient longtemps (carottes, pommes de terre, échalotes, oignons rouges) : le plancher remonte plus que ce que le foyer mange avant la fin de la fenêtre — l'échalote, un filet à peine entamé, jeté à six semaines, racheté, rejeté
+- restes fantômes et invisibles à peu près constants d'un niveau à l'autre, surtout « Sortir du congélo »
+
+**Trouvé dans le monde parfait** (les manques réels lus un par un) :
+- [x] le cercle du non chiffré — la courge, le sachet d'épinards : « rien à acheter » des semaines durant (T205)
+- [ ] **les œufs de l'omelette du midi** (T116, hors app) : une quinzaine de midis par trimestre ; l'app croit quatre boîtes quand il reste deux œufs, et ne les remet pas sur la liste. Soit l'app débite les œufs les midis où son propre modèle ne voit pas de reste au frigo, soit un geste « Midi : omelette »
+- [ ] **pas de « je n'en ai pas » là où l'on découvre le manque** — la carte du soir. La correction existe (T139), au garde-manger ; la même carte revient chaque jour
+- [ ] **« Sortir du congélo » ne déplace pas le lot** (le geste est noté, le lot reste au congélo) : un changement d'avis après décongélation laisse au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois
+- [ ] **le plancher qui jette** : le journal sait ce qui a pourri ; un plancher qui jette deux fois de suite pourrait se proposer plus bas, ou l'app proposer le plat qui finit le filet
+
+**Reste ouvert, côté simulation** :
+- [ ] le foyer simulé ne corrige jamais l'app (ni « je n'en ai plus », ni relevé) : un taux de correction au moment du manque mesurerait ce que vaut le geste
+- [ ] il ne mange jamais une carotte hors recette (crudités, goûter) : le gaspillage du bac est un plafond
+- [ ] poids de pièce : le harnais et l'app divergent encore (carotte, oignon, poireau)
+- [ ] revue Codex : la consommation hors app reste propre (au gramme) ; les accidents se chevauchent moins qu'en vrai ; les taux sont des ordres de grandeur, à recaler sur l'usage réel (la sauvegarde T203 en donne le journal, après les fêtes)
+
+## T207 — « Je n'en ai plus », là où on découvre le manque
+
+Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : la carte du soir disait « rien à acheter » devant un bac vide, et revenait le lendemain à l'identique. La correction existait (T139), au garde-manger, trois écrans plus loin ; c'est devant le placard ouvert, la carte de 15 h ou la fiche sous les yeux, qu'on voit qu'il n'y en a plus.
+
+- [x] Carte du soir : « il en manque ? » dans la pastille des achats nomme ce sur quoi la carte compte (`ceSurQuoiCompte` : l'id que la ligne prend vraiment — le remplaçant quand c'est lui —, ni l'assaisonnement que le catalogue tient pour toujours là, ni l'eau, ni les bases) ; un doigt sur une denrée écrit l'observation, la carte se recalcule sous lui et dit « il manque : … », ou sort de la main
+- [x] Fiche : « en stock », « au garde-manger », « déjà là » se touchent ; « plus du tout » (et les poids de T167 pour ce qui se pèse) ; la ligne repasse « à acheter », ou prend son remplaçant s'il est là
+- [x] `jeNenAiPlus` : la même observation que `corrigerLigne(…, 0, null)`, et l'instantané « déjà là » du créneau (`DecisionCreneau.ici`) perd l'id dans la même transaction — sans quoi la fiche disait encore « déjà là » et la liste ne le rachetait pas
+
+Reste ouvert :
+- [ ] la fiche des pâtes bolognaise montre deux puces « parmesan » : la ligne s'appelle « parmesan ou comté râpé » (id `fromage-rape`) et son remplaçant « parmesan » ; le nom court de l'original tombe sur celui du remplaçant
+- [ ] le foyer simulé ne se sert pas encore du geste (T204, côté simulation) : un taux de « je n'en ai plus » au moment du manque mesurera ce qu'il vaut
+
+## T206 — Le midi sans reste : l'omelette que personne ne tape
+
+Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : une quinzaine de midis par trimestre, le frigo vide et rien de cuisiné, le foyer fait une omelette et des tartines, et ne le dit pas. L'app croyait quatre boîtes d'œufs quand il en restait deux, et ne les remettait pas sur la liste. Demandé le 20/12 : « une omelette vite faite… je ne sais pas trop comment le gérer » — décidé ici, avec la critique de Codex.
+
+- [x] Une ration du foyer, `midi-omelette-tartines` (quatre œufs pour le midi des quatre), nommée par `creneaux.yaml:midi_sans_reste` avec un `depuis` (une base neuve ne rejoue pas des mois d'omelettes) ; vérifiée par `verifier.py`
+- [x] Comptée APRÈS le déjeuner, au démarrage, dans la transaction qui avance `CLE_MIDIS` et prend les restes du frigo (T146) : deux onglets ne comptent pas deux omelettes. Seulement les parts que rien n'a couvertes (`couvertureDesMidis` : cuisson, midi prévu au dîner, restes) — un reste de deux parts ne laisse qu'une part d'omelette
+- [x] Une cuisson du midi gagne toujours, hors créneau comprise ; notée tard, elle efface la ration (`journaliserCuisson`). Un plat posé sur le midi et pas noté, ou un midi sauté : rien ne se compte (on ne sait pas)
+- [x] La ration ne marque pas le créneau cuisiné (`dejaCuisine`, `useCuisines`, le report des posés) et ne se propose jamais (`estUneRation` : ni dans la main, ni au midi du stock)
+- [x] « Pas ce midi », dit AVANT le déjeuner, vaut pour tout le midi : ni la part mise de côté au dîner (elle reste dans sa boîte, sans sa marque), ni le reste du frigo (T146), ni l'omelette. C'est le « midi dehors » de l'année simulée : les restes restaient au frigo, l'app les comptait mangés. Le cockpit offre le geste sur la ligne d'un reste tant que le midi n'est pas compté ; « remettre » un midi exclu, après coup, le compte en entier sur le frigo tel qu'il est
+- [x] Cockpit : la ligne « Midi » l'annonce le matin (« omelette et tartines — 4 œufs, comptés après le déjeuner », ou « sinon, omelette et tartines » sous un midi du stock), la dit comptée l'après-midi ; « pas ce midi » l'efface (avant : rien ne se comptera ; après : l'événement part, ses parts sont gardées) et « remettre » la rallume
+
+Reste ouvert :
+- [ ] les tartines : le pain maison n'est pas débité au midi (le dépôt le débite au petit-déjeuner seulement)
+- [ ] « pas ce midi » dit APRÈS le déjeuner ne rend pas le reste du frigo que T146 a pris ce jour-là (le cockpit n'offre le geste sur un reste qu'avant)
+- [ ] le foyer simulé : mesurer l'écart sur les œufs avant/après (T204, banc chaos)
+
+## T208 — Proposition : la boucle du drive, de la liste au placard
+
+Demandé le 20/12 : intégrer plus simplement les courses Carrefour, faciliter la commande et le réassort, « fermer la boucle ». Proposition, pas encore du code ; revue par Codex le 20/12, et resserrée sur ce qu'elle a montré.
+
+**Aujourd'hui** : la liste → « Copier pour Carrefour » (T199) → coller dans l'app Claude, dont le connecteur Carrefour cherche et met au panier → payer et choisir le créneau sur le site → la livraison → « Rentrer une facture drive (PDF) » (T160) → le stock.
+
+**Où la boucle fuit** :
+1. deux sauts de main (copier, changer d'app, formuler la demande) ;
+2. l'app ne sait pas qu'un panier est prêt : la liste redemande ce qui y est déjà ;
+3. ce qui n'est pas livré (rupture) disparaît : la facture rentre ce qui est venu, rien ne remet le reste sur la liste ;
+4. un produit remplacé à la préparation arrive sous un EAN que le relevé ne connaît pas : la revue le redemande à chaque fois ;
+5. le relevé (EAN, format, prix) vieillit en silence ;
+6. rien ne dit quand commander.
+
+**Ce que la revue a corrigé** :
+- la feuille de partage ne supprime pas le saut d'app : une PWA ne peut ni imposer Claude comme destination, ni savoir laquelle a été choisie, et la réponse ne revient pas seule ; Safari iOS ne reçoit pas de partage entrant (`share_target`). Le raccourci iOS de Claude dans la feuille de partage existe, mais il se configure et se vérifie sur le téléphone du foyer ;
+- partager une liste ne prouve rien — ni que les articles ont été trouvés, ni ajoutés, ni que le panier a été validé. Un état « en commande » posé au partage fabrique une fausse livraison attendue au premier partage raté ;
+- un bloc « RETOUR » en fin de réponse est une convention de consigne, pas un format garanti ;
+- un article introuvable au drive n'est pas un article « à acheter ailleurs » ;
+- le rapprochement facture / panier est plus gros qu'il n'y paraît (partiels, doublons, frais et remises, remplacements, facture rentrée deux fois, créneau repoussé).
+
+**Proposition, en marches, chacune mesurée avant la suivante** :
+- [ ] **1 — le partage, à l'essai, sans toucher à la liste** : « Partager vers Claude » à côté de « Copier pour Carrefour » (qui reste le repli), avec une consigne complète — chercher toute la liste en une recherche groupée, mettre au panier, **ne jamais valider la commande**, et lister à la fin ce qui a été ajouté, remplacé, introuvable. L'état de la liste ne change pas. Une semaine d'usage, et l'on compte : partages menés au bout, gestes et temps jusqu'au panier, lignes introuvables ou remplacées, abandons.
+- [ ] **2 — « c'est au panier »**, si la marche 1 sert : un état que le doigt pose (pas le partage), daté, annulable, visible sur la liste (« au panier ») — les lignes y restent, elles ne sont plus redemandées. Le retour de Claude, collé, est lu au mieux : ce qu'il ne dit pas ne change rien ; un introuvable reste « à acheter », noté « introuvable au drive ».
+- [ ] **3 — la facture referme**, à la main d'abord : à l'import (T160), la revue propose de clore le panier — le livré entre au stock comme aujourd'hui ; le commandé non livré, le doigt choisit (repasse sur la liste, ou on n'en veut plus) ; un livré inconnu (remplacement) se demande une fois, et le relevé local apprend l'EAN. Frais et remises ignorés ; une facture déjà rentrée se reconnaît. Pas d'échéance automatique : un créneau se repousse, une commande s'annule.
+- [ ] **4 — le rappel** : la veille du réassort, une tâche du cockpit « Commande drive : N articles », quand la liste en porte assez (le seuil et les jours de livraison dans `household.yaml`).
+- [ ] **plus tard, sur preuve** : « Rafraîchir le relevé » par Claude (format, prix, disponibilité, importé dans `magasin|references`). La disponibilité et le prix sont volatils, chaque correspondance EAN / conditionnement se vérifie avant d'écraser la copie locale : on compte d'abord les références périmées et les corrections qu'elles causent.
+
+**Ce qui ne se fait pas, et pourquoi** : l'app ne parle pas au magasin elle-même. Il n'y a pas d'API publique, et le connecteur Carrefour est lié au compte Claude : un serveur ne peut pas s'en servir. La commande se valide à la main sur le site (paiement, créneau), et c'est voulu.
+
+**Ce que le banc dira** : la simulation (T204) compte « croit à tort » et « oublie » ; la marche 3 doit faire baisser « croit à tort » après une rupture du drive (l'accident « le drive manque un article »).
+
+**Mise à jour du 21/12 — le foyer a choisi Claude comme interface.** Plutôt que de partager la liste vers Claude, l'app Claude la LIT : la boîte aux lettres (T214, PR #118) lui donne `lire_la_liste`, dans la même conversation que le connecteur Carrefour — « remplis mon panier avec la liste » en une phrase, sans copier ni changer d'app. La marche 1 devient donc : l'envoi de la liste à la boîte (l'interrupteur « Claude » dans l'app), « Copier pour Carrefour » restant le repli. Les marches 2 à 4 tiennent telles quelles ; la 2 peut s'écrire par Claude lui-même (une proposition « c'est au panier » que l'app confirme).
+
+## T209 — Proposition : Claude dans l'app, au fil de la journée
+
+Demandé le 20/12 : comment intégrer Claude dans l'application pour aider au fil des jours — « il me manque ça, je peux le remplacer par quoi ? » —, ce que l'IA change et améliore. Proposition, pas encore du code ; revue par Codex le 20/12.
+
+**Ce que le banc a appris d'abord** : le premier défaut n'est pas la finesse des propositions, c'est que l'app n'entend pas ce qui se passe (T204 : deux denrées du fond sur trois fausses d'une unité, monde parfait compris). Un geste qui coûte moins à dire vaut plus qu'une suggestion plus fine.
+
+**Ce que la revue a corrigé** : beaucoup de ces questions ont déjà une réponse sans modèle. « Il me manque X » : la table du commerce et les remplaçants (`retenir`, T167) et le stock rejoué la donnent souvent. « Qu'est-ce que je fais de ça ? » : la recherche par ingrédient (T202) la donne. On construit donc d'abord ces réponses-là, on note (sur le téléphone) les questions qui restent sans réponse, et c'est cette liste qui dit où un modèle sert.
+
+**Ce que Claude peut changer, par moment de la journée** :
+1. **Dire ce qui s'est passé, en une phrase** (voix ou texte) — « on a mangé dehors ce midi », « acheté deux kilos de pommes et des œufs au marché », « il reste un fond de riz » → les événements du journal (pas ce midi, entrée, observation), en une carte à confirmer. Le seul usage où le modèle n'a pas d'équivalent déterministe, et le geste qui manque le plus.
+2. **« Il me manque X »**, sur la fiche — d'abord les remplaçants connus et ce qui est là ; Claude seulement quand il n'y en a pas, avec la quantité et ce que ça change à l'étape. « Prendre » écrit le remplacement sur la cuisson (`remplacements`, T167).
+3. **« Qu'est-ce que je fais de ça ? »** — d'abord les recettes du catalogue (T202) ; ensuite une adaptation dite comme telle, jamais enregistrée comme recette (T197).
+4. **Une photo** — le ticket que l'OCR rate, le frigo ouvert → les écrans de revue qui existent (le ticket, le relevé du dépôt). Rien n'entre sans confirmation.
+5. **Le point du dimanche** — ce qui a été jeté (le journal le sait), le plancher qui jette (T204), la variété de la semaine : un paragraphe, pas un tableau.
+
+**L'architecture, en marches** :
+- [ ] **0 — les réponses sans modèle**, et « Demander à Claude » en repli quand elles sont vides : la fiche prépare un paquet de contexte (la recette, ce qui est là, les règles du foyer) et l'ouvre dans l'app Claude. La réponse ne revient pas ; un abandon ne se voit pas — c'est un essai, pas une mesure de la demande.
+- [ ] **1 — un relais dans le cluster**, si les questions sans réponse reviennent. Ce n'est pas un simple proxy :
+  - la clé par appareil de `/prive/` est un secret de longue durée rangé dans IndexedDB : une XSS ou un téléphone compromis la donne. Il faut donc, par clé, un plafond de fréquence (à la minute et au jour), un plafond de taille de requête, un plafond de dépense en rafale autant que mensuel, la révocation d'un appareil, et un relais qui refuse tout si sa configuration est incomplète ;
+  - la clé de l'API reste dans le cluster (un Secret SOPS, comme `cle.enc.yaml`) ; liste blanche de modèles, plafond de `max_tokens`, aucun contenu journalisé ;
+  - la boucle d'outils tourne dans le navigateur, sur des outils **en lecture seule** aux arguments validés (le stock rejoué, le catalogue, le journal). Le modèle n'écrit jamais : il propose des événements en sortie structurée, l'app valide leur forme et les montre en clair avant qu'un doigt les confirme ;
+  - **l'injection** : noms de produits, tickets, textes de recettes, notes sont des données non fiables. Les baliser aide, ne protège pas : la barrière, ce sont les outils en lecture seule et la confirmation. Ce qui part du téléphone se décide par usage, et s'écrit.
+- [ ] **2 — plus tard, si les deux premières servent** : un serveur MCP de l'intendance, pour que l'app Claude lise la liste et le stock, et écrive au journal, dans la même conversation que le connecteur Carrefour — la boucle du drive (T208) en une seule demande. Il faut ce que l'app n'a pas : une copie serveur du journal (une synchronisation) et une connexion OAuth pour claude.ai. Le gros morceau ; à décider sur l'usage réel.
+
+**Ce que ça coûte** : la marche 0 ne coûte rien de plus que l'abonnement Claude. Pour la marche 1, le coût dépend du modèle, du cache, de la taille du contexte et du nombre de tours d'outils : on le mesure sur un petit lot de vraies questions avec les modèles candidats (coût par question, part de réponses utiles, abandons, latence, fréquence), puis on fixe le modèle et les plafonds — dans cet ordre.
+
+**Les garde-fous** : rien n'écrit au journal sans un doigt ; pas de conseil de santé ni de nutrition infantile au-delà de la variété ; le stock et le journal restent sur le téléphone ; la clé de l'API ne quitte pas le cluster ; l'IA raccourcit les gestes existants, elle ne les remplace pas.
+
+**Premier pas proposé** : une PR chacun — la marche 1 de T208 (le partage à l'essai, la liste intacte) et la marche 0 de T209 sur la fiche (« il me manque… » : les remplaçants connus d'abord). Une semaine d'usage, puis on relit les chiffres avant tout relais.
+
+**Mise à jour du 21/12 — la marche 2 d'abord, sans synchronisation.** Le foyer préfère dicter à l'app Claude (« ajoute du lait », « j'ai fait les lasagnes comme ça ») que d'avoir Claude dans l'app : c'est l'usage 1 ci-dessus, et le connecteur Carrefour est dans la même conversation. La boîte aux lettres (T214, PR #118) le fait sans copie serveur du journal : Claude y dépose des propositions typées, l'app les relève et les confirme d'un doigt. Pas de relais ni de clé d'API (la marche 1 tombe) : le modèle tourne chez Claude, sur l'abonnement. Le banc des petits modèles (`serveur/eval/`) mesure la phrase → la proposition : Haiku suffit aux phrases d'une intention. Les marches 0 (« il me manque X » sur la fiche) et les usages 2 à 5 restent ouverts.
+
 ## T210 — « Sortir du congélo » déplace la boîte
 
 Trouvé par l'année simulée avec chaos (T204) : le « Fait » du geste posait un drapeau `geste|jour|type`, et la boîte restait au congélateur de l'app. Tant qu'on mangeait le lendemain ce qu'on avait sorti, rien ne se voyait ; mais un changement d'avis laissait au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois. Deux boîtes du même plat : le drapeau, qui portait un type, les dégelait toutes les deux pour la carte du soir.

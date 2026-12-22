@@ -10,7 +10,7 @@ import { goutersAvantCourses, JOURS_DE_COURSES, type PropositionDuSoir } from ".
 import { fruitsDeLaSemaine } from "./plancherGardeManger";
 import { calculer } from "./calcul";
 import { lireCatalogue } from "./catalogue";
-import { creerJeu } from "./jeu";
+import { creerJeu, SAUTE } from "./jeu";
 import { contexte, rejouer, type Evenement } from "./journal";
 import {
   dejeunerDuStock,
@@ -617,5 +617,97 @@ describe("T155 — le dîner s'agrandit du midi moins ce que le frigo tient", ()
     const stock = [{ id: 1, type: "gratin", kind: "reste-plat", band: "1-repas", born: "2026-10-24", location: "frigo" }];
     expect(midisDuFrigo(catalogue, stock, ["2026-10-26"], new Set(), new Map([["2026-10-26", p - 1]]))).toEqual([{ id: 1, band: null }]);
     expect(midisDuFrigo(catalogue, stock, ["2026-10-26"], new Set(), new Map([["2026-10-26", p]]))).toEqual([]);
+  });
+});
+
+/* ═══════════════════════════════════════ T206 — le midi sans reste, au cockpit */
+
+describe("T206 — la ligne « Midi » dit la ration avant de la compter", () => {
+  const decembre = () => {
+    const j = creerJeu(catalogue, 7, new Date(2026, 11, 28, 9, 0));
+    j.stock = [];
+    return j;
+  };
+  const rien = { attend: [], dejeuner: { plat: null }, fournee: null } as unknown as PropositionDuSoir;
+  const midi = (j: ReturnType<typeof decembre>, soir: PropositionDuSoir | null, m?: { parts: number | null; pasCeMidi: boolean; traite?: boolean }) =>
+    lignesDuJour(j, soir, m).find((x) => x.cle === "dejeuner");
+
+  test("rien au frigo, rien à cuisiner : l'omelette, ses œufs, et « pas ce midi »", () => {
+    const l = midi(decembre(), rien, { parts: null, pasCeMidi: false })!;
+    expect(l.texte).toBe("Midi : omelette et tartines — 4 œufs, comptés après le déjeuner");
+    expect(l.geste).toEqual({ libelle: "pas ce midi", faire: "pas-ce-midi" });
+  });
+
+  test("comptée : elle le dit, aux parts écrites", () => {
+    const l = midi(decembre(), rien, { parts: 1.5, pasCeMidi: false })!;
+    expect(l.texte).toBe("Midi : omelette et tartines, comptée — 2 œufs");
+    expect(l.geste?.faire).toBe("pas-ce-midi");
+  });
+
+  test("« pas ce midi » : rien de compté, et on peut la remettre", () => {
+    const l = midi(decembre(), rien, { parts: null, pasCeMidi: true })!;
+    expect(l.texte).toBe("Midi : pas à la maison — rien de compté");
+    expect(l.geste?.faire).toBe("remettre");
+  });
+
+  test("un reste au frigo passe devant ; « pas ce midi » le garde, tant que le midi n'est pas compté", () => {
+    const j = decembre();
+    j.stock = [{ type: "goulasch-boeuf", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-12-27", location: "frigo" }];
+    const l = midi(j, rien, { parts: null, pasCeMidi: false })!;
+    expect(l.texte).toMatch(/^Midi : le reste au frigo/);
+    expect(l.geste?.faire).toBe("pas-ce-midi");
+    // Compté, le reste est pris : le geste ne le rendrait pas.
+    expect(midi(j, rien, { parts: null, pasCeMidi: false, traite: true })!.geste).toBeUndefined();
+    // Dit : le reste attend toujours au frigo, et l'on peut se raviser.
+    const dit = midi(j, rien, { parts: null, pasCeMidi: true })!;
+    expect(dit.texte).toBe("Midi : pas à la maison — rien de compté");
+    expect(dit.geste?.faire).toBe("remettre");
+  });
+
+  test("le reste de la veille aussi se dit dehors, avant d'être compté", () => {
+    const j = decembre();
+    const i = j.creneaux.findIndex((c) => c.jour === 0 && c.repas === "dejeuner");
+    j.choix[i] = RESTE_DE_LA_VEILLE;
+    j.deLaVeille![i] = "dahl-riz-lentilles-corail-carottes";
+    expect(midi(j, rien, { parts: null, pasCeMidi: false })!.geste?.faire).toBe("pas-ce-midi");
+    expect(midi(j, rien, { parts: null, pasCeMidi: false, traite: true })!.geste).toBeUndefined();
+  });
+
+  test("un midi du stock proposé : « sinon, omelette et tartines », et « pas ce midi »", () => {
+    const d = dejeunerDuStock(catalogue, new Set(catalogue.plats.flatMap((p) => p.ingredients.map((i) => i.id))), 12)!;
+    const soir = { attend: [], dejeuner: d, fournee: null } as unknown as PropositionDuSoir;
+    const l = midi(decembre(), soir, { parts: null, pasCeMidi: false })!;
+    expect(l.texte).toMatch(/^Midi : .* — rien à acheter$/);
+    expect(l.route).toBeDefined();
+    expect(l.suite).toBe("sinon, omelette et tartines");
+    expect(l.geste?.faire).toBe("pas-ce-midi");
+  });
+
+  test("un midi sauté : la ligne ne promet pas d'omelette, rien ne se comptera", () => {
+    const j = decembre();
+    j.choix[j.creneaux.findIndex((c) => c.jour === 0 && c.repas === "dejeuner")] = SAUTE;
+    const l = midi(j, rien, { parts: null, pasCeMidi: false });
+    expect(l?.texte ?? "").not.toMatch(/omelette/);
+    expect(l?.geste).toBeUndefined();
+  });
+
+  test("le reste de la veille ne couvrait pas tout : il se dit, et l'omelette après", () => {
+    const j = decembre();
+    const i = j.creneaux.findIndex((c) => c.jour === 0 && c.repas === "dejeuner");
+    j.choix[i] = RESTE_DE_LA_VEILLE;
+    j.deLaVeille![i] = "dahl-riz-lentilles-corail-carottes";
+    expect(midi(j, rien, { parts: null, pasCeMidi: false })!.texte).toBe(`Midi : le reste de ${plat("dahl-riz-lentilles-corail-carottes").titre}`);
+    expect(midi(j, rien, { parts: 1, pasCeMidi: false })!.texte).toBe(
+      `Midi : le reste de ${plat("dahl-riz-lentilles-corail-carottes").titre}, et omelette et tartines, comptée — 2 œufs`,
+    );
+  });
+
+  test("avant `depuis`, la ligne d'avant : rien ne se compte", () => {
+    expect(midi(jeuDuLundi(), rien)!.texte).toBe("Midi : rien ne se fait avec le stock — un reste, ou des tartines");
+  });
+
+  test("la ration ne se propose jamais : ni au midi du stock, ni dans la main", () => {
+    const ici = new Set(plat("midi-omelette-tartines").ingredients.map((i) => i.id));
+    expect(dejeunerDuStock(catalogue, ici, 12)?.plat?.id).not.toBe("midi-omelette-tartines");
   });
 });
