@@ -1029,7 +1029,8 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .tk-choix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tk-puce { border: 1px solid var(--color-divider); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; background: transparent; color: inherit; }
 .tk-puce.on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-bg); }
-.tk-choix select { font: inherit; font-size: 12.5px; max-width: 9.5em; padding: 3px 4px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
+.tk-autre { display: grid; gap: 6px; }
+.tk-autre input { font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .tk-pied { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .tk-qte { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
 .tk-qte input { width: 4.2em; font: inherit; padding: 3px 4px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
@@ -1408,3 +1409,6 @@ button.bu-reel {
 .bu-projet .jauge span.puis { opacity: .4; }
 .bu-provision .hors { font-size: 12px; color: var(--color-neutral-800); background: var(--color-neutral-100); border-radius: var(--radius-sm, 8px); padding: 4px 8px; margin-top: 6px; }
 .co-lot .ou.st-presse { color: var(--color-accent-800); font-weight: 600; }
+
+/* Répertoire par ingrédient : la ligne qui a répondu. */
+.co-rep .co-rep-avec { color: var(--color-accent); }

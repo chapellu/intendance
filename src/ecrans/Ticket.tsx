@@ -14,7 +14,8 @@ import { base } from "../db";
 import { lireAppris, rentrerUnTicket } from "../db/tickets";
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
-import { candidatsDu } from "../model/ticketCorrespondance";
+import { candidatsDu, type Candidat } from "../model/ticketCorrespondance";
+import { chercherIngredient } from "./stock.vue";
 import type { Catalogue } from "../model/types";
 import { lireImage } from "./ocr";
 import { lirePdf } from "./pdf";
@@ -227,26 +228,28 @@ export function RevueDuTicket({
               <span className="tag tag-accent">reconnu · {r.ingredient === null ? "pas pour la cuisine" : (candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient)}</span>
             ) : (
               r.suggestions.map((s) => (
-                <button key={s.id} className={`tk-puce${r.ingredient === s.id ? " on" : ""}`} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue))}>
+                <button key={s.id} className={`tk-puce${r.ingredient === s.id ? " on" : ""}`} aria-pressed={r.ingredient === s.id} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue))}>
                   {s.nom}
                 </button>
               ))
             )}
-            <select
-              aria-label="Autre ingrédient"
-              value={r.ingredient === undefined ? "" : r.ingredient === null ? "-" : r.ingredient}
-              onChange={(e) => {
-                const v = e.currentTarget.value;
-                if (v) maj(r.rang, (x) => choisir(x, v === "-" ? null : v, lu, catalogue));
-              }}
-            >
-              <option value="">autre…</option>
-              <option value="-">pas pour la cuisine</option>
-              {candidats.map((c) => (
-                <option key={c.id} value={c.id}>{c.nom}</option>
-              ))}
-            </select>
+            {/* Le choix fait hors des suggestions reste visible, allumé. */}
+            {typeof r.ingredient === "string" && !r.reconnu && !r.suggestions.some((s) => s.id === r.ingredient) ? (
+              <button className="tk-puce on" aria-pressed>
+                {candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient}
+              </button>
+            ) : null}
+            {r.reconnu && r.ingredient === null ? null : (
+              <button
+                className={`tk-puce${r.ingredient === null ? " on" : ""}`}
+                aria-pressed={r.ingredient === null}
+                onClick={() => maj(r.rang, (x) => choisir(x, null, lu, catalogue))}
+              >
+                pas pour la cuisine
+              </button>
+            )}
           </div>
+          <ChercherAutre candidats={candidats} onChoisir={(id) => maj(r.rang, (x) => choisir(x, id, lu, catalogue))} />
           <div className="tk-pied">
             {typeof r.ingredient === "string" ? (
               <span className="tk-qte">
@@ -281,6 +284,49 @@ export function RevueDuTicket({
         Tout rentrer — {n} ligne{n > 1 ? "s" : ""}
       </button>
       <button className="btn btn-ghost btn-block" onClick={onFermer}>Annuler</button>
+    </div>
+  );
+}
+
+/**
+ * « Autre… » — demandé le 12/12 : la liste déroulante portait les quelque
+ * trois cents ingrédients du catalogue, à faire défiler au pouce pour chaque
+ * ligne que le lecteur n'avait pas reconnue. On tape trois lettres, on touche
+ * la bonne puce. Même recherche que « + Ajouter » (T181), mot à mot.
+ */
+function ChercherAutre({ candidats, onChoisir }: { candidats: readonly Candidat[]; onChoisir: (id: string) => void }) {
+  const [cherche, setCherche] = useState("");
+  const { exacts, proches } = chercherIngredient(candidats, cherche, 6);
+  const trouves = [...exacts, ...proches];
+  return (
+    <div className="tk-autre">
+      <input
+        type="search"
+        aria-label="Autre ingrédient"
+        placeholder="autre ingrédient…"
+        value={cherche}
+        onChange={(e) => setCherche(e.currentTarget.value)}
+      />
+      {cherche.trim() ? (
+        <div className="tk-choix">
+          {trouves.length ? (
+            trouves.map((c) => (
+              <button
+                key={c.id}
+                className="tk-puce"
+                onClick={() => {
+                  onChoisir(c.id);
+                  setCherche("");
+                }}
+              >
+                {c.nom}
+              </button>
+            ))
+          ) : (
+            <span className="co-note">Aucun ingrédient de ce nom.</span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -13,7 +13,13 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { chemin } from "../nav/routes";
 import { duree, fmt } from "../ui/format";
-import { creneauDeLecture, vueDuRepertoire, type LigneRepertoire } from "./repertoire.vue";
+import {
+  creneauDeLecture,
+  lexiqueDesIngredients,
+  vueDuRepertoire,
+  type LigneRepertoire,
+  type ModeRecherche,
+} from "./repertoire.vue";
 import type { Jeu } from "../model/jeu";
 
 /**
@@ -27,17 +33,19 @@ import type { Jeu } from "../model/jeu";
  * l'en-tête de `Cuisiner.tsx`), et rouvrir l'app demain doit rouvrir le
  * répertoire en entier.
  */
-const regard = { requete: "", defilement: 0 };
+const regard: { requete: string; defilement: number; mode: ModeRecherche } = { requete: "", defilement: 0, mode: "nom" };
 
 export function Repertoire() {
   const { catalogue } = useCatalogue();
   const { jeu } = useSemaine(catalogue);
   const [requete, setRequete] = useState(regard.requete);
+  const [mode, setMode] = useState<ModeRecherche>(regard.mode);
   const corps = useRef<HTMLDivElement>(null);
 
+  const lexique = useMemo(() => (catalogue ? lexiqueDesIngredients(catalogue.plats) : null), [catalogue]);
   const vue = useMemo(
-    () => (catalogue ? vueDuRepertoire(catalogue.plats, requete) : null),
-    [catalogue, requete],
+    () => (catalogue && lexique ? vueDuRepertoire(catalogue.plats, requete, mode, lexique) : null),
+    [catalogue, lexique, requete, mode],
   );
 
   // Le défilement se rend AVANT la peinture, sinon on voit le haut de la liste
@@ -56,6 +64,11 @@ export function Repertoire() {
     // rien.
     regard.defilement = 0;
     setRequete(q);
+  };
+  const basculer = (m: ModeRecherche) => {
+    regard.mode = m;
+    regard.defilement = 0;
+    setMode(m);
   };
 
   return (
@@ -79,8 +92,8 @@ export function Repertoire() {
           type="search"
           value={requete}
           onChange={(e) => changer(e.target.value)}
-          placeholder="Chercher un plat…"
-          aria-label="chercher un plat par son nom"
+          placeholder={mode === "nom" ? "Chercher un plat…" : "Un ingrédient à finir : butternut, poireaux…"}
+          aria-label={mode === "nom" ? "chercher un plat par son nom" : "chercher un plat par ingrédient"}
         />
         {requete ? (
           <button className="btn btn-ghost" onClick={() => changer("")}>
@@ -89,8 +102,19 @@ export function Repertoire() {
         ) : null}
       </div>
 
+      {/* PAR INGRÉDIENT — demandé le 12/12 : « j'ai des butternuts à manger,
+          qu'est-ce que j'en fais ». Même champ, autre question. */}
+      <div className="co-seg" role="group" aria-label="chercher par" style={{ marginBottom: "var(--space-3)", alignSelf: "flex-start", width: "fit-content" }}>
+        <button className={mode === "nom" ? "on" : ""} aria-pressed={mode === "nom"} onClick={() => basculer("nom")}>
+          Par nom
+        </button>
+        <button className={mode === "ingredient" ? "on" : ""} aria-pressed={mode === "ingredient"} onClick={() => basculer("ingredient")}>
+          Par ingrédient
+        </button>
+      </div>
+
       {vue.groupes.length ? null : (
-        <div className="co-vide">Aucun plat ne porte ce nom.</div>
+        <div className="co-vide">{mode === "nom" ? "Aucun plat ne porte ce nom." : "Aucune recette n’emploie cet ingrédient."}</div>
       )}
 
       {vue.groupes.map((g) => (
@@ -122,6 +146,7 @@ function Ligne({ l, jeu }: { l: LigneRepertoire; jeu: Jeu }) {
             </>
           ) : null}
         </div>
+        {l.avec ? <div className="ou co-rep-avec">avec : {l.avec}</div> : null}
         {l.apports ? <div className="ou">{l.apports}</div> : null}
         {/* CE QUI SE CHAÎNE, DANS LES DEUX SENS. C'est ce que le répertoire
             sait dire et qu'aucun livre ne dit : la bolognaise DONNE la sauce

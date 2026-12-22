@@ -89,10 +89,13 @@ test("une facture drive en PDF arrive à la revue, puis rentre au stock", async 
   // Le libellé replié est recollé ; le rayon DROGUERIE propose « pas pour la cuisine ».
   await expect(page.getByTestId("ticket-rangee").filter({ hasText: "Haricots lingots Blancs Engagé auprès des producteurs partenaires CARREFOUR BIO" })).toHaveCount(1);
   const vaisselle = page.getByTestId("ticket-rangee").filter({ hasText: "Liquide vaisselle" });
-  await expect(vaisselle.getByLabel("Autre ingrédient")).toHaveValue("-");
+  await expect(vaisselle.getByRole("button", { name: "pas pour la cuisine" })).toHaveAttribute("aria-pressed", "true");
   // Deux plaquettes livrées : deux unités.
   const beurre = page.getByTestId("ticket-rangee").filter({ hasText: "Beurre Gastronomique" });
-  await beurre.getByLabel("Autre ingrédient").selectOption("beurre");
+  // T202 — l'« autre ingrédient » se cherche, il ne se fait plus défiler.
+  await beurre.getByLabel("Autre ingrédient").fill("beurre");
+  await beurre.locator(".tk-autre").getByRole("button", { name: "beurre", exact: true }).dispatchEvent("click");
+  await expect(beurre.getByRole("button", { name: "beurre", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(beurre.getByLabel("Unités")).toHaveValue("2");
   await page.screenshot({ path: "/tmp/facture-revue.png", fullPage: true });
 
