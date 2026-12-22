@@ -7013,3 +7013,13 @@ Relevé en prenant du recul sur l'app (19/12) : tout ce qu'elle sait — le jour
 Le fichier se range hors du téléphone et JAMAIS dans le dépôt : il porte les données du foyer.
 
 Reste ouvert : aucun rappel quand la dernière sauvegarde est ancienne — à voir à l'usage, une tâche du cockpit qui revient chaque mois apprend vite à ne plus être lue.
+
+## T200 — Ni anchois ni câpres ; le comté plutôt que le cantal
+
+Demandé le 30/11 : « on n'en mange pas » (anchois, câpres) ; « pour le cantal on préfère le comté ».
+
+- [x] Le fond perd les anchois et les câpres ; le cantal y devient du comté (morceau de 250 g, famille « fromage en bloc »)
+- [x] Quatorze recettes perdent leur ligne d'anchois ou de câpres, et les étapes qui les nommaient (barbajuans, osso buco d'été, pans bagnats, les deux pissaladières, salade César, pesto de cavolo nero — la variante sans lactose aux anchois —, gnocchis de polenta, peperonata, pasta-box, pizza ratatouille, one pot capriciosa, salade de haricots blancs, salade de pot-au-feu) ; deux mentions en passant aussi (aspic, bruschettas)
+- [x] Cinq recettes passent du cantal au comté, titres compris ; la source garde son intitulé. La tomme de Savoie se remplace par du comté
+- [x] `verifier.py` refuse une ligne ou un remplaçant `anchois` ou `capres`, comme le céleri-rave
+- [ ] Sur le téléphone : les planchers déjà posés sur anchois, câpres et cantal restent jusqu'à ce qu'on les retire dans le Stock
