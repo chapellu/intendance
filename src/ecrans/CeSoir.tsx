@@ -13,6 +13,7 @@
 import { useMemo, useState } from "react";
 import { base, jourISO, poserCeMidi, poserCeSoir } from "../db";
 import { useCatalogue, useJournal, useSavoir, useSemaine } from "../db/hooks";
+import { jeNenAiPlus } from "../db/journal";
 import { useSortisLaVeille } from "../db/reglages";
 import { joue, type Jeu } from "../model/jeu";
 import { cuissonsRecentes, SACS, sacsEnReserve } from "../model/journal";
@@ -33,6 +34,7 @@ import {
   ligneAchats,
   ligneASortir,
   ligneHeure,
+  nomCourt,
   raison,
 } from "./ceSoir.vue";
 import { ligneDeFournee, ligneMidi, partsPourDemain } from "./repas.vue";
@@ -356,13 +358,39 @@ function CarteSoir({
   const pourquoi = raison(c);
   const aCote = ligneACote(c);
   const midi = ligneMidi(c);
+  const [verifier, setVerifier] = useState(false);
   return (
     <div className="co-soir">
       <div className="tete">
         <span className="nom">{c.plat.titre}</span>
         <span className="meta">{duree(c.parRattrapage ? c.horaire.rattrape : c.horaire.total)}</span>
       </div>
-      <div className={`achats ${classeAchats(c)}`}>{ligneAchats(c)}</div>
+      <div className={`achats ${classeAchats(c)}`}>
+        {ligneAchats(c)}
+        {/* T207 — « RIEN À ACHETER », ET LE BAC EST VIDE. C'est ici qu'on le
+            découvre : la carte nomme ce sur quoi elle compte, un doigt dit ce
+            qui n'est plus là, et elle se recalcule sous lui. */}
+        {c.compteSur.length ? (
+          <button className="co-verifier" aria-expanded={verifier} onClick={() => setVerifier(!verifier)}>
+            {verifier ? "fermer" : "il en manque ?"}
+          </button>
+        ) : null}
+      </div>
+      {verifier && c.compteSur.length ? (
+        <div className="co-pese" role="group" aria-label="Ce qui n’est plus là">
+          <span className="k">Elle compte sur ceci — touche ce qui n’est plus là&nbsp;:</span>
+          {c.compteSur.map((a) => (
+            <button
+              key={a.id}
+              className="co-avec-puce"
+              aria-label={`${nomCourt(a.nom)} : je n’en ai plus`}
+              onClick={() => void jeNenAiPlus(base, a.id, `${creneau.jour}|${creneau.repas}`)}
+            >
+              {nomCourt(a.nom)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="heure">{ligneHeure(c)}</div>
       {aCote ? <div className="heure">{aCote}</div> : null}
       {midi ? <div className="midi">{midi}</div> : null}

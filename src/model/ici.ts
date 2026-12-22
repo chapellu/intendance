@@ -265,6 +265,11 @@ export function ceQueLaCarteDitIci(
   plat: Plat,
   manque: Pick<CeQuiManque, "ingredients" | "aCote"> & { sans?: Article[] },
   plein = false,
+  /** T207 — ce qui est là : l'instantané retient l'id que la ligne PREND (le
+   *  remplaçant quand c'est lui), comme `ceQuiManque` et `ceSurQuoiCompte`.
+   *  Il gardait l'original : « plus de poireaux surgelés », dit sur la carte,
+   *  laissait « poireau » dans l'instantané, et la liste ne rachetait rien. */
+  ici?: ReadonlySet<string>,
 ): string[] {
   const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
   const exclus = new Set([...manque.ingredients, ...manque.aCote, ...(manque.sans ?? [])].map((a) => a.id));
@@ -276,8 +281,49 @@ export function ceQueLaCarteDitIci(
   const ids = new Set<string>();
   for (const ing of lignes) {
     if (ing.base) continue;
-    const id = alias(ing.id);
+    const id = alias(ici ? retenir(ing, (x) => ici.has(x), alias).id : ing.id);
     if (!exclus.has(id)) ids.add(id);
   }
   return [...ids].sort();
+}
+
+/**
+ * T207 — CE SUR QUOI LA CARTE COMPTE, nommé pour qu'un doigt dise « pas là ».
+ *
+ * LA CARTE DU SOIR DIT « RIEN À ACHETER », LA CUISINE DIT « PLUS DE CAROTTES ».
+ * C'est là qu'on découvre le manque, devant le bac, et la correction (T139)
+ * vivait au garde-manger, trois écrans plus loin. La carte revenait le
+ * lendemain, à l'identique. L'année simulée bousculée (T204) l'a lu : deux
+ * denrées du fond sur trois fausses d'une unité, dans le monde parfait déjà.
+ *
+ * L'ID QUE LA LIGNE PREND VRAIMENT — le remplaçant quand c'est lui qui sert :
+ * dire « plus de farine » devant la farine d'épeautre prise pour la T110 doit
+ * corriger l'épeautre, pas la T110 qu'on n'a déjà plus. Ni les bases (le dépôt
+ * les porte), ni l'assaisonnement que le catalogue tient pour toujours là
+ * (`rayons.placard` — une correction n'y changerait rien), ni l'eau.
+ */
+export function ceSurQuoiCompte(
+  catalogue: Catalogue,
+  plat: Plat,
+  ici: ReadonlySet<string>,
+  manque: Pick<CeQuiManque, "ingredients" | "aCote"> & { sans?: Article[] },
+  plein = false,
+): Article[] {
+  const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
+  const exclus = new Set([...manque.ingredients, ...manque.aCote, ...(manque.sans ?? [])].map((a) => a.id));
+  const toujours = new Set(catalogue.rayons.placard.map(alias));
+  const lignes = [
+    ...plat.ingredients,
+    ...(plein && plat.sansReste ? plat.sansReste.ingredients : []),
+    ...plat.avec.map(commeIngredient),
+  ];
+  const vus = new Map<string, Article>();
+  for (const ing of lignes) {
+    if (ing.base || /^eau(-|$)/.test(ing.id)) continue;
+    const r = retenir(ing, (x) => ici.has(x), alias);
+    const id = alias(r.id);
+    if (exclus.has(id) || toujours.has(id) || vus.has(id) || !ici.has(id)) continue;
+    vus.set(id, { id, nom: r.remplacant?.nom ?? ing.nom });
+  }
+  return [...vus.values()];
 }
