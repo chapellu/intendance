@@ -299,18 +299,32 @@ export function midisPasses(
  *
  * PURE : rend les prises, ne touche à rien.
  */
+/** Le jour d'après un jour `AAAA-MM-JJ`, au calendrier local. */
+const lendemain = (jour: string): string => {
+  const [a, m, j] = jour.split("-").map(Number);
+  return isoDuJour(new Date(a!, m! - 1, j! + 1, 12));
+};
+
 /** Un lot que le midi sans geste peut prendre le jour `jour` : un reste du
- *  frigo, né avant, qui n'est ni une routine ni un midi déjà prévu. */
+ *  frigo, né avant, qui n'est ni une routine ni un midi déjà prévu.
+ *
+ *  A3 — NI UNE BOÎTE SORTIE DU CONGÉLATEUR POUR LE DÎNER. Née il y a des
+ *  semaines, elle était toujours « le plus ancien reste », et le midi du
+ *  lendemain la mangeait — celle qu'on avait sortie, la veille au soir, pour
+ *  le dîner que la proposition nommait. Le jour de la sortie (elle était
+ *  gelée à midi) et le lendemain, elle est au dîner ; ensuite, si le dîner
+ *  s'est fait autrement, le midi la finit avant qu'elle tourne. */
 const auMidi = (routine: ReadonlySet<string>, jour: string) =>
-  (l: { type: string; kind?: string; born: string; location?: string; midiLe?: string }): boolean =>
-    l.location === "frigo" && (l.kind ?? "reste-plat") === "reste-plat" && !routine.has(l.type) && !l.midiLe && l.born < jour;
+  (l: { type: string; kind?: string; born: string; location?: string; midiLe?: string; sortiLe?: string }): boolean =>
+    l.location === "frigo" && (l.kind ?? "reste-plat") === "reste-plat" && !routine.has(l.type) && !l.midiLe && l.born < jour &&
+    !(l.sortiLe && jour <= lendemain(l.sortiLe));
 
 const typesDesRoutines = (catalogue: Catalogue): ReadonlySet<string> =>
   new Set(catalogue.creneaux.routines?.liste.flatMap((r) => r.duDepot?.types ?? []) ?? []);
 
 /** Le reste que le midi de `jour` prendra au frigo — le plus ancien. Ce que
  *  la ligne « Midi » du cockpit nomme, et ce que `midisDuFrigo` retire. */
-export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born: string; location?: string; midiLe?: string }>(
+export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born: string; location?: string; midiLe?: string; sortiLe?: string }>(
   catalogue: Catalogue,
   stock: readonly L[],
   jour: string,
@@ -321,7 +335,7 @@ export function resteDuFrigoAuMidi<L extends { type: string; kind?: string; born
 
 export function midisDuFrigo(
   catalogue: Catalogue,
-  lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string }[],
+  lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string; sortiLe?: string }[],
   jours: readonly string[],
   cuits: ReadonlySet<string>,
   /** Les midis prévus au dîner de la veille, et leurs parts — T155 : un midi

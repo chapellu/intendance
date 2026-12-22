@@ -575,6 +575,17 @@ describe("T146 — le midi sans geste et le reste qu'il prend", () => {
     expect(midisDuFrigo(catalogue, stock, ["2026-10-25"], new Set(), new Set(["2026-10-25"]))).toEqual([]);
     expect(midisDuFrigo(catalogue, stock, ["2026-10-25", "2026-10-26"], new Set(), new Set())).toEqual([{ id: 1, band: null }]);
   });
+  test("A3 — la boîte sortie du congélo est au dîner du lendemain ; le surlendemain, le midi la finit", () => {
+    // Sortie le 25 au soir : gelée au midi du 25, au dîner du 26.
+    const degele = l({ type: "lasagnes", born: "2026-09-01", sortiLe: "2026-10-25" });
+    const hier = l({ type: "curry", born: "2026-10-25" });
+    expect(resteDuFrigoAuMidi(catalogue, [degele, hier], "2026-10-26")?.type).toBe("curry");
+    expect(resteDuFrigoAuMidi(catalogue, [degele], "2026-10-25")).toBeNull();
+    expect(resteDuFrigoAuMidi(catalogue, [degele], "2026-10-26")).toBeNull();
+    // Le dîner s'est fait autrement : le 27, elle passe avant de tourner.
+    expect(resteDuFrigoAuMidi(catalogue, [degele, hier], "2026-10-27")?.type).toBe("lasagnes");
+    expect(midisDuFrigo(catalogue, [{ id: 1, ...degele }], ["2026-10-25", "2026-10-26"], new Set(), new Set())).toEqual([]);
+  });
 });
 
 // T155 — L'ANNÉE N° 11 : 46 RESTES JETÉS. Le dîner s'agrandissait des parts du

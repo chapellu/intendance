@@ -287,6 +287,9 @@ export interface LotMange {
   band: string;
   /** Jours avant la fin de sa fenêtre ; 0 = aujourd'hui. */
   joursRestants: number;
+  /** La clé de base du lot (`LigneDepot.ref`) — ce que « Sortir du congélo »
+   *  déplace (A3). `null` pour un lot que la semaine projette. */
+  ref: string | null;
 }
 
 export interface CarteDuSoir {
@@ -352,6 +355,8 @@ export interface ASortir {
   /** Le plat qui le finit le mieux demain — `null` quand aucun ne le prend
    *  expressément (un reste se réchauffe alors tel quel). */
   plat: Plat | null;
+  /** A3 — déjà sorti ce soir : il dégèle au frigo, le geste est fait. */
+  sorti: boolean;
 }
 
 export interface PropositionDuSoir {
@@ -511,6 +516,7 @@ function lotMange(depot: Depot, l: LigneDepot, date: Date): LotMange {
     location: l.location,
     band: l.band,
     joursRestants: v ? Math.max(0, Math.floor(v.fenetre - v.age)) : 0,
+    ref: l.ref,
   };
 }
 
@@ -590,9 +596,22 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   // gratin congelé n'est pas là pour 18 h : le comptoir le voit absent, et le
   // plat qui l'exige s'écarte comme s'il manquait (`carte.manque`). Le dépôt
   // ENTIER sert encore à dire ce qui attend, et ce qu'il faut sortir.
-  const sortis = e.sortis ?? new Set<string>();
-  const bloque = (l: Pick<LotInitial, "type" | "location">): boolean =>
-    aDecongelerLaVeille(catalogue, l) && !sortis.has(l.type);
+  //
+  // A3 — LE GESTE DÉPLACE LE LOT. Sorti hier soir, il est au frigo et dégelé :
+  // rien à débloquer. Sorti CE soir, il est au frigo et encore pris dans la
+  // glace : il ne fait pas plus le dîner que s'il était resté au congélateur.
+  // Le drapeau de la veille (`sortis`) ne vaut plus que pour un geste coché
+  // avant ce correctif, qui n'a déplacé aucun lot — un type dont un lot porte
+  // `sortiLe` a été déplacé, et son drapeau ne débloque plus les autres boîtes.
+  const aujourdhui = isoLocal(maintenant);
+  const sortiLeDe = new Map(jeu.stock.flatMap((l) => (l.ref && l.sortiLe ? [[l.ref, l.sortiLe] as const] : [])));
+  const deplaces = new Set(jeu.stock.filter((l) => l.sortiLe).map((l) => l.type));
+  const sortis = new Set([...(e.sortis ?? [])].filter((t) => !deplaces.has(t)));
+  const sortiCeSoir = (l: { ref?: string | null; sortiLe?: string; location: string }): boolean =>
+    l.location !== "congelo" && (l.sortiLe ?? (l.ref ? sortiLeDe.get(l.ref) : undefined)) === aujourdhui;
+  const bloque = (l: Pick<LotInitial, "type" | "location" | "sortiLe"> & { ref?: string | null }): boolean =>
+    (aDecongelerLaVeille(catalogue, l) && !sortis.has(l.type)) ||
+    (sortiCeSoir(l) && !directAuFeu(catalogue, l.type));
   const ceSoir: Jeu = { ...jeu, stock: jeu.stock.filter((l) => !bloque(l)) };
   const comp = comptoir(ceSoir, choix, soir, savoir);
   if (!comp) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
@@ -642,14 +661,25 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   // tel quel, et la phrase le dit sans plat.
   const vusASortir = new Set<string>();
   const aSortir: ASortir[] = [];
-  for (const x of attend) {
-    if (!bloque(x) || vusASortir.has(x.type)) continue;
+  // A3 — CE QUI EST DÉJÀ SORTI CE SOIR PASSE DEVANT : c'est le geste du jour,
+  // et le cockpit lit le premier (`typeDuGeste`). Sans ça, la boîte sortie —
+  // au frigo, sur une horloge neuve — reculait derrière un autre bloc, et le
+  // cockpit demandait d'en sortir un second pour le même lendemain.
+  //
+  // CE QUE LES ROUTINES PRENNENT NE SE SORT PAS LA VEILLE. Le pain du matin, les
+  // goûters de la fournée se prennent au congélateur, une part à la fois
+  // (`prisesDesRoutines`) ; un plat posé qui en veut passe par `gesteDuJour`.
+  // L'année simulée (T204) l'a lu : sortir le pain de mie le soir le mettait
+  // ENTIER au frigo sur l'horloge d'un plat décongelé — deux jours —, et le
+  // cockpit le faisait jeter le surlendemain (21 pains en un trimestre).
+  for (const x of [...attend].sort((a, b) => Number(sortiCeSoir(b)) - Number(sortiCeSoir(a)))) {
+    if (!bloque(x) || vusASortir.has(x.type) || routine.has(x.type)) continue;
     vusASortir.add(x.type);
     const preneurs = catalogue.plats
       .filter((p) => p.creneaux.includes("diner") && p.accepts.some((a) => a.type === x.type))
       .map((p) => ({ p, n: ceQuiManque(catalogue, p, ici, false, suffit).ingredients.length }))
       .sort((a, b) => a.n - b.n || a.p.titre.localeCompare(b.p.titre, "fr"));
-    aSortir.push({ lot: x, plat: preneurs[0]?.p ?? null });
+    aSortir.push({ lot: x, plat: preneurs[0]?.p ?? null, sorti: sortiCeSoir(x) });
   }
 
   const central = sansLuiPasDePlat(catalogue);

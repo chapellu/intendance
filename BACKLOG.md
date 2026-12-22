@@ -7168,3 +7168,18 @@ Demandé le 20/12 : comment intégrer Claude dans l'application pour aider au fi
 **Premier pas proposé** : une PR chacun — la marche 1 de T208 (le partage à l'essai, la liste intacte) et la marche 0 de T209 sur la fiche (« il me manque… » : les remplaçants connus d'abord). Une semaine d'usage, puis on relit les chiffres avant tout relais.
 
 **Mise à jour du 21/12 — la marche 2 d'abord, sans synchronisation.** Le foyer préfère dicter à l'app Claude (« ajoute du lait », « j'ai fait les lasagnes comme ça ») que d'avoir Claude dans l'app : c'est l'usage 1 ci-dessus, et le connecteur Carrefour est dans la même conversation. La boîte aux lettres (T214, PR #118) le fait sans copie serveur du journal : Claude y dépose des propositions typées, l'app les relève et les confirme d'un doigt. Pas de relais ni de clé d'API (la marche 1 tombe) : le modèle tourne chez Claude, sur l'abonnement. Le banc des petits modèles (`serveur/eval/`) mesure la phrase → la proposition : Haiku suffit aux phrases d'une intention. Les marches 0 (« il me manque X » sur la fiche) et les usages 2 à 5 restent ouverts.
+
+## T210 — « Sortir du congélo » déplace la boîte
+
+Trouvé par l'année simulée avec chaos (T204) : le « Fait » du geste posait un drapeau `geste|jour|type`, et la boîte restait au congélateur de l'app. Tant qu'on mangeait le lendemain ce qu'on avait sorti, rien ne se voyait ; mais un changement d'avis laissait au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois. Deux boîtes du même plat : le drapeau, qui portait un type, les dégelait toutes les deux pour la carte du soir.
+
+- [x] le geste porte le lot proposé (`ASortir.lot.ref`, `GesteDuJour.ref`) ; « Fait » pose le drapeau et passe CE lot au frigo avec `sortiLe`, en une transaction (`db/congelo.ts`) ; un second tap ne sort pas une seconde boîte ; sans lot nommé, le plus ancien de ce type au congélateur
+- [x] « Fait ✓ » décoché le soir même (Aujourd'hui) la remet au congélateur ; une boîte sortie la veille a dégelé et ne se recongèle pas
+- [x] l'horloge d'un décongelé : `DECONGELE_JOURS` (2) depuis le soir de la sortie, dure comme le frigo, DLUO comprise — plus l'âge depuis la cuisson
+- [x] la carte du soir : sortie ce soir, la boîte est encore gelée ; sortie hier, elle fait le dîner sans drapeau ; le drapeau de la veille ne vaut plus que pour un geste coché avant ce correctif ; « Sorti ce soir pour demain » remplace « À sortir » et n'en demande pas une seconde
+- [x] le midi sans geste (T146) ne mange plus la boîte sortie pour le dîner — née il y a des semaines, elle était toujours « le plus ancien reste » ; le surlendemain, si le dîner s'est fait autrement, le midi la finit
+- [x] à la cuisson, le décongelé passe devant les autres restes du frigo ; sortie ce soir, encore gelée, elle passe après
+- [x] l'inventaire dit « sorti du congélo hier »
+- [x] revue Codex : une vieille valeur fausse du drapeau cochait sans déplacer — corrigé
+- [x] au banc (intégré avec T206 étendu, T211 et les gestes du foyer, deux graines, mondes parfait et réaliste ; avant le correctif du pain ci-dessous) : restes fantômes 2,4 → 1,0 et 2,6 → 0,8 par semaine, invisibles 1,5 → 0,6 et 1,8 → 0,7
+- [x] le banc a aussi lu une régression : le pain du matin et les goûters de la fournée entraient dans « à sortir ce soir » comme des restes du dîner. Le geste mettait le pain de mie ENTIER au frigo, sur l'horloge d'un décongelé, et le cockpit le faisait jeter le surlendemain (21 pains jetés en un trimestre, contre 7). Ce que les routines prennent (`du_depot`) ne se sort plus la veille : la routine le prend au congélateur, une part à la fois. Relancé : restes jetés 31 → 19 (parfait) et 34 → 13 (réaliste), fantômes toujours bas

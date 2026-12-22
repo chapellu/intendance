@@ -16,6 +16,7 @@
 import { useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
 import { useCatalogue, useCourses, useCuisines, useSemaine } from "../db/hooks";
+import { sortirDuCongelo } from "../db/congelo";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
 import { pasCeMidi, remettreLeMidi, useMidiCompte } from "../db/routines";
 import { soirDe } from "../model/pause";
@@ -224,7 +225,7 @@ function Ligne({ tache }: { tache: Tache }) {
           <button
             className="btn btn-ghost"
             style={{ fontSize: 12.5, padding: "2px 8px" }}
-            onClick={() => void poserReglage(cocher, true)}
+            onClick={() => void (tache.sortir ? sortirDuCongelo(base, tache.sortir) : poserReglage(cocher, true))}
           >
             Fait
           </button>
