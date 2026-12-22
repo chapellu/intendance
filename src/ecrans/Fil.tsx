@@ -43,6 +43,7 @@ import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Demande, Jouable } from "../ui/Cartes";
 import { Corps } from "../ui/Coquille";
+import { majuscule } from "../ui/format";
 import { Bouton, LienBouton, Note, Pile, Rangee, Recherche, Section, Titre } from "../ui/kit";
 import { BlocDuSoir, useCeMidi, useCeSoir } from "./CeSoir";
 import { avancement, libelleCran, pointsDuFil, resteAPoser } from "./fil.vue";
@@ -246,8 +247,12 @@ function Fin({ passe, faits }: { passe: Passe; faits: number }) {
   return (
     <Corps>
       <Pile>
-      <Titre>C’est prévu</Titre>
-      <Note>{avancement(passe.creneaux.length, faits)}. La liste de courses vient de ces repas.</Note>
+      <Titre>{faits ? "C’est prévu" : "Rien de prévu"}</Titre>
+      <Note>
+        {faits
+          ? `${majuscule(avancement(passe.creneaux.length, faits))}. La liste de courses vient de ces repas.`
+          : "Aucun repas retenu cette fois."}
+      </Note>
 
       <LienBouton variante="primaire" large href={chemin({ ecran: "courses" })}>
         Voir la liste

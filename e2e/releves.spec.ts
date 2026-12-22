@@ -68,6 +68,16 @@ test("un relevé PDF s'importe une fois, se classe par motif, et un relevé faux
   await expect(alim.locator("[data-test=composition-total]")).toHaveText("12,30 €");
   await alim.locator(".bu-ligne").filter({ hasText: "BOULANGERIE TEST" }).first().dispatchEvent("click");
   await expect(alim.locator(".bu-groupe.ouvert .bu-ligne")).toHaveCount(2);
+  // UNE FEUILLE SUR UNE FEUILLE (T217) : Échap ne ferme que celle du dessus, et
+  // celle du dessous répond de nouveau au doigt.
+  await alim.locator(".bu-groupe.ouvert .bu-ligne").nth(1).click();
+  await expect(page.locator(".aj-feuille")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".aj-feuille")).toHaveCount(1);
+  await expect(alim).toBeVisible();
+  await alim.locator(".bu-ligne").filter({ hasText: "BOULANGERIE TEST" }).first().click();
+  await expect(alim.locator(".bu-groupe.ouvert .bu-ligne")).toHaveCount(0);
+  await alim.locator(".bu-ligne").filter({ hasText: "BOULANGERIE TEST" }).first().click();
   await alim.getByRole("button", { name: "← Toutes les dépenses" }).dispatchEvent("click");
   await expect(page.getByRole("dialog", { name: "Dépenses" })).toBeVisible();
   await page.getByRole("dialog", { name: "Dépenses" }).getByRole("button", { name: "Fermer" }).dispatchEvent("click");

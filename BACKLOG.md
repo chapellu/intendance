@@ -7014,6 +7014,7 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 - [x] La tête « Cuisine / Cockpit » part : la barre du bas dit déjà les deux
 - [x] 44 px pour tout bouton, et 4,6 de contraste au lieu de 3,0 pour le texte des boutons pleins
 - [x] Les deux feuilles écrites à la main tiennent le focus et se ferment à Échap
+- [x] Recettes : revenir d'une fiche rend la place dans la liste (elle se perdait quand la semaine arrivait après le catalogue)
 - [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
 
 Reste, dans l'ordre :

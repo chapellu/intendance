@@ -62,10 +62,11 @@ export function Repertoire() {
   // Le défilement se rend AVANT la peinture, sinon on voit le haut de la liste
   // un instant, puis un saut.
   useLayoutEffect(() => {
-    if (vue && corps.current) corps.current.scrollTop = regard.defilement;
+    if (corps.current) corps.current.scrollTop = regard.defilement;
     // Une seule fois par montage, une fois la liste là : la rejouer à chaque
     // frappe ramènerait le doigt à une position que la liste n'a plus.
-  }, [!!vue]);
+    // `jeu` compte aussi : tant qu'il manque, l'écran ne rend rien à faire défiler.
+  }, [!!vue && !!jeu]);
 
   if (!vue || !jeu) return null;
 
