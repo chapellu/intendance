@@ -20,9 +20,11 @@
     "sortie": "vite-node scripts/sortie.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "etapes": "python3 catalogue/garde_etapes.py"
+    "etapes": "python3 catalogue/garde_etapes.py",
+    "garde": "RESSERRER=1 vitest run src/ui/kit/garde.test.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "dexie": "^4.4.5",
     "dexie-react-hooks": "^4.4.0",

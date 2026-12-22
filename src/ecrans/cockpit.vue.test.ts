@@ -96,7 +96,7 @@ describe("T129 — la ligne « Ce soir » nomme le plat, et ce qui attend", () =
     const { soir, vue: v } = avecProposition();
     const t = v.taches.find((x) => x.cle === "ce-soir")!;
     expect(t.titre).toBe(`Ce soir : ${soir.cartes[0]!.plat.titre}`);
-    expect(t.detail).not.toMatch(/Rien n'est posé/);
+    expect(t.detail).not.toMatch(/Rien n'est prévu/);
     expect(t.detail).toMatch(/3 repas de goulasch[^·]* au congélo/i);
     expect(t.route).toEqual({ ecran: "ce-soir" });
     expect(t.lancer).toBe(soir.cartes[0]!.plat.id);
@@ -106,14 +106,14 @@ describe("T129 — la ligne « Ce soir » nomme le plat, et ce qui attend", () =
     poser(0, "diner", "mitonnee-lentilles");
     const t = avecProposition().vue.taches.find((x) => x.cle === "ce-soir")!;
     expect(t.titre).toBe(`Ce soir : ${jeu.plats["mitonnee-lentilles"]!.titre}`);
-    expect(t.detail).toMatch(/^posé — à lancer avant \d+h\d\d/);
+    expect(t.detail).toMatch(/^prévu — à lancer avant \d+h\d\d/);
     expect(t.route).toEqual({ ecran: "cuisiner", creneau: { jour: "2026-08-17", repas: "diner" } });
   });
 
   test("la carte de la facette compte ce que la cuisine PEUT ce soir, pas le plan qu'on n'a pas fait", () => {
     const { soir, vue: v } = avecProposition();
     const libres = [...soir.cartes, ...soir.plus].filter((c) => c.manque.length === 0).length;
-    expect(v.cuisine.resume).not.toMatch(/Rien n'est posé/);
+    expect(v.cuisine.resume).not.toMatch(/Rien n'est prévu/);
     expect(v.cuisine.resume).toBe(resumeSansJours(0, soir));
     if (libres > 1) expect(v.cuisine.resume).toBe(`Ce soir, ${libres} dîners se font sans rien acheter.`);
   });
@@ -289,8 +289,8 @@ describe("la carte de la cuisine", () => {
   });
 
   test("elle n'annonce pas une semaine posée quand il reste des créneaux", () => {
-    expect(resumeCuisine(3, "dimanche", 0)).toBe("3 créneaux restent à poser d'ici dimanche.");
-    expect(resumeCuisine(1, "dimanche", 0)).toBe("Un créneau reste à poser d'ici dimanche.");
+    expect(resumeCuisine(3, "dimanche", 0)).toBe("3 repas restent à prévoir d'ici dimanche.");
+    expect(resumeCuisine(1, "dimanche", 0)).toBe("Un repas reste à prévoir d'ici dimanche.");
     expect(resumeCuisine(0, "dimanche", 0)).toBe("La semaine est répondue jusqu'à dimanche.");
     expect(resumeCuisine(0, "dimanche", 2)).toContain("2 offres attendent votre réponse.");
   });
@@ -423,8 +423,8 @@ describe("le cockpit n'envoie pas vers un écran éteint — T110", () => {
     poser(0, "diner", "lasagnes");
     jeu.choix[creneau(1, "diner")] = SAUTE;
     const v = vue();
-    expect(v.cuisine.etat).toBe("1 posé");
-    expect(v.cuisine.resume).toBe("Un plat posé, à cuisiner quand vous voulez.");
+    expect(v.cuisine.etat).toBe("1 prévu");
+    expect(v.cuisine.resume).toBe("Un plat prévu, à cuisiner quand vous voulez.");
     expect(v.cuisine.resume).not.toMatch(/créneau|d'ici|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche/);
   });
 });

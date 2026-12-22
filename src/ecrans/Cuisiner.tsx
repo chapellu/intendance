@@ -744,7 +744,7 @@ function Sortie({
               partaient jusqu'ici sans que personne ne les annonce. */}
           <div className="co-note" style={{ margin: "var(--space-2) var(--space-1) 0" }}>
             Le plat est compté comme cuisiné&nbsp;: ses ingrédients sortent du stock, et il quitte
-            la liste des posés.
+            la liste des plats prévus.
           </div>
         </div>
       </div>
@@ -804,7 +804,7 @@ function Autrement({
                 </>
               ) : (
                 <>
-                  <b>Rien n’est noté</b> : ce plat n’était pas posé sur un repas.
+                  <b>Rien n’est noté</b> : ce plat n’était prévu pour aucun repas.
                 </>
               )}
             </span>

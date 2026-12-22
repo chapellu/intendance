@@ -69,7 +69,7 @@ function Contenu({ jeu, calc, poserPlat }: { jeu: Jeu; calc: Calcul; poserPlat: 
       {duTuyau ? (
         <div className="co-legende">
           <span className="pt" />
-          <span>plat lié à un autre jour — touchez le créneau pour voir le lien</span>
+          <span>plat lié à un autre jour — touchez le repas pour voir le lien</span>
         </div>
       ) : null}
 
@@ -98,7 +98,7 @@ function Contenu({ jeu, calc, poserPlat }: { jeu: Jeu; calc: Calcul; poserPlat: 
           Poser un plat isolément reste possible : la case s'ouvre au doigt. */}
       {vide ? (
         <a className="btn btn-primary btn-block" href={chemin({ ecran: "fil" })}>
-          Lancer une passe
+          Prévoir plusieurs repas
         </a>
       ) : null}
     </Corps>
@@ -208,7 +208,7 @@ function Slot({
             {s.saute ? null : (
               <>
                 <a href={chemin({ ecran: "poser", creneau: s.creneau })}>
-                  {s.plat ? "changer le plat" : "poser un plat"}
+                  {s.plat ? "changer le plat" : "prévoir un plat"}
                 </a>
                 <a href={chemin({ ecran: "parts", creneau: s.creneau })}>régler les parts</a>
               </>

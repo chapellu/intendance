@@ -175,8 +175,8 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
         : {
             cle: "ce-soir",
             facette: "Cuisine",
-            titre: "Poser le dîner de ce soir",
-            detail: "Rien n'est posé — « Poser un plat » en propose quatre.",
+            titre: "Prévoir le dîner de ce soir",
+            detail: "Rien n'est prévu — « Prévoir un plat » en propose quatre.",
             route: {
               ecran: "poser",
               creneau: { jour: jourISO(jour0.date), repas: jeu.creneaux[soir]!.repas },
@@ -196,7 +196,7 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
         cle: "ce-soir",
         facette: "Cuisine",
         titre: `Ce soir : ${p.titre}`,
-        detail: [`posé — à lancer avant ${hhmm(debut)}`, attend].filter(Boolean).join(" · "),
+        detail: [`prévu — à lancer avant ${hhmm(debut)}`, attend].filter(Boolean).join(" · "),
         route: { ecran: "cuisiner", creneau: { jour: jourISO(jour0.date), repas: "diner" } },
       });
     }
@@ -305,7 +305,7 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
       // SANS LES JOURS, NI CRÉNEAU NI JOUR — T110. « 14 créneaux restent à
       // poser d'ici jeudi » nommait deux choses que T88 a cachées. Ce qui reste
       // lisible, ce sont les plats posés : c'est ce que « Posés » montre.
-      etat: JOURS_VISIBLES ? `${repondus}/${choisis.length} répondus` : poses > 1 ? `${poses} posés` : `${poses} posé`,
+      etat: JOURS_VISIBLES ? `${repondus}/${choisis.length} répondus` : poses > 1 ? `${poses} prévus` : `${poses} prévu`,
       resume: JOURS_VISIBLES ? resumeCuisine(aPoser, dernier, enAttente) : resumeSansJours(poses, etat.soir),
       // UN ZÉRO N'EST PAS UN CHIFFRE À AFFICHER. Vu au navigateur sur une
       // semaine vide : « 0 article » et « 0 min de cuisine » en pastilles, ce
@@ -368,8 +368,8 @@ export function resumeCuisine(aPoser: number, dernier: string, enAttente: number
     aPoser === 0
       ? `La semaine est répondue jusqu'à ${dernier}.`
       : aPoser === 1
-        ? `Un créneau reste à poser d'ici ${dernier}.`
-        : `${aPoser} créneaux restent à poser d'ici ${dernier}.`;
+        ? `Un repas reste à prévoir d'ici ${dernier}.`
+        : `${aPoser} repas restent à prévoir d'ici ${dernier}.`;
   const offres =
     enAttente === 0 ? "" : enAttente > 1 ? ` ${enAttente} offres attendent votre réponse.` : " Une offre attend votre réponse.";
   return semaine + offres;
@@ -388,8 +388,8 @@ export function resumeSansJours(poses: number, soir?: PropositionDuSoir | null):
     if (libres === 1) return "Ce soir, un dîner se fait sans rien acheter.";
     return "Ce soir, chaque dîner demande au moins un achat.";
   }
-  if (poses === 0) return "Rien de prévu — « Proposer » part de ce que vous avez.";
-  return poses === 1 ? "Un plat posé, à cuisiner quand vous voulez." : `${poses} plats posés, à cuisiner quand vous voulez.`;
+  if (poses === 0) return "Rien de prévu — « Repas » part de ce que vous avez.";
+  return poses === 1 ? "Un plat prévu, à cuisiner quand vous voulez." : `${poses} plats prévus, à cuisiner quand vous voulez.`;
 }
 
 /** Ce qui compte pour la pastille du cockpit : la liste elle-même. Un compte

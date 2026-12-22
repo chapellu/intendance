@@ -30,6 +30,7 @@ import type { Jeu } from "../model/jeu";
 import { chemin, ENTREE_CUISINE } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
 import { majuscule } from "../ui/format";
+import { Bouton, Note, Pile, Section, Titre } from "../ui/kit";
 import { gesteDuJour } from "./aujourdhui.vue";
 import { lignesDuJour, type LigneDuJour } from "./repas.vue";
 import { typeDuGeste, vueDuCockpit, type CarteFacette, type Tache, type VueCockpit } from "./cockpit.vue";
@@ -78,67 +79,55 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
 
   return (
     <Corps plat>
-      <div className="co-h">
-        {majuscule(jour0.nom)} {jour0.date.getDate()}{" "}
-        {jour0.date.toLocaleDateString("fr-FR", { month: "long" })}
-      </div>
-      <p style={{ fontSize: 14, lineHeight: 1.5, color: "var(--color-neutral-700)", margin: "var(--space-1) 0 0" }}>
+      <Pile espace="l">
+      <Pile espace="s">
+        <Titre>
+          {majuscule(jour0.nom)} {jour0.date.getDate()}{" "}
+          {jour0.date.toLocaleDateString("fr-FR", { month: "long" })}
+        </Titre>
         {/* Rien tant que la base n'a pas répondu : « Rien ne vous attend
             aujourd'hui » suivi d'une liste de trois lignes est un mensonge
             court, mais c'en est un. */}
-        {vue ? vue.entree : "…"}
-      </p>
-
-      <div style={{ margin: "var(--space-4) 0 var(--space-6)" }}>
+        <Note>{vue ? vue.entree : "…"}</Note>
         <ClaudePropose />
         {vue?.taches.map((t) => (
           <Ligne key={t.cle} tache={t} />
         ))}
-      </div>
+      </Pile>
 
       {/* LES TROIS AUTRES REPAS — T142. Des routines et un midi : une ligne
           calme chacun, pas une tâche. Elles ne comptent pas dans la phrase du
           haut et n'ont pas de bouton. */}
       {vue?.repas.length ? (
-        <div className="co-repas" aria-label="les autres repas" style={{ margin: "0 0 var(--space-6)" }}>
+        <div className="co-repas" aria-label="les autres repas">
           {vue.repas.map((l) => (
             <div key={l.cle} className="co-note" data-repas={l.cle}>
-              {l.route ? (
-                <a href={chemin(l.route)} style={{ color: "inherit" }}>
-                  {l.texte}
-                </a>
-              ) : (
-                l.texte
-              )}
-              {l.suite ? ` · ${l.suite}` : null}
+              <span>
+                {l.route ? <a href={chemin(l.route)}>{l.texte}</a> : l.texte}
+                {l.suite ? ` · ${l.suite}` : null}
+                {l.geste ? " · " : null}
+              </span>
               {/* T206 — « pas ce midi » : la ration du midi sans reste ne se
-                  compte pas, ou se remet. Un lien discret, pas un bouton :
-                  la ligne reste calme. */}
+                  compte pas, ou se remet. */}
               {l.geste ? (
-                <>
-                  {" · "}
-                  <button
-                    className="co-lien"
-                    onClick={() => {
-                      const jour = jourISO(jour0.date);
-                      void (l.geste!.faire === "pas-ce-midi"
-                        ? pasCeMidi(base, jeu.catalogue, jour)
-                        : remettreLeMidi(base, jeu.catalogue, jour));
-                    }}
-                  >
-                    {l.geste.libelle}
-                  </button>
-                </>
+                <Bouton
+                  variante="discret"
+                  onClick={() => {
+                    const jour = jourISO(jour0.date);
+                    void (l.geste!.faire === "pas-ce-midi"
+                      ? pasCeMidi(base, jeu.catalogue, jour)
+                      : remettreLeMidi(base, jeu.catalogue, jour));
+                  }}
+                >
+                  {l.geste.libelle}
+                </Bouton>
               ) : null}
             </div>
           ))}
         </div>
       ) : null}
 
-      <div className="co-kicker" style={{ marginBottom: "var(--space-2)" }}>
-        Vos facettes
-      </div>
-
+      <Section titre="Vos rubriques">
       {/* L'ENTRÉE, PAS « AUJOURD'HUI » EN DUR — T110 : sans les jours, la carte
           de la facette ouvrait un écran éteint. */}
       <Facette nom="Cuisine" classe="cuisine" href={chemin(ENTREE_CUISINE)} carte={vue?.cuisine} />
@@ -152,17 +141,10 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
           — aucune base à lire, `vueDeLaTerrasse` est une fonction pure. */}
       <Facette nom="Jardin" classe="jardin" href={chemin({ ecran: "jardin" })} carte={carteDuJardin()} />
 
-      <div className="co-facette dort">
-        <span className="tete">
-          <span className="nom">Maison</span>
-          <span className="etat">en sommeil</span>
-        </span>
-        <span className="resume">
-          Bientôt.
-        </span>
-      </div>
+      </Section>
 
       <Sauvegarde />
+      </Pile>
     </Corps>
   );
 }
@@ -173,7 +155,7 @@ function carteDuJardin(): CarteFacette {
   const vues = vueDeLaTerrasse(new Date());
   const ouvertes = vues.filter((v) => v.ouvertes > 0).length;
   return {
-    etat: `${vues.length} cellules`,
+    etat: `${vues.length} emplacements`,
     resume: entreeDuJardin(vues),
     // Un zéro n'est pas un chiffre à afficher — même règle que pour la cuisine.
     chiffres: ouvertes ? [`${ouvertes} ouvertes`] : [],
@@ -192,17 +174,21 @@ function Ligne({ tache }: { tache: Tache }) {
   const jeter = tache.jeter;
   const cocher = tache.cocher;
   const lancer = tache.lancer;
+  // La facette ne se dit que si ce n'est pas la cuisine : répétée sur chaque
+  // ligne, elle prenait au texte un quart de sa largeur.
+  const facette = tache.facette === "Cuisine" ? null : <span className="p jardin">{tache.facette}</span>;
+  const quoi = (
+    <>
+      <span className="t">{tache.titre}</span>
+      <span className="d">{tache.detail}</span>
+    </>
+  );
   if (jeter?.length || cocher || lancer)
     return (
-      <div className="co-tache">
-        <span className="p">{tache.facette}</span>
-        <a href={chemin(tache.route)} style={{ flex: 1, textDecoration: "none", color: "inherit" }}>
-          <span className="t" style={{ display: "block" }}>
-            {tache.titre}
-          </span>
-          <span className="d" style={{ display: "block" }}>
-            {tache.detail}
-          </span>
+      <div className={`co-tache${lancer ? " soir" : ""}`}>
+        {facette}
+        <a className="quoi" href={chemin(tache.route)}>
+          {quoi}
         </a>
         {/* PAS DE CONFIRMATION, ET C'EST LA DIFFÉRENCE AVEC « TOUT EST PERDU »
             (T105). Ce qu'on retire ici est déjà sorti du jeu : rien ne le sert,
@@ -210,43 +196,23 @@ function Ligne({ tache }: { tache: Tache }) {
             plat — et une question de plus sur un geste quotidien apprend à
             répondre « oui » sans lire. */}
         {jeter?.length ? (
-          <button
-            className="btn btn-ghost"
-            style={{ fontSize: 12.5, padding: "2px 8px" }}
-            onClick={() => void retirerLots(base, jeter.map(Number))}
-          >
-            C’est jeté
-          </button>
+          <Bouton onClick={() => void retirerLots(base, jeter.map(Number))}>C’est jeté</Bouton>
         ) : lancer ? (
-          // POSER, PUIS OUVRIR LA MISE EN PLACE — le même geste que la carte de
-          // « Ce soir », sans passer par la liste. `Lancer` garde le doigt
-          // d'un double tap.
           <Lancer plat={lancer} ici={tache.ici} midi={tache.midi} />
         ) : cocher ? (
           // Le même drapeau que le « Fait » d'« Aujourd'hui » : cocher ici ou
           // là-bas est un seul geste, et la clé porte le jour.
-          <button
-            className="btn btn-ghost"
-            style={{ fontSize: 12.5, padding: "2px 8px" }}
-            onClick={() => void (tache.sortir ? sortirDuCongelo(base, tache.sortir) : poserReglage(cocher, true))}
-          >
+          <Bouton onClick={() => void (tache.sortir ? sortirDuCongelo(base, tache.sortir) : poserReglage(cocher, true))}>
             Fait
-          </button>
+          </Bouton>
         ) : null}
       </div>
     );
   return (
-    <a className="co-tache" href={chemin(tache.route)} style={{ textDecoration: "none", color: "inherit" }}>
-      <span className={`p${tache.facette === "Jardin" ? " jardin" : ""}`}>{tache.facette}</span>
-      <span style={{ flex: 1 }}>
-        <span className="t" style={{ display: "block" }}>
-          {tache.titre}
-        </span>
-        <span className="d" style={{ display: "block" }}>
-          {tache.detail}
-        </span>
-      </span>
-      <span style={{ fontSize: 15, color: "var(--color-neutral-700)" }}>›</span>
+    <a className="co-tache" href={chemin(tache.route)}>
+      {facette}
+      <span className="quoi">{quoi}</span>
+      <span aria-hidden>›</span>
     </a>
   );
 }
@@ -263,7 +229,7 @@ function Facette({
   carte: CarteFacette | undefined;
 }) {
   return (
-    <a className={`co-facette ${classe}`} href={href} style={{ textDecoration: "none" }}>
+    <a className={`co-facette ${classe}`} href={href}>
       <span className="tete">
         <span className="nom">{nom}</span>
         <span className="etat">{carte?.etat ?? ""}</span>
@@ -294,10 +260,10 @@ function Lancer({ plat, ici, midi }: { plat: string; ici?: readonly string[] | u
   const [enCours, setEnCours] = useState(false);
   const soir = jeu ? soirDe(jeu) : -1;
   return (
-    <button
-      className="btn btn-primary"
-      style={{ fontSize: 12.5, padding: "4px 10px", flex: "none" }}
-      disabled={!jeu || soir < 0 || enCours}
+    <Bouton
+      variante="primaire"
+      large
+      inactif={!jeu || soir < 0 || enCours}
       onClick={() => {
         if (!jeu || soir < 0 || enCours) return;
         setEnCours(true);
@@ -308,7 +274,7 @@ function Lancer({ plat, ici, midi }: { plat: string; ici?: readonly string[] | u
       }}
     >
       {LIBELLE_LANCER}
-    </button>
+    </Bouton>
   );
 }
 
@@ -322,18 +288,15 @@ function ClaudePropose() {
   if (!n) return null;
   const premiere = etat!.enAttente[0]!;
   return (
-    <a className="co-tache" href={chemin({ ecran: "claude" })} style={{ textDecoration: "none", color: "inherit" }}>
-      <span className="p">Claude</span>
-      <span style={{ flex: 1 }}>
-        <span className="t" style={{ display: "block" }}>
-          Claude propose : {n}
-        </span>
-        <span className="d" style={{ display: "block" }}>
+    <a className="co-tache" href={chemin({ ecran: "claude" })}>
+      <span className="quoi">
+        <span className="t">Claude propose : {n}</span>
+        <span className="d">
           {titreDe(premiere, jourISO(new Date()))}
           {n > 1 ? "…" : ""}
         </span>
       </span>
-      <span style={{ fontSize: 15, color: "var(--color-neutral-700)" }}>›</span>
+      <span aria-hidden>›</span>
     </a>
   );
 }

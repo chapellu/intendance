@@ -51,8 +51,8 @@ export const nomEspace = (e: Espace): string =>
 export const libellePoser = (ecarte: boolean): string =>
   JOURS_VISIBLES
     ? ecarte
-      ? "Poser quand même"
-      : "Poser sur ce créneau"
+      ? "Prévoir quand même"
+      : "Prévoir pour ce repas"
     : ecarte
       ? "Je fais ça quand même"
       : "Je fais ça";

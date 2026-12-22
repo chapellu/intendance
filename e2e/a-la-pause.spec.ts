@@ -35,7 +35,7 @@ test("depuis le cockpit, la ligne « Ce soir » nomme un plat et ce qui attend �
 
   const ligne = page.locator(".co-tache", { hasText: "Ce soir :" });
   await expect(ligne).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Rien n'est posé")).toHaveCount(0);
+  await expect(page.getByText("Rien n'est prévu")).toHaveCount(0);
   // Le bocal du congélateur est nommé — c'est la promesse « je compte sur toi
   // pour t'en souvenir ».
   await expect(ligne).toContainText("sauce bolognaise");
@@ -66,7 +66,7 @@ test("depuis le cockpit, la ligne « Ce soir » nomme un plat et ce qui attend �
   await page.goto("/#/cockpit");
   const posee = page.locator(".co-tache", { hasText: `Ce soir : ${titre}` });
   await expect(posee).toBeVisible({ timeout: 30_000 });
-  await expect(posee).toContainText("posé — à lancer avant");
+  await expect(posee).toContainText("prévu — à lancer avant");
 });
 
 test("un seul tap : « Je lance ça » sur la ligne du cockpit pose le plat et ouvre sa mise en place", async ({

@@ -190,7 +190,7 @@ function Contenu({
       ) : null}
 
       {restants.length === 0 && ranges.length === 0 ? (
-        <div className="co-vide">Les plats posés tiennent avec ce qu’il y a déjà.</div>
+        <div className="co-vide">Les plats prévus tiennent avec ce qu’il y a déjà.</div>
       ) : null}
 
       {vue.rayons.map((r) => {

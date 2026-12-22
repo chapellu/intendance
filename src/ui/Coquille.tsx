@@ -8,7 +8,7 @@
 // La sous-navigation de cuisine, elle, appartient à la facette : elle n'existe
 // que dans ses quatre vues courtes, et disparaît au cockpit comme au jardin.
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { JOURS_VISIBLES } from "../nav/jours";
 import { chemin, dansBudget, dansCuisine, ENTREE_CUISINE, type Route } from "../nav/routes";
 import { aller } from "../nav/useRoute";
@@ -79,8 +79,8 @@ const SOUS_NAV_JOURS: { route: Route; nom: string }[] = [
  * cuisine sur une liste vide tant qu'on n'a rien décidé.
  */
 const SOUS_NAV_STOCK: { route: Route; nom: string }[] = [
-  { route: { ecran: "fil" }, nom: "Proposer" },
-  { route: { ecran: "poses" }, nom: "Posés" },
+  { route: { ecran: "fil" }, nom: "Repas" },
+  { route: { ecran: "poses" }, nom: "Prévus" },
   { route: { ecran: "stock" }, nom: "Stock" },
   { route: { ecran: "courses" }, nom: "Courses" },
   REPERTOIRE,
@@ -134,18 +134,18 @@ export function Coquille({
     <div className="coquille">
       {cuisine && titre ? (
         <>
-          <div className="co-tete">
-            <div>
-              <div className="titre">{titre}</div>
-              {/* Le sous-titre EST un agenda : « semaine du 17 au 23 septembre »
-                  n'a pas d'autre contenu que la fenêtre de sept jours. Il part
-                  avec elle. */}
-              {sous && JOURS_VISIBLES ? <div className="sous">{sous}</div> : null}
+          {/* Le sous-titre EST un agenda : « semaine du 17 au 23 septembre »
+              n'a pas d'autre contenu que la fenêtre de sept jours. Il part
+              avec elle, et la tête avec lui : « Cuisine » et « Cockpit » sont
+              déjà dans la barre du bas, allumés. */}
+          {sous && JOURS_VISIBLES ? (
+            <div className="co-tete">
+              <div>
+                <div className="titre">{titre}</div>
+                <div className="sous">{sous}</div>
+              </div>
             </div>
-            <button className="btn btn-secondary" onClick={() => aller({ ecran: "cockpit" })}>
-              Cockpit
-            </button>
-          </div>
+          ) : null}
           <nav className="co-sousnav" aria-label="Vues de la cuisine">
             {SOUS_NAV.map((o) => (
               <Lien
@@ -169,14 +169,6 @@ export function Coquille({
 
       {dansBudget(route) ? (
         <>
-          <div className="co-tete">
-            <div>
-              <div className="titre">Budget</div>
-            </div>
-            <button className="btn btn-secondary" onClick={() => aller({ ecran: "cockpit" })}>
-              Cockpit
-            </button>
-          </div>
           <nav className="co-sousnav bu-sousnav" aria-label="Vues du budget">
             {SOUS_NAV_BUDGET.map((o) => (
               <Lien
@@ -194,7 +186,7 @@ export function Coquille({
 
       <MiseAJour />
 
-      <nav className="co-barre" aria-label="Facettes">
+      <nav className="co-barre" aria-label="Rubriques">
         <Facette
           nom="Cockpit"
           couleur="var(--color-neutral-500)"
@@ -240,8 +232,14 @@ export function Coquille({
 /** Un onglet de sous-navigation. C'est une VRAIE ancre : le pouce peut la
  *  garder appuyée pour copier le lien, et le geste de retour d'iOS la connaît. */
 function Lien({ onglet, actif }: { onglet: Onglet; actif: boolean }) {
+  const lien = useRef<HTMLAnchorElement>(null);
+  // Les cinq vues du budget débordent : l'onglet allumé ne reste pas coupé au bord.
+  useEffect(() => {
+    if (actif) lien.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [actif]);
   return (
     <a
+      ref={lien}
       href={chemin(onglet.route)}
       className={actif ? "actif" : ""}
       aria-current={actif ? "page" : undefined}

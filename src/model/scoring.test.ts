@@ -613,7 +613,7 @@ describe("T80 — l'écart est la raison, et c'est la même des deux côtés", (
     const ici = comptoir(jeu, jeu.choix, slot)!.ecarts(
       catalogue.plats.find((p) => p.id === "pates-bolognaise")!,
     );
-    expect(ici[0]!.texte).toMatch(/ce créneau/);
+    expect(ici[0]!.texte).toMatch(/ce repas/);
   });
 
   test("le mauvais repas se dit avec le nom du repas, pas avec un code", () => {

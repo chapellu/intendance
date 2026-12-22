@@ -151,7 +151,7 @@ describe("l'aperçu de la semaine", () => {
     const i = creneau(0, "diner");
     const a = vue(i);
     expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ i, ici: true, quoi: "à poser", partsRegle: false });
+    expect(a[0]).toMatchObject({ i, ici: true, quoi: "à prévoir", partsRegle: false });
   });
 
   test("le créneau courant y est TOUJOURS, et marqué une seule fois", () => {

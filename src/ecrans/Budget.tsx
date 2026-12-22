@@ -50,6 +50,7 @@ import {
 } from "../db/budget";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
+import { Feuille as FeuilleDuKit } from "../ui/kit";
 import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesProvisions, vueDuMois } from "./budget.vue";
 
 const aujourdhui = (): string => jourISO(new Date());
@@ -433,17 +434,9 @@ export function Ligne({ nom, sous, montant, onClick }: { nom: string; sous?: str
 
 export function Feuille({ titre, onFerme, children }: { titre: string; onFerme: () => void; children: ReactNode }) {
   return (
-    <div className="aj-fond" onClick={onFerme}>
-      <div className="aj-feuille bu-feuille" role="dialog" aria-modal="true" aria-label={titre} onClick={(e) => e.stopPropagation()}>
-        <div className="aj-tete">
-          <div className="aj-titre">{titre}</div>
-          <button className="btn btn-ghost" onClick={onFerme} aria-label="Fermer">
-            Fermer
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+    <FeuilleDuKit titre={titre} onFerme={onFerme}>
+      <div className="bu-feuille">{children}</div>
+    </FeuilleDuKit>
   );
 }
 

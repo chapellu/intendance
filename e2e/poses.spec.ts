@@ -23,7 +23,7 @@ test("les plats posés se relisent depuis un onglet, sans grille ni agenda", asy
   // contenu était déjà juste, il n'avait pas de porte.
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
-  await page.getByRole("link", { name: "Posés" }).click();
+  await page.getByRole("link", { name: "Prévus" }).click();
 
   await expect(page.locator(".co-lot").filter({ hasText: un })).toBeVisible();
   await expect(page.locator(".co-lot").filter({ hasText: deux })).toBeVisible();
@@ -54,7 +54,7 @@ test("un dessert se compte à part d'un repas", async ({ page }) => {
 
   // La sortie vers « Proposer » est sur l'écran : relire ses choix et en
   // ajouter un sont le même geste, à une seconde d'intervalle.
-  await page.getByRole("link", { name: "Poser un plat de plus" }).click();
+  await page.getByRole("link", { name: "Prévoir un plat de plus" }).click();
   await expect(page.getByText("Combien de repas ?")).toBeVisible();
 });
 
@@ -81,7 +81,7 @@ async function poserParLeFil(page: Page): Promise<string> {
   await cartes.first().getByRole("button", { name: libellePoser(false) }).dispatchEvent("click");
 
   // La passe d'un seul repas se termine sur le plat qu'on vient de poser.
-  await expect(page.getByText("La passe est finie")).toBeVisible();
+  await expect(page.getByText("C’est prévu")).toBeVisible();
   return titre;
 }
 
@@ -101,14 +101,11 @@ test("un plat de plus s'ajoute aux posés, il ne les remplace pas", async ({ pag
   await expect(page.locator(".co-lot")).toHaveCount(1);
 
   // Le geste tel qu'il se fait : le bouton du bas de « Posés ».
-  await page.getByRole("link", { name: "Poser un plat de plus" }).dispatchEvent("click");
-
-  // ON NE RETOMBE PAS SUR UN CRÉNEAU DÉJÀ DÉCIDÉ. C'est l'assertion du
-  // correctif : avant lui, la reprise redirigeait ici même sur le déjeuner
-  // qu'on venait de poser, sans rien dire, et la main affichée reposait dessus.
-  await expect(page.getByText("La passe est finie")).toBeVisible();
-  await page.getByRole("button", { name: "Poser un plat de plus" }).dispatchEvent("click");
+  // UNE PASSE FINIE NE BARRE PLUS LA PORTE (T217) : revenu plus tard, on tombe
+  // sur « Combien de repas ? », pas sur le bilan de la passe d'avant.
+  await page.getByRole("link", { name: "Prévoir un plat de plus" }).dispatchEvent("click");
   await expect(page.getByText("Combien de repas ?")).toBeVisible();
+  await expect(page.getByText("C’est prévu")).toHaveCount(0);
 
   const deux = await poserParLeFil(page);
   expect(deux).not.toBe(un);
@@ -149,7 +146,7 @@ test("un plat posé hier est encore là ce matin", async ({ page }) => {
     .filter({ hasText: un })
     .getByRole("link", { name: "Voir la recette" })
     .click();
-  await expect(page.getByText("Ce créneau n’est plus là")).toHaveCount(0);
+  await expect(page.getByText("Ce repas n’est plus là")).toHaveCount(0);
   await expect(page.getByText(un, { exact: false }).first()).toBeVisible();
 });
 
@@ -183,7 +180,7 @@ test("« j’ai fini » est le seul geste qui vide la liste", async ({ page }) =
   await page.getByRole("button", { name: "J’ai fini — tout effacer" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Oui, j’ai fini" }).dispatchEvent("click");
   await expect(page.locator(".co-lot")).toHaveCount(0);
-  await expect(page.getByText("Rien de posé pour l’instant.")).toBeVisible();
+  await expect(page.getByText("Rien de prévu pour l’instant.")).toBeVisible();
 
   // ET ÇA TIENT AU RECHARGEMENT : la base est vide, pas seulement l'écran.
   await page.reload();

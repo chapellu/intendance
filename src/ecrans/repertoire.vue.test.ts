@@ -20,6 +20,7 @@ import {
   legumeConnu,
   ligneDe,
   phraseDesApports,
+  premieresLignes,
   proteineConnue,
   vueDuRepertoire,
 } from "./repertoire.vue";
@@ -32,6 +33,22 @@ const catalogue: Catalogue = lireCatalogue(
 const plats = catalogue.plats;
 const titres = (v: ReturnType<typeof vueDuRepertoire>) =>
   v.groupes.flatMap((g) => g.lignes.map((l) => l.plat.titre));
+
+describe("les premières lignes", () => {
+  const groupes = vueDuRepertoire(plats).groupes;
+
+  test("s'arrêtent au compte demandé, sans changer l'ordre ni cacher le total du groupe", () => {
+    const n = groupes[0]!.lignes.length + 1;
+    const vus = premieresLignes(groupes, n);
+    expect(vus.map((g) => g.lignes.length)).toEqual([n - 1, 1]);
+    expect(vus[1]!.lignes[0]).toBe(groupes[1]!.lignes[0]);
+    expect(vus[1]!.total).toBe(groupes[1]!.lignes.length);
+  });
+
+  test("rendent tout quand on demande plus qu'il n'y a", () => {
+    expect(premieresLignes(groupes, plats.length + 1).flatMap((g) => g.lignes)).toHaveLength(plats.length);
+  });
+});
 
 describe("le répertoire montre tout", () => {
   test("chaque plat du catalogue, une fois et une seule", () => {

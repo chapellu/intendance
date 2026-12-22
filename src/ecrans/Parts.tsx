@@ -126,7 +126,7 @@ function Contenu({
           <div className="titre" style={{ textTransform: "capitalize" }}>
             {jour.nom} {c.label}
           </div>
-          <div className="sous">{plat ? plat.titre : saute ? "repas sauté" : "aucun plat posé"}</div>
+          <div className="sous">{plat ? plat.titre : saute ? "repas sauté" : "aucun plat prévu"}</div>
         </div>
       </div>
 
@@ -153,7 +153,7 @@ function Contenu({
         <>
           <div className="co-parts">
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-              <span className="co-kicker">Parts du créneau</span>
+              <span className="co-kicker">Parts du repas</span>
               <span style={{ fontSize: "11.5px", color: "var(--color-neutral-700)" }}>
                 foyer&nbsp;: {fmt(foyer)}
               </span>
@@ -180,7 +180,7 @@ function Contenu({
               </button>
             </div>
 
-            <div className="co-crans" aria-hidden>
+            <div className="co-crans-parts" aria-hidden>
               {regle.map((cr) => (
                 <i key={cr.v} className={cr.ici ? "ici" : cr.foyer ? "foyer" : ""} />
               ))}
@@ -228,7 +228,7 @@ function Contenu({
         <div className="co-encart">
           <Icone nom="info" t={15} />
           <span>
-            Un créneau <b>sauté</b> n’est pas vide&nbsp;: ni courses, ni minutes, ni apports. Il
+            Un repas <b>sauté</b> n’est pas vide&nbsp;: ni courses, ni minutes, ni apports. Il
             garde sa place et sa raison.
           </span>
         </div>

@@ -37,7 +37,7 @@ test("sauvegarder, tout perdre, restaurer", async ({ page }) => {
   await attendreLApp(page);
   await page.getByLabel("fichier de sauvegarde").setInputFiles(chemin);
   const confirmer = page.getByRole("alertdialog", { name: "restaurer la sauvegarde" });
-  await expect(confirmer).toContainText(/plat posé/);
+  await expect(confirmer).toContainText(/plat prévu/);
   await confirmer.getByRole("button", { name: "Remplacer" }).click();
   await expect(page.getByRole("region", { name: "sauvegarde" })).toContainText("Restauré");
 

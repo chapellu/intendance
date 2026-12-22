@@ -293,7 +293,7 @@ function Carte({
       break;
     }
     case "pas-ce-midi":
-      corps = <div className="co-note">À dire dans l’app sur le créneau du midi ; « C’est noté » range la carte.</div>;
+      corps = <div className="co-note">À dire dans l’app sur le repas du midi ; « C’est noté » range la carte.</div>;
       gestes = fait();
       break;
     case "cuisson": {

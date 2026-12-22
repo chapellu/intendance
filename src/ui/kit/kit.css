@@ -1,0 +1,28 @@
+/* Ce que le catalogue ajoute à `organic.css`. Des jetons, jamais de valeur en
+   dur : `garde.test.ts` le vérifie. */
+.k-titre { margin: 0; }
+.k-note { margin: 0; }
+.k-section-titre { font-family: var(--font-body); line-height: 1.55; margin: 0; }
+
+.k-pile { display: flex; flex-direction: column; gap: var(--space-3); }
+.k-pile[data-espace="s"] { gap: var(--space-2); }
+.k-pile[data-espace="l"] { gap: var(--space-6); }
+/* L'espace vient de la pile : les listes du système portent leur marge entre
+   voisins, qui s'y ajouterait. */
+.k-pile.k-pile > * { margin-block: 0; }
+
+.k-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.k-segments { align-self: flex-start; width: fit-content; }
+
+.k-chevron {
+  width: 0.5em; height: 0.5em; flex: none;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-25%) rotate(45deg); transition: transform .15s;
+}
+[data-panel-open] > .k-chevron { transform: translateY(25%) rotate(225deg); }
+.k-depliant-corps { padding-top: var(--space-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-chevron { transition: none; }
+}

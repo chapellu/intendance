@@ -72,7 +72,7 @@ test("un montant illisible ne s'enregistre pas en zéro", async ({ page }) => {
 test("la facette a sa place dans la barre du bas", async ({ page }) => {
   await page.goto("/#/cockpit");
   await attendreLApp(page);
-  await page.getByRole("navigation", { name: "Facettes" }).getByRole("button", { name: /Budget/ }).click();
+  await page.getByRole("navigation", { name: "Rubriques" }).getByRole("button", { name: /Budget/ }).click();
   await expect(page).toHaveURL(/#\/budget$/);
   await expect(page.getByRole("navigation", { name: "Vues du budget" })).toBeVisible();
 });

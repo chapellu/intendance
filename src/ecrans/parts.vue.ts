@@ -184,7 +184,7 @@ export function apercuDeLaSemaine(jeu: Jeu, calc: Calcul, courant: number): Lign
         quand: `${j.nom.slice(0, 3)} ${c.label}`,
         ici: i === courant,
         saute: rid === SAUTE,
-        quoi: rid === SAUTE ? "on ne mange pas là" : (plat?.titre ?? "à poser"),
+        quoi: rid === SAUTE ? "on ne mange pas là" : (plat?.titre ?? "à prévoir"),
         parts,
         partsRegle: parts !== foyer,
         souci: calc.manques

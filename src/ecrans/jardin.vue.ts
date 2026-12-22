@@ -79,8 +79,8 @@ export const vueDeLaTerrasse = (aujourdhui: Date): VueCellule[] =>
 export function entree(vues: VueCellule[]): string {
   const n = vues.filter((v) => v.ouvertes > 0).length;
   if (n === 0) return "Rien ne peut entrer dans la terrasse aujourd'hui.";
-  if (n === 1) return "Une cellule peut recevoir quelque chose aujourd'hui.";
-  return `${n} cellules peuvent recevoir quelque chose aujourd'hui.`;
+  if (n === 1) return "Un emplacement peut recevoir quelque chose aujourd'hui.";
+  return `${n} emplacements peuvent recevoir quelque chose aujourd'hui.`;
 }
 
 /** Le mot de tête d'un verdict. Il nomme CE QUI LÈVERAIT le manque, pas le

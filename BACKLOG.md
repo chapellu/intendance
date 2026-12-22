@@ -7260,3 +7260,34 @@ Reste ouvert :
 - « Pas ce midi » et « Plus de » d'un geste, quand T206 (#111) et T207 (#110) seront fusionnés ;
 - la cuisson : pré-remplir les remplacements dans la recette ouverte ;
 - le banc de T214 sur un vrai téléphone, après déploiement.
+
+## T217 — Un catalogue de composants, et les gestes du soir plus courts
+
+Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothèque de composants à la manière d'A2UI, et la tenir dans la durée. Défi mené avec Codex, écrans mesurés sur un foyer rempli.
+
+**Le choix.** A2UI ne recommande pas de bibliothèque : il demande un catalogue fermé, nommé, que l'app possède. C'est `src/ui/kit`. Le comportement vient de Base UI (sans style, `onClick` et vrai DOM : les parcours et les gestes existants tiennent) ; l'allure reste « Organic ». Écartés : `@a2ui/react` (un moteur de rendu pour des écrans envoyés par un agent, ce que l'app n'a pas) ; shadcn (Tailwind à côté d'une feuille qui marche) ; MUI et Mantine (une autre allure). Coût mesuré : 29 ko compressés.
+
+- [x] Le catalogue (12 composants), son mode d'emploi, et la garde dans `npm test` : un compte par fichier qui ne peut que descendre
+- [x] Cockpit : le dîner en tête, en pleine largeur, son bouton dessous ; la pastille « Cuisine » répétée et la carte « Maison — bientôt » partent
+- [x] « Proposer » rouvre toujours sur ce soir : une passe finie n'y reste plus affichée
+- [x] Un plat posé : les autres passent derrière « Changer de plat »
+- [x] Recettes : quarante à la fois, deux rangs par plat ; le chaînage se lit en cherchant
+- [x] La tête « Cuisine / Cockpit » part : la barre du bas dit déjà les deux
+- [x] 44 px pour tout bouton, et 4,6 de contraste au lieu de 3,0 pour le texte des boutons pleins
+- [x] Les deux feuilles écrites à la main tiennent le focus et se ferment à Échap
+- [x] Recettes : revenir d'une fiche rend la place dans la liste (elle se perdait quand la semaine arrivait après le catalogue)
+- [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
+
+Reste, dans l'ordre :
+- [ ] Courses, puis Stock, Cuisiner et le budget, écran par écran, à mesure que les branches ouvertes rentrent
+- [ ] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre
+- [ ] Le même plat proposé à midi et le soir
+- [ ] Une échelle de textes : 27 tailles aujourd'hui
+
+## T218 — Les mots de l'écran
+
+Accordé le 22/12. L'écran parle comme on parle à table ; le code garde ses noms (`poser`, `Fil`, `creneau`, `cellule`).
+
+- [x] « Proposer » → « Repas » ; « Posés » → « Prévus », et poser → prévoir partout
+- [x] « facettes » → « rubriques » ; « cellule » → « emplacement » ; « créneau » et « passe » → « repas »
+- [x] Gardés : « Cockpit », « fournée », « lot »

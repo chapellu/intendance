@@ -79,7 +79,7 @@ function CeSoir({ jeu, calc, i }: { jeu: Jeu; calc: Calcul; i: number }) {
         </div>
         <div className="plat">On ne mange pas là</div>
         <p className="co-note" style={{ color: "var(--color-accent-900)", margin: 0 }}>
-          Ni courses, ni minutes, ni apports. Le créneau garde sa place et sa raison.
+          Ni courses, ni minutes, ni apports. Le repas garde sa place et sa raison.
         </p>
       </div>
     );
@@ -87,13 +87,13 @@ function CeSoir({ jeu, calc, i }: { jeu: Jeu; calc: Calcul; i: number }) {
   if (!p)
     return (
       <>
-        <div className="co-vide">Rien de posé ce soir. « Poser un plat » vous en propose quatre.</div>
+        <div className="co-vide">Rien de prévu ce soir. « Prévoir un plat » vous en propose quatre.</div>
         <a
           className="btn btn-primary btn-block"
           href={chemin({ ecran: "poser", creneau: { jour: jourIso, repas: c.repas } })}
           style={{ marginTop: "var(--space-3)" }}
         >
-          Poser un plat
+          Prévoir un plat
         </a>
       </>
     );
@@ -219,7 +219,7 @@ function Demain({ jeu }: { jeu: Jeu }) {
         {demain.map((c) => {
           const rid = jeu.choix[c.i];
           const texte =
-            rid === SAUTE ? "on ne mange pas là" : joue(rid ?? null) ? jeu.plats[rid as string]?.titre : "à poser";
+            rid === SAUTE ? "on ne mange pas là" : joue(rid ?? null) ? jeu.plats[rid as string]?.titre : "à prévoir";
           const pose = joue(rid ?? null);
           return (
             <div key={c.i}>

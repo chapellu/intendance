@@ -35,6 +35,7 @@ import { Stock } from "./ecrans/Stock";
 import { Claude } from "./ecrans/Claude";
 import { RelaisClaude } from "./ui/RelaisClaude";
 import "./styles/organic.css";
+import "./ui/kit/kit.css";
 
 const MOIS = (d: Date) => d.toLocaleDateString("fr-FR", { month: "long" });
 
@@ -179,7 +180,7 @@ const Panne = ({ message }: { message: string }) => (
  */
 const HorsSemaine = ({ jour, repas }: { jour: string; repas: string }) => (
   <Corps plat>
-    <div className="co-h">Ce créneau n’est plus là</div>
+    <div className="co-h">Ce repas n’est plus là</div>
     <p className="co-note">
       Le {repas} du {jour} est {JOURS_VISIBLES ? "sorti de la semaine affichée" : "passé"}. La
       décision qu’il portait n’est pas perdue&nbsp;: elle attend son tour, rangée sous son jour.

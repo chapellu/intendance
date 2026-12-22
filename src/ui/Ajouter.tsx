@@ -9,7 +9,7 @@
 // seule la destination change — et le rangement, qui n'a pas de sens pour ce
 // qu'on n'a pas encore acheté.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ajouterAuStock, annulerAjout, base } from "../db";
 import { ajouterALaListe, remettreALaListe } from "../db/aAcheter";
 import { useJournal, usePlacard } from "../db/hooks";
@@ -19,6 +19,7 @@ import { placesDuReleve } from "../model/journal";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
+import { Feuille as FeuilleDuKit } from "./kit";
 import { nomLisible, pourChercher } from "./noms";
 
 export interface Suggestion {
@@ -163,6 +164,7 @@ function Feuille({
   const liste = vers === "liste";
   const journal = useJournal();
   const placard = usePlacard(catalogue);
+  const champ = useRef<HTMLInputElement>(null);
   const [cherche, setCherche] = useState("");
   const [choisi, setChoisi] = useState<string | null>(depart);
   // Le nom TAPÉ d'un produit nouveau : son id perd les accents (`idDuNom`), la
@@ -275,21 +277,12 @@ function Feuille({
     ) : null;
 
   return (
-    <div className="aj-fond" onClick={onFerme}>
-      <div
-        className="aj-feuille"
-        role="dialog"
-        aria-modal="true"
-        aria-label={liste ? "Ajouter à la liste" : "Ajouter au stock"}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="aj-tete">
-          <div className="aj-titre">{choisi ? nom(choisi) : liste ? "Ajouter à la liste" : "Ajouter au stock"}</div>
-          <button className="btn btn-ghost" onClick={onFerme} aria-label="Fermer">
-            Fermer
-          </button>
-        </div>
-
+    <FeuilleDuKit
+      titre={choisi ? nom(choisi) : liste ? "Ajouter à la liste" : "Ajouter au stock"}
+      nom={liste ? "Ajouter à la liste" : "Ajouter au stock"}
+      focus={champ}
+      onFerme={onFerme}
+    >
         {choisi ? (
           <>
             <div className="co-note">
@@ -347,7 +340,7 @@ function Feuille({
             <div className="co-chercher" style={{ margin: "var(--space-2) 0 0" }}>
               <input
                 type="search"
-                autoFocus
+                ref={champ}
                 aria-label="Quoi ?"
                 placeholder="Beurre, pâtes, œufs…"
                 value={cherche}
@@ -396,7 +389,6 @@ function Feuille({
             )}
           </>
         )}
-      </div>
-    </div>
+    </FeuilleDuKit>
   );
 }

@@ -100,8 +100,8 @@ export function pointsDuFil({
 /** Où en est la passe, en clair. Le fil ne tient pas de compteur : il compte
  *  ce qui est réglé, ce qui est la seule mesure qui ne mente pas. */
 export function avancement(total: number, faits: number): string {
-  if (total === 0) return "rien à poser";
-  if (faits >= total) return total === 1 ? "le repas est posé" : `les ${total} repas sont posés`;
+  if (total === 0) return "rien à prévoir";
+  if (faits >= total) return total === 1 ? "le repas est prévu" : `les ${total} repas sont prévus`;
   return `${faits} sur ${total}`;
 }
 
@@ -118,6 +118,6 @@ export const libelleCran = (n: number): string => (n === 1 ? "1 repas" : `${n} r
  * n'explique jamais pourquoi.
  */
 export function resteAPoser(n: number, horizon: number): string | null {
-  if (n === 0) return "Tout est posé ou sauté sur les sept jours.";
-  return n < horizon ? `Il ne reste que ${libelleCran(n)} à poser d’ici dimanche.` : null;
+  if (n === 0) return "Tout est prévu ou sauté sur les sept jours.";
+  return n < horizon ? `Il ne reste que ${libelleCran(n)} à prévoir d’ici dimanche.` : null;
 }

@@ -1,0 +1,41 @@
+# Le catalogue de composants
+
+Tout écran se compose avec ce qui est ici. Le principe est celui d'[A2UI](https://a2ui.org) :
+un catalogue fermé, nommé et décrit, où l'on choisit au lieu de redessiner. A2UI
+ne recommande pas de bibliothèque ; il demande que l'app possède son catalogue.
+
+Le comportement difficile (piège du focus, Échap, clavier, annonces) vient de
+[Base UI](https://base-ui.com), sans aucun style. L'allure reste celle
+d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part ailleurs.
+
+| Composant | Quand |
+|---|---|
+| `Bouton` | Un geste. `primaire` pour LE geste de l'écran, `secondaire` pour une autre voie, `discret` pour le reste. |
+| `LienBouton` | Aller ailleurs, avec l'allure d'un bouton. |
+| `Feuille` | Une saisie ou un choix qui monte du bas, puis se referme. |
+| `Depliant` | Ce qu'on ne montre pas d'abord, et qui s'ouvre sur place. |
+| `Segments` | Deux à quatre façons de voir la même chose. |
+| `Recherche` | Une liste qui s'amincit à la frappe. |
+| `Titre` | Le titre de l'écran. Un seul de niveau 1. |
+| `Section` | Un bloc nommé. |
+| `Note` | Une phrase d'accompagnement. |
+| `Vide` | Rien à montrer : ce qu'il y aurait ici, et comment l'y mettre. |
+| `Pile` | L'espace entre des blocs superposés : `s`, `m`, `l`. |
+| `Rangee` | Des gestes côte à côte. |
+
+## Les règles
+
+- Un geste `primaire` par décision. Le doigt a 44 px de haut, partout.
+- Aucun composant ne prend `className` ni `style`. S'il manque une variante,
+  elle s'ajoute ici, avec un nom qui dit à quoi elle sert.
+- Un composant entre au catalogue quand un deuxième écran en a besoin.
+
+## La garde
+
+`garde.test.ts` tourne avec `npm test`, donc en CI. Il compte par fichier les
+éléments bruts, les `style=`, les classes `btn` et les tailles de texte en dur,
+et les compare à `plafonds.json`. Le compte ne peut que descendre. Quand il
+descend : `npm run garde`, et on commite les nouveaux plafonds.
+
+**Un plafond ne se relève pas pour faire passer un test.** La seule exception est
+la fusion d'une branche ouverte avant le catalogue.

@@ -85,6 +85,12 @@
   --color-accent-2-800: #3d472b;
   --color-accent-2-900: #272e1b;
 
+  /* Le fond de ce qui se touche et porte du texte. L'accent nu ne donne que 3,0
+     de contraste sous le crème (il en faut 4,5) : entre ses paliers 600 et 700,
+     la même teinte se lit. L'accent reste pour ce qui ne porte pas de mots. */
+  --color-action: color-mix(in srgb, var(--color-accent-600) 70%, var(--color-accent-700));
+  --color-sur-action: var(--color-accent-100);
+
   --font-heading: "Caprasimo", Georgia, serif;
   --font-body: "Figtree", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
@@ -137,9 +143,11 @@ h1, h2, h3, h4 {
   background: transparent; border: 1px solid transparent;
   padding: var(--space-2) calc(var(--space-3) * 1.2);
   border-radius: 999px;
+  /* La taille d'un pouce, quel que soit le corps du texte. */
+  min-height: 44px;
 }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--color-accent); color: var(--color-bg); }
+.btn-primary { background: var(--color-action); color: var(--color-sur-action); }
 .btn-primary:active { background: var(--color-accent-700); }
 .btn-secondary { border-color: var(--color-divider); }
 .btn-secondary:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
@@ -194,7 +202,7 @@ button { font-family: var(--font-body); color: inherit; }
 .co-sousnav {
   flex: none; display: flex; gap: var(--space-1);
   overflow-x: auto; scrollbar-width: none;
-  padding: 0 var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-3);
 }
 .co-sousnav::-webkit-scrollbar { width: 0; height: 0; }
 .co-sousnav button {
@@ -203,11 +211,11 @@ button { font-family: var(--font-body); color: inherit; }
   font-size: 13.5px; font-weight: 600; padding: 8px 15px;
   background: var(--color-surface); color: var(--color-text);
 }
-.co-sousnav button.actif { background: var(--color-accent); color: var(--color-bg); }
+.co-sousnav button.actif { background: var(--color-action); color: var(--color-sur-action); }
 .co-pastille {
   font-size: 10.5px; font-weight: 700; min-width: 17px; height: 17px;
   display: flex; align-items: center; justify-content: center; border-radius: 999px;
-  background: var(--color-accent); color: var(--color-bg);
+  background: var(--color-action); color: var(--color-sur-action);
 }
 .co-sousnav button.actif .co-pastille { background: var(--color-accent-200); color: var(--color-accent-900); }
 
@@ -254,8 +262,10 @@ button { font-family: var(--font-body); color: inherit; }
 .co-kicker.accent { color: var(--color-accent-700); }
 .co-h { font-family: var(--font-heading); font-size: 32px; line-height: 1.05; }
 .co-note { font-size: 12.5px; line-height: 1.5; color: var(--color-neutral-700); }
-/* T206 — le geste d'une ligne calme : un lien, pas un bouton. */
-.co-note .co-lien { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+/* T206 — le geste d'une ligne calme se tient à côté de sa phrase. */
+.co-repas .co-note { display: flex; align-items: center; gap: var(--space-2); }
+.co-repas .co-note > span { flex: 1; min-width: 0; }
+.co-repas .co-note:has(a) { min-height: 44px; }
 .co-vide {
   border-radius: var(--radius-md); background: var(--color-surface);
   padding: var(--space-3); font-size: 13.5px; color: var(--color-neutral-700);
@@ -287,7 +297,7 @@ button { font-family: var(--font-body); color: inherit; }
 .co-geste button {
   flex: none; border: 0; border-radius: 999px; cursor: pointer;
   font-size: 13px; font-weight: 700; padding: 9px 16px;
-  background: var(--color-accent); color: var(--color-bg);
+  background: var(--color-action); color: var(--color-sur-action);
 }
 .co-geste button.fait { background: var(--color-accent-2-500); }
 .co-appel {
@@ -399,6 +409,7 @@ button { font-family: var(--font-body); color: inherit; }
   color: var(--color-accent-900); background: var(--color-accent-200);
   border-radius: 999px; padding: 5px 12px; align-self: flex-start; display: inline-block;
 }
+.co-action a { color: inherit; }
 .co-jouable .pied { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .co-pari { margin-top: var(--space-2); font-size: 12px; line-height: 1.35; color: var(--color-neutral-700); }
 
@@ -582,7 +593,7 @@ button { font-family: var(--font-body); color: inherit; }
 .co-pas .prec:disabled { opacity: .4; }
 .co-pas .suiv {
   flex: 1; height: 64px; border-radius: 999px; border: 0; cursor: pointer;
-  background: var(--color-accent); color: var(--color-bg); font-size: 16px; font-weight: 700;
+  background: var(--color-action); color: var(--color-sur-action); font-size: 16px; font-weight: 700;
 }
 /* LES DEUX LISTES DE LA FICHE PARTAGENT LEUR FORME, PAS LEUR CLASSE. Ce qui
    entre dans le plat et ce qui se sert à côté se lisent pareil — un nom, une
@@ -666,7 +677,7 @@ button { font-family: var(--font-body); color: inherit; }
 .co-seg { display: flex; gap: var(--space-1); background: var(--color-surface); border-radius: 999px; padding: 3px; flex: none; }
 .co-seg button {
   border: 0; cursor: pointer; font-size: 12.5px; font-weight: 600;
-  padding: 6px 13px; border-radius: 999px; background: transparent;
+  padding: 6px 13px; border-radius: 999px; background: transparent; min-height: 40px;
 }
 .co-seg button.on { background: var(--color-bg); }
 .co-aide {
@@ -688,7 +699,7 @@ button { font-family: var(--font-body); color: inherit; }
   font-size: 13px; font-weight: 700; background: var(--color-bg); color: var(--color-neutral-600);
 }
 .co-art.coche .puce { background: var(--color-accent-2-500); color: var(--color-bg); }
-.co-art.rentre .puce { background: var(--color-accent); color: var(--color-bg); }
+.co-art.rentre .puce { background: var(--color-action); color: var(--color-sur-action); }
 .co-art .nom { font-size: 14px; font-weight: 600; }
 .co-art.coche .nom { opacity: .65; }
 .co-art .pour { font-size: 11.5px; color: var(--color-neutral-700); }
@@ -746,6 +757,8 @@ button { font-family: var(--font-body); color: inherit; }
   background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-3);
 }
 .co-lot + .co-lot { margin-top: var(--space-2); }
+.co-lot .corps { flex: 1; min-width: 0; }
+.co-lot .corps > .k-rangee { margin-top: var(--space-2); }
 .co-lot .nom { font-size: 14.5px; font-weight: 700; }
 .co-lot .ou { font-size: 12px; color: var(--color-neutral-700); line-height: 1.4; }
 .co-lot .q { font-size: 14px; font-weight: 700; text-align: right; }
@@ -764,7 +777,8 @@ button { font-family: var(--font-body); color: inherit; }
 .co-rep { color: inherit; text-decoration: none; align-items: flex-start; }
 .co-rep .temps { flex: none; text-align: right; }
 .co-rep .actif { font-size: 11.5px; color: var(--color-neutral-700); margin-top: 2px; white-space: nowrap; }
-.co-rep-groupe { margin-top: var(--space-4); }
+.co-rep-groupe { margin-block: var(--space-4); }
+.co-corps > .co-chercher { margin-top: var(--space-2); }
 .co-rep-groupe > .co-kicker { margin: 0 var(--space-1) var(--space-2); }
 
 /* — écran « les parts » — */
@@ -774,15 +788,15 @@ button { font-family: var(--font-body); color: inherit; }
   width: 64px; height: 64px; flex: none; border-radius: 999px; border: 0;
   background: var(--color-bg); font-family: var(--font-heading); font-size: 28px; cursor: pointer;
 }
-.co-parts .rond.plus { background: var(--color-accent); color: var(--color-bg); }
+.co-parts .rond.plus { background: var(--color-action); color: var(--color-sur-action); }
 /* Au plancher, le « – » se voit désactivé. Un rond de 64 px qui ne fait rien
    se lit comme une panne ; grisé, il se lit comme une borne. */
 .co-parts .rond:disabled { opacity: .38; cursor: default; }
 .co-parts .n { font-family: var(--font-heading); font-size: 42px; line-height: 1; }
-.co-crans { display: flex; gap: var(--space-1); margin-top: var(--space-3); justify-content: center; }
-.co-crans i { width: 7px; height: 7px; border-radius: 999px; background: var(--color-neutral-300); }
-.co-crans i.foyer { width: 12px; background: var(--color-neutral-500); }
-.co-crans i.ici { background: var(--color-accent); }
+.co-crans-parts { display: flex; gap: var(--space-1); margin-top: var(--space-3); justify-content: center; }
+.co-crans-parts i { width: 7px; height: 7px; border-radius: 999px; background: var(--color-neutral-300); }
+.co-crans-parts i.foyer { width: 12px; background: var(--color-neutral-500); }
+.co-crans-parts i.ici { background: var(--color-accent); }
 .co-duo { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .co-duo > * { flex: 1; border-radius: var(--radius-md); padding: var(--space-3); background: var(--color-surface); }
 .co-duo .lot { background: var(--color-accent-200); color: var(--color-accent-900); }
@@ -812,7 +826,20 @@ a.co-apercu { color: inherit; text-decoration: none; }
   display: flex; align-items: center; gap: var(--space-3);
   background: var(--color-surface); border-radius: var(--radius-md); padding: var(--space-3);
 }
-.co-tache + .co-tache { margin-top: var(--space-2); }
+.co-tache { color: inherit; text-decoration: none; }
+.co-tache .quoi { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.co-tache .t, .co-tache .d { display: block; }
+/* LE DÎNER, EN COLONNE : le texte a toute la largeur et le geste est dessous,
+   sous le pouce. À côté du bouton, le détail tenait en 150 px et six lignes. */
+.co-tache.soir {
+  flex-direction: column; align-items: stretch;
+  background: var(--color-accent-200); border-radius: var(--radius-lg); padding: var(--space-4);
+}
+.co-tache.soir .t { font-family: var(--font-heading); font-weight: 400; font-size: 24px; line-height: 1.15; }
+.co-tache.soir .d { margin-top: var(--space-1); font-size: 14px; color: var(--color-neutral-800); }
+.co-repas { display: flex; flex-direction: column; }
+/* Le lien reste dans sa phrase ; c'est sa marge intérieure qui fait la place du pouce. */
+.co-repas a { padding-block: var(--space-3); color: inherit; }
 .co-tache .p {
   flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
   text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
@@ -827,10 +854,9 @@ a.co-apercu { color: inherit; text-decoration: none; }
   border-radius: var(--radius-lg); padding: var(--space-4);
   background: var(--color-surface); color: var(--color-text);
 }
-.co-facette + .co-facette { margin-top: var(--space-3); }
+.co-facette { text-decoration: none; }
 .co-facette.cuisine { background: var(--color-accent-200); }
 .co-facette.jardin { background: var(--color-accent-2-200); }
-.co-facette.dort { opacity: .6; }
 .co-facette .tete { display: flex; align-items: baseline; justify-content: space-between; width: 100%; }
 .co-facette .nom { font-family: var(--font-heading); font-size: 25px; line-height: 1.1; }
 .co-facette .etat { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-neutral-700); }
@@ -856,10 +882,10 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-sousnav a {
   display: flex; align-items: center; gap: 6px; flex: none;
   border: 0; border-radius: 999px; cursor: pointer; text-decoration: none;
-  font-size: 13.5px; font-weight: 600; padding: 8px 15px;
+  font-size: 13.5px; font-weight: 600; padding: 8px 15px; min-height: 44px;
   background: var(--color-surface); color: var(--color-text);
 }
-.co-sousnav a.actif { background: var(--color-accent); color: var(--color-bg); }
+.co-sousnav a.actif { background: var(--color-action); color: var(--color-sur-action); }
 /* CINQ ONGLETS DEPUIS T81, ET ILS DOIVENT TENIR EN 390 PX. Mesuré à la
    première capture : 458 px de rangée pour 390 d'écran, « Recettes » coupé à
    « Rec » — l'onglet allumé était précisément celui qu'on ne lisait pas.
@@ -1006,7 +1032,6 @@ a.co-apercu { color: inherit; text-decoration: none; }
    premier à 15 h : vert-sauge pour « rien à acheter », sable pour un article,
    neutre pour plusieurs. */
 .co-soir { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-3); }
-.co-soir + .co-soir { margin-top: var(--space-2); }
 .co-soir .tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
 .co-soir .nom { font-family: var(--font-heading); font-size: 19px; line-height: 1.15; }
 .co-soir .meta { flex: none; font-size: 11px; background: var(--color-neutral-200); border-radius: 999px; padding: 3px 9px; }
@@ -1029,7 +1054,6 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-soir .midi { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-accent-2-900); font-weight: 500; }
 .co-soir .pied { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
 .co-soir.pose { background: var(--color-accent-2-100); }
-.co-soir.pose + .co-soir { margin-top: var(--space-3); }
 
 /* T138 — le ticket photographié */
 .tk-scanner { position: relative; margin-bottom: var(--space-3); }
@@ -1048,7 +1072,7 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .tk-prix { font-variant-numeric: tabular-nums; font-size: 13px; flex: none; }
 .tk-choix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tk-puce { border: 1px solid var(--color-divider); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; background: transparent; color: inherit; }
-.tk-puce.on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-bg); }
+.tk-puce.on { background: var(--color-action); border-color: transparent; color: var(--color-sur-action); }
 .tk-autre { display: grid; gap: 6px; }
 .tk-autre input { font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .tk-pied { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
@@ -1144,19 +1168,19 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .aj-fond {
   position: fixed; inset: 0; z-index: 50;
   background: color-mix(in srgb, #2e2b25 40%, transparent);
-  display: flex; align-items: flex-end; justify-content: center;
 }
 .aj-feuille {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 51; margin-inline: auto;
   width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto;
   background: var(--color-bg); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
   box-shadow: var(--shadow-lg);
 }
 .aj-tete { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
-.aj-titre { font-family: var(--font-heading); font-size: 24px; line-height: 1.1; }
+.aj-titre { font-family: var(--font-heading); font-size: 24px; line-height: 1.1; margin: 0; }
 .aj-puces { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .aj-puce {
-  font: inherit; font-size: 14px; font-weight: 600; min-height: 40px;
+  font: inherit; font-size: 14px; font-weight: 600; min-height: 44px;
   padding: 0 var(--space-3); border-radius: 999px; border: none;
   background: var(--color-surface); color: var(--color-text); cursor: pointer;
 }
@@ -1214,7 +1238,7 @@ button.p.acheter { font: inherit; font-size: 11px; border: none; cursor: pointer
   padding: 9px 14px; min-height: 40px; border-radius: 999px;
   border: 1.5px solid var(--color-divider); background: var(--color-bg); color: inherit;
 }
-.co-ou-puce.choisi { background: var(--color-accent); border-color: transparent; color: var(--color-bg); }
+.co-ou-puce.choisi { background: var(--color-action); border-color: transparent; color: var(--color-sur-action); }
 .btn[disabled] { opacity: .45; }
 
 /* — facette budget : le mois type, les provisions, les enveloppes — */
@@ -1326,7 +1350,7 @@ button.bu-chiffre { cursor: pointer; outline: 1px dashed var(--color-neutral-500
 .bu-calendrier .mois.lourd { background: var(--color-accent-100); border-radius: var(--radius-sm, 8px); }
 
 /* — les feuilles de saisie — */
-.bu-feuille { display: flex; flex-direction: column; gap: var(--space-3); }
+.bu-feuille { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
 .bu-champ { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; }
 .bu-champ input, .bu-champ select {
   font: inherit; font-size: 16px; font-weight: 400; min-height: 46px; width: 100%;
@@ -1347,7 +1371,7 @@ button.bu-chiffre { cursor: pointer; outline: 1px dashed var(--color-neutral-500
   font: inherit; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
   border: 1.5px solid var(--color-divider); background: var(--color-bg); color: inherit;
 }
-.co-avec-puce.choisi { background: var(--color-accent); border-color: transparent; color: var(--color-bg); }
+.co-avec-puce.choisi { background: var(--color-action); border-color: transparent; color: var(--color-sur-action); }
 .co-complete { display: block; margin-top: 4px; font-size: 12.5px; color: var(--color-neutral-700); }
 .co-ing .l { flex-wrap: wrap; }
 .co-pese { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
@@ -1433,7 +1457,7 @@ button.bu-reel {
 .co-lot .ou.st-presse { color: var(--color-accent-800); font-weight: 600; }
 
 /* Répertoire par ingrédient : la ligne qui a répondu. */
-.co-rep .co-rep-avec { color: var(--color-accent); }
+.co-rep .co-rep-avec { color: var(--color-accent-700); }
 
 /* — Claude : la boîte aux lettres (T216) —
    Une carte par proposition : le titre, la phrase entendue, les gestes. */
