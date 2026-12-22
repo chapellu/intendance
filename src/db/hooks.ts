@@ -23,6 +23,8 @@ import { contexte, cuissonsRecentes, rejouer, type Evenement, type Rejeu } from 
 import type { PlancherDenree } from "../model/plancherGardeManger";
 import { passeDuJour } from "../model/questions";
 import type { Savoir } from "../model/scoring";
+import type { LigneAAcheter } from "../model/aAcheter";
+import { lireAAcheter } from "./aAcheter";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
 import { lireJournal } from "./journal";
@@ -317,6 +319,11 @@ export function useSemaine(catalogue: Catalogue | null, aujourdhui = new Date())
 export function useCourses(): Map<string, EtatCourse> | undefined {
   const etats = useLiveQuery(() => lireCourses(base), []);
   return etats;
+}
+
+/** T215 — les lignes posées à la main sur la liste, satisfaites ou non. */
+export function useAAcheter(): LigneAAcheter[] | undefined {
+  return useLiveQuery(() => lireAAcheter(base), []);
 }
 
 /** Le stock réel, vivant. */

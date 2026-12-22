@@ -7224,3 +7224,19 @@ Le journal ne se synchronise pas : une boîte aux lettres suffit. L'app y dépos
 - [x] Le banc des petits modèles (`serveur/eval/`, résultats dans `RESULTATS.md`) : `claude -p` contre une boîte locale, 26 phrases du foyer. Seize cas simples : Haiku, Sonnet et Opus 32/32 chacun, liste piégée comprise (rien déposé, la ligne signalée). Huit cas durs : Sonnet et Opus 16/16, Haiku 12/16 — il oublie la seconde intention d'une phrase et garde un mot mal dicté. Deux consignes ajoutées aux instructions du serveur : Haiku 48/48 ; sur deux cas tenus à l'écart, 5/6 → 6/6, un gain mince
 - [ ] L'app : « Ajouter à la liste » (un événement `a-acheter`), l'interrupteur « Claude », l'envoi de la liste, la relève, l'écran des propositions — accepter appelle `pasCeMidi` (T206) et `jeNenAiPlus` (T207) : après leur fusion
 - [ ] Le déploiement, après « fusionne » : le paquet `intendance-boite` visible du cluster comme celui de l'app, la connexion depuis claude.ai (rien ne garantit que son client prenne les réponses du SDK telles quelles : un connecteur vierge, la connexion, un appel, un rafraîchissement, et les requêtes relevées si ça casse), un essai de bout en bout
+
+## T215 — « Ajouter à la liste » : ce qu'aucun calcul ne met sur la liste
+
+La liste se calcule — la semaine, les planchers, le fond — et « il faut du papier toilette » n'avait nulle part où aller. C'est aussi le geste que la boîte aux lettres (T214) attend pour « ajoute des pâtes à la liste » : il existe d'abord sans Claude, sur l'écran des courses.
+
+- [x] « + À acheter » à côté de « + J'ai acheté » : le même panneau (chercher, compter, créer un produit que le catalogue ne connaît pas), sans « Rangé où ? ». Il s'ouvre sur la quantité déjà demandée ; le nom tapé garde ses accents
+- [x] Une ligne voulue à la main est une décision, donc persistée : dans `reglages`, une clé `a-acheter|<ingrédient>` par ingrédient, comme les planchers — un second ajout remplace le premier, et « Annuler » remet l'ancien. (CONCEPTION de T214 disait « un événement du journal » ; une clé par ingrédient suffit, sans nouvelle sorte d'événement ni migration)
+- [x] Elle sort de la liste quand quelque chose RENTRE, et rien ne l'efface : une entrée au stock du même ingrédient (alias compris), saisie après l'ajout et achetée le jour de l'ajout ou après, la satisfait — rangée depuis la liste, « J'ai acheté », ticket, facture. Un vieux ticket importé ensuite ne compte pas. Annuler l'entrée la fait revenir
+- [x] Une seule ligne par ingrédient : seule, elle fait sa ligne (« ajouté à la main », ou « ajouté par Claude ») ; avec un plancher, la plus grande des deux quantités ; si la semaine la réclame déjà, la main annote (« aussi demandé à la main (2) »)
+- [x] Rangée aujourd'hui, elle reste sous « Déjà rangés » ; la toucher la redemande (l'entrée au stock reste, comme pour toute ligne)
+- [x] « ✕ » à côté d'une ligne qui n'existe que par la main, avec « Annuler » ; un seul toast par écran
+- [x] « Copier pour Carrefour » et la revue du ticket la voient comme les autres lignes
+
+Reste ouvert :
+- retirer la part « à la main » d'une ligne que la semaine ou un plancher portent aussi (pas de ✕ là : il mentirait) ;
+- le côté boîte aux lettres : une proposition `a-la-liste` acceptée appelle `ajouterALaListe(…, par: "Claude")` (suite de T214).
