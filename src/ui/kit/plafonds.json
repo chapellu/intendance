@@ -62,6 +62,11 @@
     "style": 5,
     "btn": 7
   },
+  "src/ecrans/Sauvegarde.tsx": {
+    "brut": 5,
+    "style": 6,
+    "btn": 4
+  },
   "src/ecrans/Semaine.tsx": {
     "brut": 2,
     "style": 4,
