@@ -607,6 +607,14 @@ def verifier_harmonie(r: dict, rayons: dict, rules: dict, foyer: dict) -> tuple:
             err.append(f"« {i.get('name')} » : du céleri-rave — le remplacer par une autre "
                        "racine, ou écarter le plat dans l'index de sa source")
 
+    # NI ANCHOIS NI CÂPRES (30/11) — le foyer n'en mange pas. Ils ne sont jamais
+    # le cœur d'un plat ici : la ligne se retire, l'étape qui les nommait aussi.
+    for i in lignes + r.get("avec", []):
+        ids = [i.get("id")] + [s.get("id") for s in i.get("subs") or []]
+        if {"anchois", "capres"} & set(ids):
+            err.append(f"« {i.get('name')} » : anchois ou câpres — le foyer n'en mange pas, "
+                       "retirer la ligne et la nommer nulle part dans les étapes")
+
     # UNE RECETTE A DES ÉTAPES (14/09 : « encore une recette sans étapes »).
     if not etapes:
         err.append("aucune étape : le plat se planifie mais ne se cuisine pas")
