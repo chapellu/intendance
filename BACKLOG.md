@@ -7191,3 +7191,10 @@ Vu en relisant la fiche des pâtes bolognaise (T207) : « avec [parmesan] [parme
 - [x] quand le nom court rencontre un remplaçant, l'original prend son nom du commerce — celui sous lequel le corpus le propose le plus souvent en remplaçant (« fromage râpé », « farine de grand épeautre ») —, à défaut le nom entier de la ligne (`nomDeLOriginal`) ; la phrase qui répartit (« 200 g de …, puis 175 g de … ») dit le même mot
 - [x] un test parcourt tout le corpus : aucune ligne à remplaçants n'a deux puces au même mot
 - [x] les croquettes de kasha : « petits pois surgelés » pointait sur les petits pois frais (`petits-pois`) ; la ligne prend les surgelés, que le fond tient, et les frais la remplacent
+
+## T213 — Ce que le fond permet, compté avec les équivalences
+
+Trouvé en chiffrant une variante du fond au banc (T204) : `verifier.py` disait que retirer les poireaux frais faisait tomber les dîners « faisables avec le fond seul » de 19 à 14, alors que l'app, elle, prend le sachet surgelé pour chacune des 39 lignes « poireau ». `fond.manques` ne lisait que les remplaçants écrits sur la ligne (`subs`) ; l'export ajoute ceux de `equivalences.yaml` (T178), et c'est ce que l'app voit.
+
+- [x] `fond.manques` lit aussi la table, comme `export_json._remplacants` : `equivalences: false` sur la ligne la refuse, `unites` la restreint, une base chaînée (`from_accepts`) n'y entre pas
+- [x] La mesure du vérificateur, comptée comme l'app : 19 → 56 dîners faisables avec le fond seul, 59 → 80 à un ingrédient près (les surgelés de la table : courgettes, poivrons, aubergines, poireaux, épinards…). La promesse des dîners du fond (`fond.yaml:diners`) se vérifie de la même façon
