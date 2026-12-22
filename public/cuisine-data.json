@@ -63358,6 +63358,92 @@
    "cuisinable": true
   },
   {
+   "id": "midi-omelette-tartines",
+   "titre": "Omelette et tartines",
+   "minutes": 10,
+   "minutesSurPlace": 10,
+   "avanceMin": 10,
+   "anticipations": [],
+   "portions": 3,
+   "source": null,
+   "apports": {
+    "proteine": "oeuf",
+    "feculent": "pain",
+    "legumes": [],
+    "profil": "routine",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "oeufs",
+     "ref": "oeufs",
+     "nom": "œufs",
+     "qty": 4,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "beurre",
+     "ref": "beurre",
+     "nom": "beurre de la poêle et des tartines",
+     "qty": 15,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    }
+   ],
+   "role": "plat",
+   "format": "omelette",
+   "avec": [],
+   "steps": [
+    {
+     "id": "omelette",
+     "action": "Battre les œufs, les cuire à la poêle beurrée, et beurrer les tartines",
+     "minutes": 10,
+     "needs": [
+      "pan-fry"
+     ],
+     "surveille": true,
+     "astuce": null,
+     "uses": [
+      "oeufs",
+      "beurre"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 10,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [],
+   "lotEntier": false,
+   "calibreMax": null,
+   "vaisselle": {
+    "id": "sauteuse-28",
+    "label": "sauteuse 28 cm",
+    "facteurMax": 2.0
+   },
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
    "id": "mijote-avoine-champignons",
    "titre": "Mijoté d'avoine aux champignons",
    "minutes": 30,
@@ -129596,6 +129682,10 @@
      "parts": 1
     }
    }
+  },
+  "midi_sans_reste": {
+   "depuis": "2026-12-21",
+   "recette": "midi-omelette-tartines"
   }
  },
  "rayons": {

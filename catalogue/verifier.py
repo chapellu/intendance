@@ -932,6 +932,8 @@ def main() -> int:
                 ("fond.yaml", fd.verifier_fond(fond, conserv, rayons, cat)),
                 ("creneaux.yaml (routines)", fd.verifier_routines(
                     rc.load(HERE / "creneaux.yaml"), cat)),
+                ("creneaux.yaml (midi sans reste)", fd.verifier_midi_sans_reste(
+                    rc.load(HERE / "creneaux.yaml"), cat)),
                 ("saisons.yaml", fd.verifier_saisons(
                     fd.charger_saisons(HERE / "saisons.yaml"), rayons))):
             n_err += len(err); n_warn += len(warn)
