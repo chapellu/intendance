@@ -7,6 +7,10 @@ resources:
   - httproute.yaml
   - httproute-prive.yaml
   - securitypolicy.yaml
+  # T214 — la boîte aux lettres (`serveur/`).
+  - boite.yaml
+  - httproute-boite.yaml
+  - securitypolicy-boite.yaml
   # T179 — chiffrés SOPS, déchiffrés par Flux (voir `.sops.yaml`).
   - references.enc.yaml
   - cle.enc.yaml
