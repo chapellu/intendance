@@ -7000,6 +7000,81 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
 
+## T203 — La sauvegarde : toute la base dans un fichier, et retour
+
+Relevé en prenant du recul sur l'app (19/12) : tout ce qu'elle sait — le journal de la cuisine, le stock, les relevés importés, le budget — ne vit que dans la base du téléphone. Aucun export, et la persistance du stockage n'était pas demandée : un téléphone perdu, remplacé ou réinitialisé emportait tout.
+
+- [x] Au pied du cockpit, « Sauvegarde » : la date de la dernière, « Sauvegarder » (la feuille de partage quand le téléphone sait partager un fichier — Fichiers, AirDrop, courriel —, sinon un téléchargement), « Restaurer… » (un fichier, ce qu'il contient en mots, puis « Remplacer »). Un partage annulé ne compte pas comme une sauvegarde
+- [x] Le fichier : toutes les tables, la version du schéma, la date. Un fichier d'une autre app, d'un autre format, d'un schéma plus récent ou portant une table inconnue est refusé sans rien toucher ; un schéma plus ancien se lit. La restauration est une transaction : tout ou rien
+- [x] La clé de l'appareil (`magasin|cle`) ne sort jamais : c'est un secret par téléphone, elle se recolle. Une restauration garde celle qui est là, et ignore une clé glissée dans le fichier
+- [x] `navigator.storage.persist()` au démarrage : la base ne doit pas être évincée quand l'espace manque
+- [x] Le même fichier sert à mesurer l'usage réel : le journal date chaque geste
+
+Le fichier se range hors du téléphone et JAMAIS dans le dépôt : il porte les données du foyer.
+
+Reste ouvert : aucun rappel quand la dernière sauvegarde est ancienne — à voir à l'usage, une tâche du cockpit qui revient chaque mois apprend vite à ne plus être lue.
+
+## T200 — Ni anchois ni câpres ; le comté plutôt que le cantal
+
+Demandé le 30/11 : « on n'en mange pas » (anchois, câpres) ; « pour le cantal on préfère le comté ».
+
+- [x] Le fond perd les anchois et les câpres ; le cantal y devient du comté (morceau de 250 g, famille « fromage en bloc »)
+- [x] Quatorze recettes perdent leur ligne d'anchois ou de câpres, et les étapes qui les nommaient (barbajuans, osso buco d'été, pans bagnats, les deux pissaladières, salade César, pesto de cavolo nero — la variante sans lactose aux anchois —, gnocchis de polenta, peperonata, pasta-box, pizza ratatouille, one pot capriciosa, salade de haricots blancs, salade de pot-au-feu) ; deux mentions en passant aussi (aspic, bruschettas)
+- [x] Cinq recettes passent du cantal au comté, titres compris ; la source garde son intitulé. La tomme de Savoie se remplace par du comté
+- [x] `verifier.py` refuse une ligne ou un remplaçant `anchois` ou `capres`, comme le céleri-rave
+- [ ] Sur le téléphone : les planchers déjà posés sur anchois, câpres et cantal restent jusqu'à ce qu'on les retire dans le Stock
+
+## T205 — Le cercle du non chiffré : la courge, le sachet surgelé
+
+Trouvé par l'année simulée du 19/12, **dans le monde parfait** (sans chaos) : les premiers manques réels de l'année. Un plat à la courge, un velouté d'épinards, que « Ce soir » disait « rien à acheter » jour après jour, quand la cuisine n'en avait plus.
+
+Une denrée achetée sans poids et pesée par les recettes passe au mode non chiffré : la première recette l'**entame** sans un gramme, l'app la croit entière jusqu'au plat suivant, qui doit la finir. Or ce plat suivant ne se fait pas — faute de la denrée — et la croyance ne bouge plus : un cercle. Même piège que T149 (la pomme), T156 (la carotte), T198 (la courgette), plus le cercle.
+
+- [x] La courge s'achète à la pièce, quinze recettes sur seize la pèsent : `POIDS_PIECE` courge 1 kg, potimarron 1,2 kg (son remplaçant dans les deux sens) — les poids du harnais
+- [x] Le fond disait « sachet » tout court pour les épinards, les petits pois et les champignons surgelés, que les recettes pèsent (directement ou en remplaçant du frais) : « sachet de 1 kg », le format courant
+- [x] Tests (`cercleNonChiffre.test.ts`) : une recette de 500 g laisse une demi-courge, d'un kilo la finit ; le fond dit le kilo des trois sachets ; 400 g d'épinards pris au sachet en laissent 600 g. L'exemple du paquet de taille inconnue (T134) passe aux haricots verts surgelés, toujours « sachet »
+- [ ] Les haricots verts surgelés restent « sachet » : aucune recette ne les pèse aujourd'hui
+
+## T204 — L'année simulée bousculée : le chaos (`CHAOS=1|2|3`)
+
+Demandé le 19/12 : la simulation se confirmait elle-même — foyer parfait, recette mangée au gramme, liste achetée telle quelle, réponses justes. Une couche de chaos, tirée graine par graine, sépare ce qui se passe dans la cuisine de ce qu'on dit à l'app (rien, trop tard, ou faux). Dessinée avec un avis extérieur (Codex), relue par lui deux fois.
+
+**Le monde simulé flattait l'app** — six fautes, trouvées en lisant les résultats, corrigées avant de conclure :
+- [x] le reste sortait de nulle part : les parts rangées n'étaient pas retirées des ingrédients
+- [x] le congélateur du fond ne se vidait jamais (remplaçants sans unité de recette), un bocal valait une olive
+- [x] « manque réel » ignorait les remplaçants
+- [x] **pas un fruit ni un légume n'avait jamais pourri** : le rayon s'appelle « primeur », l'expression du frais ne le reconnaissait pas
+- [x] une seule date par denrée, remise à zéro à chaque achat : chaque achat est maintenant un lot daté, le plus ancien mangé d'abord
+- [x] le hasard de la garde touchait les dates imprimées : la brique UHT tombait à soixante-dix jours
+
+**Le chaos** :
+- [x] quinze natures (table dans `sim/README.md`) : l'autre adulte qui cuisine, le changement d'avis après « Je lance ça », l'enfant malade, les jours sans app, le drive qui change un format ou manque un article, la livraison à moitié, le rangement en retard, l'achat hors liste, l'appétit, le grignotage, le midi dehors, le reste qui tourne, la réponse fausse ; trois niveaux, tirages indépendants par (graine, jour, nature), chaque accident noté
+- [x] `croyance.ts` : écart moyen gradué, part des denrées fausses d'une unité, restes fantômes et invisibles en présence (type, endroit), le retour d'un trou puis une semaine après
+- [x] `sim/chaos.py` : les niveaux côte à côte, le gaspillage du frais court à part
+
+**Ce que disent douze passages de 91 jours** (trois graines par niveau), en relatif :
+- **aucun plantage** ; au niveau rude, un soir sans dîner, une fois
+- l'app guide de moins en moins de dîners : ~95 % (parfait) → ~72 % → ~49 % → ~29 % (rude) ; les taps baissent d'un tiers
+- les manques des repas montent d'environ 40 % aux niveaux 2–3 : le frais de la semaine (banane du petit-déjeuner, œufs du midi, pommes et yaourts du goûter) — ce que le drive change, que le grignotage mange, qui pourrit. La banane manque déjà au petit-déjeuner dans le monde parfait, une quinzaine de fois par trimestre
+- **la croyance se dégrade peu sous le chaos** (écart moyen +5 à 10 %) **parce qu'elle est déjà fausse dans le monde parfait** : deux denrées du fond sur trois à une unité ou plus. Le chaos n'est pas la cause principale ; l'app n'entend pas ce qui se passe
+- « croit à tort » (la liste ne rachète pas ce qui manque) +40 à 60 % ; « oublie » (elle rachète ce qui est là) +35 % au niveau rude — achats hors liste, formats du drive
+- **l'app ne se remet pas seule d'un trou** : l'écart au retour et une semaine après est le même, « croit à tort » monte même
+- le gaspillage monte de 70 % du parfait au rude ; **dans le monde parfait déjà**, l'essentiel vient du fond qui tient longtemps (carottes, pommes de terre, échalotes, oignons rouges) : le plancher remonte plus que ce que le foyer mange avant la fin de la fenêtre — l'échalote, un filet à peine entamé, jeté à six semaines, racheté, rejeté
+- restes fantômes et invisibles à peu près constants d'un niveau à l'autre, surtout « Sortir du congélo »
+
+**Trouvé dans le monde parfait** (les manques réels lus un par un) :
+- [x] le cercle du non chiffré — la courge, le sachet d'épinards : « rien à acheter » des semaines durant (T205)
+- [ ] **les œufs de l'omelette du midi** (T116, hors app) : une quinzaine de midis par trimestre ; l'app croit quatre boîtes quand il reste deux œufs, et ne les remet pas sur la liste. Soit l'app débite les œufs les midis où son propre modèle ne voit pas de reste au frigo, soit un geste « Midi : omelette »
+- [ ] **pas de « je n'en ai pas » là où l'on découvre le manque** — la carte du soir. La correction existe (T139), au garde-manger ; la même carte revient chaque jour
+- [ ] **« Sortir du congélo » ne déplace pas le lot** (le geste est noté, le lot reste au congélo) : un changement d'avis après décongélation laisse au frigo une boîte qui tourne en deux jours, et l'app un repas congelé pour des mois
+- [ ] **le plancher qui jette** : le journal sait ce qui a pourri ; un plancher qui jette deux fois de suite pourrait se proposer plus bas, ou l'app proposer le plat qui finit le filet
+
+**Reste ouvert, côté simulation** :
+- [ ] le foyer simulé ne corrige jamais l'app (ni « je n'en ai plus », ni relevé) : un taux de correction au moment du manque mesurerait ce que vaut le geste
+- [ ] il ne mange jamais une carotte hors recette (crudités, goûter) : le gaspillage du bac est un plafond
+- [ ] poids de pièce : le harnais et l'app divergent encore (carotte, oignon, poireau)
+- [ ] revue Codex : la consommation hors app reste propre (au gramme) ; les accidents se chevauchent moins qu'en vrai ; les taux sont des ordres de grandeur, à recaler sur l'usage réel (la sauvegarde T203 en donne le journal, après les fêtes)
+
 ## T207 — « Je n'en ai plus », là où on découvre le manque
 
 Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : la carte du soir disait « rien à acheter » devant un bac vide, et revenait le lendemain à l'identique. La correction existait (T139), au garde-manger, trois écrans plus loin ; c'est devant le placard ouvert, la carte de 15 h ou la fiche sous les yeux, qu'on voit qu'il n'y en a plus.
