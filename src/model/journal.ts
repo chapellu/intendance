@@ -116,7 +116,10 @@ export interface EvtCuisine extends Commun {
   sortie?: "suivie" | "autre";
   /**
    * T142 — une ration de routine (petit-déjeuner, goûter), fabriquée par le
-   * rejeu et jamais écrite en base. Elle retire du placard sans compter comme
+   * rejeu et jamais écrite en base. T206 — SAUF le midi sans reste : il dépend
+   * du frigo de CE jour-là, que le rejeu ne connaît pas ; il est donc écrit
+   * une fois, après le déjeuner (`db/routines.ts`), et ne marque pas le
+   * créneau comme cuisiné (`dejaCuisine`, `useCuisines`, le report). Elle retire du placard sans compter comme
    * un doute : une ration connue n'est pas une incertitude.
    */
   routine?: true;

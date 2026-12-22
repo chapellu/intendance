@@ -47,7 +47,6 @@ recipe:
     - {id: pate-a-pizza, name: pâte à pizza, qty: 1, unit: pâte, from_accepts: true}
     - {id: poelee-legumes-verts, name: "poêlée de légumes — sublime au fenouil, dit l'autrice", qty: 1200, unit: g, from_accepts: true}
     - {id: olives-noires, name: olives noires, qty: 7, unit: pièce}
-    - {id: anchois, name: filets d'anchois, qty: 6, unit: pièce}
     - {id: origan, name: origan séché, qty: 1, unit: c. à c.}
     - {id: thym-frais, name: "thym frais, facultatif", qty: 1, unit: petit bouquet, optional: true}
 
@@ -76,8 +75,8 @@ recipe:
       needs: []
       time_min: 6
     - id: garnir-pissaladiere
-      uses: [poelee-legumes-verts, olives-noires, anchois, origan, thym-frais]
-      action: "Déposer la poêlée ENCORE CHAUDE mais non brûlante sur la pâte, ajouter olives et anchois en rosace, puis saupoudrer d'origan et de thym"
+      uses: [poelee-legumes-verts, olives-noires, origan, thym-frais]
+      action: "Déposer la poêlée ENCORE CHAUDE mais non brûlante sur la pâte, ajouter les olives en rosace, puis saupoudrer d'origan et de thym"
       needs: []
       time_min: 4
     - id: relever-pissaladiere

@@ -336,7 +336,8 @@ export function useCuisines(debut: string, fin: string): ReadonlySet<string> | u
     if (!debut) return new Set<string>();
     const evts = await base.evenements.where("jour").between(debut, fin, true, true).toArray();
     return new Set(
-      evts.filter((e) => e.sorte === "cuisine" && !e.horsCreneau).map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
+      // T206 — la ration du midi sans reste ne marque pas le créneau cuisiné.
+      evts.filter((e) => e.sorte === "cuisine" && !e.horsCreneau && !e.routine).map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
     );
   }, [debut, fin]);
 }

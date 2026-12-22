@@ -34,7 +34,7 @@ recipe:
 
   ingredients:
     - {id: kasha, name: kasha, qty: 85, unit: g}
-    - {id: petits-pois, name: petits pois surgelés, qty: 50, unit: g}
+    - {id: petits-pois-surgeles, name: petits pois surgelés, qty: 50, unit: g}
     - {id: eau, name: eau bouillante, qty: 200, unit: ml}
     - {id: chevre-demi-sec, name: fromage de chèvre demi-sec, qty: 50, unit: g}
     - {id: ciboulette, name: ciboulette, qty: 1, unit: petit bouquet}
@@ -49,7 +49,7 @@ recipe:
 
   steps:
     - id: cuire-kasha
-      uses: [kasha, petits-pois, eau, sel]
+      uses: [kasha, petits-pois-surgeles, eau, sel]
       action: "Mettre kasha et petits pois dans une petite casserole avec l'eau bouillante et un peu de sel, puis cuire à feu doux environ 8 min en mélangeant SOUVENT"
       astuce: "La préparation boit vite toute son eau : sans remuer, elle attache."
       needs: [simmer]

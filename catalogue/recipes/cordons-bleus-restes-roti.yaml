@@ -48,7 +48,7 @@ recipe:
   ingredients:
     - {id: roti-cuit, name: "reste de rôti de porc cuit (ou de poulet, de veau), 120 à 160 g", qty: 140, unit: g, from_accepts: true}
     - {id: jambon, name: tranches de jambon cuit, qty: 4, unit: tranche}
-    - {id: cantal, name: "cantal, comté, tomme de Savoie ou reblochon", qty: 160, unit: g, subs: [{id: tomme-savoie, name: "tomme de Savoie", ratio: 1.0}]}
+    - {id: comte, name: "comté, tomme de Savoie ou reblochon", qty: 160, unit: g, subs: [{id: tomme-savoie, name: "tomme de Savoie", ratio: 1.0}]}
     - {id: biscottes, name: "biscottes complètes (blé, épeautre, sans gluten)", qty: 250, unit: g, subs: [{id: chapelure, name: "chapelure", ratio: 1.0}]}
     - {id: huile-olive, name: huile d'olive ou de tournesol désodorisée, qty: 3, unit: c. à s., subs: [{id: huile-tournesol, name: "huile de tournesol désodorisée", ratio: 1.0}]}
     - {id: oeufs, name: œufs, qty: 4, unit: pièce}
@@ -68,7 +68,7 @@ recipe:
     - id: trancher
       action: "Couper le rôti et le fromage en fines tranches"
       needs: []
-      uses: [roti-cuit, cantal]
+      uses: [roti-cuit, comte]
       time_min: 3
     - id: panure
       action: "Mixer les biscottes avec l'huile et verser dans une grande assiette plate ; fouetter les œufs dans une assiette creuse"

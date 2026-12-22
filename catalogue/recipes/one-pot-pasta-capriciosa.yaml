@@ -4,8 +4,8 @@
 #
 # « NE PAS SALER », ÉCRIT PAR L'AUTRICE DANS L'ÉTAPE. C'est la première fois que
 # le livre énonce lui-même ce que `seasoning: true` ne sait pas représenter : ce
-# plat n'a AUCUNE ligne de sel, parce que le jambon cru, les olives, les câpres
-# et la mozzarella en apportent assez pour quatre personnes. Cinq recettes
+# plat n'a AUCUNE ligne de sel, parce que le jambon cru, les olives et la
+# mozzarella en apportent assez pour quatre personnes. Cinq recettes
 # saisies portent maintenant une charge salée invisible au modèle (parmesan
 # p. 87 et p. 178, charcuterie p. 177, beurre demi-sel p. 181) ; celle-ci est la
 # seule où l'ouvrage l'écrit noir sur blanc, et donc la meilleure preuve que
@@ -52,7 +52,6 @@ recipe:
     - {id: tomates-cerises, name: tomates cerise, qty: 300, unit: g}
     - {id: olives-noires, name: olives noires, qty: 15, unit: pièce}
     - {id: basilic, name: feuilles de basilic, qty: 35, unit: pièce}
-    - {id: capres, name: câpres, qty: 2, unit: c. à s.}
     - {id: mozzarella, name: mozzarella, qty: 300, unit: g}
     - {id: eau, name: eau froide, qty: 70, unit: cl}
     # AUCUNE LIGNE DE SEL, ET C'EST LA RECETTE : voir l'en-tête de ce fichier.
@@ -76,10 +75,10 @@ recipe:
       parallel_with: revenir
       kid: {age_min_months: 30, task: "couper les tomates cerise en deux au couteau à bout rond"}
     - id: assembler
-      action: "Hors du feu, jeter les pâtes sur les oignons dorés, ajouter tomates, basilic, ail, olives et câpres, verser l'eau froide et remettre sur feu moyen à couvert"
-      astuce: "SANS SALER : les câpres, les olives et le jambon salent déjà, et l'eau va réduire entièrement."
+      action: "Hors du feu, jeter les pâtes sur les oignons dorés, ajouter tomates, basilic, ail et olives, verser l'eau froide et remettre sur feu moyen à couvert"
+      astuce: "SANS SALER : les olives et le jambon salent déjà, et l'eau va réduire entièrement."
       needs: []
-      uses: [pates, tomates-cerises, basilic, ail, olives-noires, capres, eau]
+      uses: [pates, tomates-cerises, basilic, ail, olives-noires, eau]
       time_min: 3
     - id: cuire
       action: "Dès que l'eau bout, compter 10 minutes de cuisson en mélangeant de temps en temps pour que le fond n'accroche pas"
@@ -102,7 +101,7 @@ recipe:
       attente_min: 10
       attente_raison: "repos"
   # PAS DE PRÉLÈVEMENT BÉBÉ : tout cuit ensemble dans le même liquide dès la
-  # troisième étape — pâtes, jambon cru, olives, câpres — et il n'existe aucun
+  # troisième étape — pâtes, jambon cru, olives — et il n'existe aucun
   # instant où quoi que ce soit soit nature. Cas identique au pot-au-feu p. 182,
   # avec cette différence que le sel n'est nulle part et vient entièrement des
   # ingrédients. Le résultat est le même pour un bébé de 12 mois.
