@@ -150,7 +150,7 @@ export function phraseDesPoses(v: VuePoses): string {
   // Les confondre ferait dire à l'écran qu'on n'a rien décidé le soir où l'on
   // a tout fait.
   if (!v.lignes.length)
-    return v.cuisines ? "Rien à faire — tout est cuisiné." : "Rien de posé pour l’instant.";
+    return v.cuisines ? "Rien à faire — tout est cuisiné." : "Rien de prévu pour l’instant.";
   const bouts = [`${v.repas} repas`];
   for (const e of v.extras) bouts.push(`${e.n} ${e.label}${e.n > 1 ? "s" : ""}`);
   return bouts.join(" · ");

@@ -79,7 +79,7 @@ test("l’agenda de la semaine ne s’affiche nulle part — T88", async ({ page
   // restent absents. « Recettes » (T81, 16/10) non plus n'est pas un
   // calendrier : c'est le répertoire, qui n'a ni jour ni créneau à montrer.
   const sousnav = page.locator(".co-sousnav a");
-  await expect(sousnav).toHaveText(["Proposer", "Posés", "Stock", "Courses", "Recettes"]);
+  await expect(sousnav).toHaveText(["Repas", "Prévus", "Stock", "Courses", "Recettes"]);
   await expect(sousnav.filter({ hasText: "La semaine" })).toHaveCount(0);
   await expect(sousnav.filter({ hasText: "Aujourd’hui" })).toHaveCount(0);
 });
@@ -106,7 +106,7 @@ test("le rail avance d’un pas à la fois et se termine sur une fin", async ({ 
   for (let n = 0; n < 3; n += 1) await poserLePas(page);
 
   await expect(page.getByText("C’est prévu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("les 3 repas sont posés")).toBeVisible();
+  await expect(page.getByText("les 3 repas sont prévus")).toBeVisible();
   await expect(page.getByRole("link", { name: "Voir la liste" })).toBeVisible();
 });
 
@@ -153,7 +153,7 @@ test("un créneau vide ne réclame rien dans la semaine — T51", async ({ page 
   // Les cases vides existent, elles sont nombreuses, et aucune ne dit « à
   // poser » : le vide est redevenu une décision pas encore prise.
   await expect(page.locator(".co-slot.libre").first()).toBeVisible();
-  await expect(page.getByText("à poser")).toHaveCount(0);
+  await expect(page.getByText("à prévoir")).toHaveCount(0);
 });
 
 test("une passe que la semaine a dépassée ne ferme pas la cuisine", async ({ page }) => {
@@ -178,7 +178,7 @@ test("une passe que la semaine a dépassée ne ferme pas la cuisine", async ({ p
   await page.reload();
   await attendreLApp(page);
 
-  await expect(page.getByText("Ce créneau n’est plus là")).toHaveCount(0);
+  await expect(page.getByText("Ce repas n’est plus là")).toHaveCount(0);
   // Pas d'agenda non plus : l'impasse renvoyait sur la semaine, que T88 cache.
   await expect(page.locator(".co-slots")).toHaveCount(0);
   // Et on peut relancer une passe, ce qui est tout ce qu'on demandait.

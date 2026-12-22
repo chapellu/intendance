@@ -155,7 +155,7 @@ function Contenu({
         <div className="co-note" style={{ marginBottom: "var(--space-2)" }}>
           {jour.nom} {c.label}
           {c.emporte ? " · doit voyager" : ""} — les trois chiffres du haut bougent à mesure que
-          vous posez.
+          vous choisissez.
         </div>
 
         <div style={{ display: "flex", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
@@ -242,7 +242,7 @@ function Contenu({
             <Jouable key={carte.plat.id} carte={carte} creneau={creneau} jouer={jouer} />
           ))
         ) : (
-          <div className="co-vide">Plus de cartes pour ce créneau.</div>
+          <div className="co-vide">Plus de cartes pour ce repas.</div>
         )}
       </Corps>
     </>

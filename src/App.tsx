@@ -167,7 +167,7 @@ const Panne = ({ message }: { message: string }) => (
  */
 const HorsSemaine = ({ jour, repas }: { jour: string; repas: string }) => (
   <Corps plat>
-    <div className="co-h">Ce créneau n’est plus là</div>
+    <div className="co-h">Ce repas n’est plus là</div>
     <p className="co-note">
       Le {repas} du {jour} est {JOURS_VISIBLES ? "sorti de la semaine affichée" : "passé"}. La
       décision qu’il portait n’est pas perdue&nbsp;: elle attend son tour, rangée sous son jour.

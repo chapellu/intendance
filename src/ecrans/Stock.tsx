@@ -635,7 +635,7 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
         <div className="nom">Pour les soirs sans temps</div>
         <div className="co-note">{vue.secours}</div>
         {vue.sous ? (
-          <div className="geste">En dessous du minimum : « Proposer » met en avant les plats qui le refont.</div>
+          <div className="geste">En dessous du minimum : « Repas » met en avant les plats qui le refont.</div>
         ) : null}
         {/* T38 — ce qui prend la place se NOMME. « Ça ne paie plus rien » sans
             raison est un silence, pas une explication. */}

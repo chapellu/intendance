@@ -62,7 +62,7 @@ describe("la phrase d'accueil compte des emplacements, pas des cultures", () => 
     // lignes de catalogue : cinq cellules, pas trente-deux verdicts.
     const vues = vueDeLaTerrasse(LE_24_SEPTEMBRE);
     const ouvertes = vues.filter((v) => v.ouvertes > 0).length;
-    expect(entree(vues)).toBe(`${ouvertes} cellules peuvent recevoir quelque chose aujourd'hui.`);
+    expect(entree(vues)).toBe(`${ouvertes} emplacements peuvent recevoir quelque chose aujourd'hui.`);
   });
 
   test("zéro se dit en toutes lettres, jamais « 0 cellules »", () => {

@@ -239,14 +239,14 @@ export function verdict(c: Cellule, cu: Culture, aujourdhui: Date): Verdict {
     if (place && cu.cycleJours <= place.jours && cu.hauteurCm < place.hauteurMin) {
       raisons.push({
         axe: "intervalle",
-        texte: `${quoi} ${tenue.length > 1 ? "ne prennent" : "ne prend"} toute la cellule que dans ${place.jours} jours : son cycle en demande ${cu.cycleJours}, elle a le temps.`,
+        texte: `${quoi} ${tenue.length > 1 ? "ne prennent" : "ne prend"} tout l'emplacement que dans ${place.jours} jours : son cycle en demande ${cu.cycleJours}, elle a le temps.`,
       });
     } else {
       const tropTard = mmjj(finDate) > cu.fenetre.au && ouverte;
       if (tropTard)
         raisons.push({
           axe: "agir",
-          texte: `${quoi} ${tenue.length > 1 ? "tiennent" : "tient"} la cellule jusqu'au ${enFrancais(finDate)}, la fenêtre ferme le ${jolieFenetre(cu.fenetre.au)} : c'est l'un ou l'autre.`,
+          texte: `${quoi} ${tenue.length > 1 ? "tiennent" : "tient"} l'emplacement jusqu'au ${enFrancais(finDate)}, la fenêtre ferme le ${jolieFenetre(cu.fenetre.au)} : c'est l'un ou l'autre.`,
         });
       else
         raisons.push({
@@ -366,7 +366,7 @@ export function verdict(c: Cellule, cu: Culture, aujourdhui: Date): Verdict {
   if (invitees.length)
     raisons.push({
       axe: "intervalle",
-      texte: `Elle ne prend toute la cellule qu'au bout de ${cu.emprisePleineJours} jours : ${liste(invitees.map((f) => `${f.nom.toLowerCase()} (${f.cycleJours} j)`))} y ${invitees.length > 1 ? "tiennent" : "tient"} en attendant.`,
+      texte: `Elle ne prend tout l'emplacement qu'au bout de ${cu.emprisePleineJours} jours : ${liste(invitees.map((f) => `${f.nom.toLowerCase()} (${f.cycleJours} j)`))} y ${invitees.length > 1 ? "tiennent" : "tient"} en attendant.`,
     });
 
   return { culture: cu, statut: statutDe(raisons), bande, forme, confiance, raisons };

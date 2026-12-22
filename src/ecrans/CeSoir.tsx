@@ -288,7 +288,7 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
             <div className="co-soir pose">
               <div className="tete">
                 <span className="nom">{platPose.titre}</span>
-                <span className="meta">posé</span>
+                <span className="meta">prévu</span>
               </div>
               <div className="pied">
                 <Bouton variante="primaire" large onClick={() => aller({ ecran: "cuisiner", creneau })}>

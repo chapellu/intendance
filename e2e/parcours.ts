@@ -42,7 +42,7 @@ export async function poserUnPlat(
   await page.locator(".co-slot.libre").first().locator("button.resume").click();
   // On désigne la case par le fait qu'elle est OUVERTE, pas par son texte : son
   // texte est précisément ce qu'on va changer.
-  await page.locator(".co-slot.ouvert").getByRole("link", { name: "poser un plat" }).click();
+  await page.locator(".co-slot.ouvert").getByRole("link", { name: "prévoir un plat" }).click();
 
   await repondreAuxQuestions(page);
 

@@ -74,7 +74,7 @@ export function resumer(s: Pick<Sauvegarde, "tables">): string[] {
   const lignes: [number, string, string][] = [
     [n("evenements"), "geste du journal", "gestes du journal"],
     [n("stock"), "lot au stock", "lots au stock"],
-    [n("creneaux"), "plat posé", "plats posés"],
+    [n("creneaux"), "plat prévu", "plats prévus"],
     [n("operations"), "opération bancaire", "opérations bancaires"],
     [n("echeances") + n("enveloppes"), "ligne de budget", "lignes de budget"],
   ];

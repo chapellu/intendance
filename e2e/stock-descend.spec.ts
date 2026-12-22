@@ -182,7 +182,7 @@ test("terminer une recette journalise, et la confiance du placard se dépense", 
   // recette de la liste » —, et ces trois effets partaient jusque-là en
   // silence. Vraie quel que soit le plat tiré, y compris ceux qui ne laissent
   // rien à ranger.
-  await expect(page.getByText("quitte la liste des posés")).toBeVisible();
+  await expect(page.getByText("quitte la liste des plats prévus")).toBeVisible();
 
   // ON ATTEND QUE LA FICHE SE FERME D'ELLE-MÊME. Répondre journalise, PUIS
   // sort — et la sortie est un `history.back()` asynchrone. Naviguer sans

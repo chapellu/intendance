@@ -65,4 +65,4 @@ export const detailDuGeste = (g: GesteDuJour): string => `Pour ${g.titre} — ${
 /** Le même geste quand les jours sont cachés : le plat, sans « demain ». Un
  *  jour qu'on ne montre plus ne se nomme plus (T110) ; le plat posé, lui, se
  *  voit dans « Posés ». */
-export const detailDuGesteSansJours = (g: GesteDuJour): string => `Pour ${g.titre}, un de vos plats posés`;
+export const detailDuGesteSansJours = (g: GesteDuJour): string => `Pour ${g.titre}, un de vos plats prévus`;

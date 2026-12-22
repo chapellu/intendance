@@ -23,7 +23,7 @@ async function ouvrirLaProposition(page: import("@playwright/test").Page): Promi
   // et un localisateur écrit sur une phrase disparaît avec elle. L'état, lui,
   // existe toujours — c'est pour ça qu'il est porté jusqu'au DOM.
   await page.locator(".co-slot.libre").first().locator("button.resume").click();
-  await page.locator(".co-slot.ouvert").getByRole("link", { name: "poser un plat" }).click();
+  await page.locator(".co-slot.ouvert").getByRole("link", { name: "prévoir un plat" }).click();
   await expect(page.locator(".co-question, .co-jouable").first()).toBeVisible({ timeout: 30_000 });
 }
 

@@ -38,7 +38,7 @@ async function ouvrirPoser(page: import("@playwright/test").Page): Promise<void>
   await page.goto("/#/cuisine/semaine");
   await attendreLApp(page);
   await page.locator(".co-slot.libre").first().locator("button.resume").click();
-  await page.locator(".co-slot.ouvert").getByRole("link", { name: "poser un plat" }).click();
+  await page.locator(".co-slot.ouvert").getByRole("link", { name: "prévoir un plat" }).click();
   // L'écran ne rend RIEN tant qu'il n'a pas le journal — une main calculée sans
   // lui serait une main qu'on sait fausse. Le champ arrive avec le reste.
   await expect(page.getByLabel("chercher un plat par son nom")).toBeVisible({ timeout: 30_000 });
@@ -92,12 +92,12 @@ test("le plat cherché se pose, et il se retrouve en disant qu'il est déjà là
   // l'app ne le reproposera plus de la semaine, et sans un mot on croirait
   // qu'il a disparu du catalogue.
   await page.locator(".co-slot.libre").first().locator("button.resume").click();
-  await page.locator(".co-slot.ouvert").getByRole("link", { name: "poser un plat" }).click();
+  await page.locator(".co-slot.ouvert").getByRole("link", { name: "prévoir un plat" }).click();
   await page.getByLabel("chercher un plat par son nom").fill("gnocchi leg");
 
   const revu = page.locator(".co-jouable").first();
   await expect(revu.locator(".tete .nom")).toHaveText(PLAT);
-  await expect(revu.locator(".co-ecart")).toContainText("déjà posé");
+  await expect(revu.locator(".co-ecart")).toContainText("déjà prévu");
 
   // ET LE GESTE RESTE OFFERT — « quand même » est le mot qui tient la promesse.
   // Montrer un plat pour constater qu'on ne peut pas le poser aurait été un

@@ -174,7 +174,7 @@ describe("un dessert n'est pas un repas", () => {
     // « 0 repas » est exact et décourageant ; la phrase doit dire que l'écran
     // se remplira, pas constater un échec.
     expect(vue().lignes).toHaveLength(0);
-    expect(phraseDesPoses(vue())).toBe("Rien de posé pour l’instant.");
+    expect(phraseDesPoses(vue())).toBe("Rien de prévu pour l’instant.");
   });
 });
 
@@ -239,7 +239,7 @@ describe("T100 — ce qui est cuisiné quitte la liste", () => {
 
 describe("les deux façons d'être vide", () => {
   test("une liste jamais remplie invite à poser", () => {
-    expect(phraseDesPoses(vue())).toBe("Rien de posé pour l’instant.");
+    expect(phraseDesPoses(vue())).toBe("Rien de prévu pour l’instant.");
   });
 
   test("une liste vidée par la cuisine ferme la journée", () => {

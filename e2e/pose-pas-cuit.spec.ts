@@ -43,7 +43,7 @@ test("trois plats posés par « Proposer », aucun cuit : le cockpit n'annonce a
   // trente secondes : un écran qu'on n'affichait plus. La fin de la passe,
   // elle, ne se montre qu'une fois le renvoi fait — rien ne reste en vol.
   await expect(page.getByText("C’est prévu")).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("les 3 repas sont posés")).toBeVisible();
+  await expect(page.getByText("les 3 repas sont prévus")).toBeVisible();
 
   await page.goto("/#/cuisine/poses");
   await attendreLApp(page);

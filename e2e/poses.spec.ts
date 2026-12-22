@@ -23,7 +23,7 @@ test("les plats posés se relisent depuis un onglet, sans grille ni agenda", asy
   // contenu était déjà juste, il n'avait pas de porte.
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
-  await page.getByRole("link", { name: "Posés" }).click();
+  await page.getByRole("link", { name: "Prévus" }).click();
 
   await expect(page.locator(".co-lot").filter({ hasText: un })).toBeVisible();
   await expect(page.locator(".co-lot").filter({ hasText: deux })).toBeVisible();
@@ -54,7 +54,7 @@ test("un dessert se compte à part d'un repas", async ({ page }) => {
 
   // La sortie vers « Proposer » est sur l'écran : relire ses choix et en
   // ajouter un sont le même geste, à une seconde d'intervalle.
-  await page.getByRole("link", { name: "Poser un plat de plus" }).click();
+  await page.getByRole("link", { name: "Prévoir un plat de plus" }).click();
   await expect(page.getByText("Combien de repas ?")).toBeVisible();
 });
 
@@ -103,7 +103,7 @@ test("un plat de plus s'ajoute aux posés, il ne les remplace pas", async ({ pag
   // Le geste tel qu'il se fait : le bouton du bas de « Posés ».
   // UNE PASSE FINIE NE BARRE PLUS LA PORTE (T217) : revenu plus tard, on tombe
   // sur « Combien de repas ? », pas sur le bilan de la passe d'avant.
-  await page.getByRole("link", { name: "Poser un plat de plus" }).dispatchEvent("click");
+  await page.getByRole("link", { name: "Prévoir un plat de plus" }).dispatchEvent("click");
   await expect(page.getByText("Combien de repas ?")).toBeVisible();
   await expect(page.getByText("C’est prévu")).toHaveCount(0);
 
@@ -146,7 +146,7 @@ test("un plat posé hier est encore là ce matin", async ({ page }) => {
     .filter({ hasText: un })
     .getByRole("link", { name: "Voir la recette" })
     .click();
-  await expect(page.getByText("Ce créneau n’est plus là")).toHaveCount(0);
+  await expect(page.getByText("Ce repas n’est plus là")).toHaveCount(0);
   await expect(page.getByText(un, { exact: false }).first()).toBeVisible();
 });
 
@@ -180,7 +180,7 @@ test("« j’ai fini » est le seul geste qui vide la liste", async ({ page }) =
   await page.getByRole("button", { name: "J’ai fini — tout effacer" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Oui, j’ai fini" }).dispatchEvent("click");
   await expect(page.locator(".co-lot")).toHaveCount(0);
-  await expect(page.getByText("Rien de posé pour l’instant.")).toBeVisible();
+  await expect(page.getByText("Rien de prévu pour l’instant.")).toBeVisible();
 
   // ET ÇA TIENT AU RECHARGEMENT : la base est vide, pas seulement l'écran.
   await page.reload();

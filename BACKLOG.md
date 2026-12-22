@@ -7034,6 +7034,13 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 Reste, dans l'ordre :
 - [ ] Courses, puis Stock, Cuisiner et le budget, écran par écran, à mesure que les branches ouvertes rentrent
 - [ ] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre
-- [ ] Les mots : « Posés », « passe », « fil », « facettes », « cellules »
 - [ ] Le même plat proposé à midi et le soir
 - [ ] Une échelle de textes : 27 tailles aujourd'hui
+
+## T218 — Les mots de l'écran
+
+Accordé le 22/12. L'écran parle comme on parle à table ; le code garde ses noms (`poser`, `Fil`, `creneau`, `cellule`).
+
+- [x] « Proposer » → « Repas » ; « Posés » → « Prévus », et poser → prévoir partout
+- [x] « facettes » → « rubriques » ; « cellule » → « emplacement » ; « créneau » et « passe » → « repas »
+- [x] Gardés : « Cockpit », « fournée », « lot »

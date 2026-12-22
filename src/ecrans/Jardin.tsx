@@ -49,7 +49,7 @@ export function Jardin() {
 
   return (
     <Corps plat>
-      <div className="co-kicker accent">Facette jardin</div>
+      <div className="co-kicker accent">Jardin</div>
       <div className="co-h" style={{ margin: "var(--space-1) 0 0" }}>
         La terrasse
       </div>

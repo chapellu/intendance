@@ -79,8 +79,8 @@ const SOUS_NAV_JOURS: { route: Route; nom: string }[] = [
  * cuisine sur une liste vide tant qu'on n'a rien décidé.
  */
 const SOUS_NAV_STOCK: { route: Route; nom: string }[] = [
-  { route: { ecran: "fil" }, nom: "Proposer" },
-  { route: { ecran: "poses" }, nom: "Posés" },
+  { route: { ecran: "fil" }, nom: "Repas" },
+  { route: { ecran: "poses" }, nom: "Prévus" },
   { route: { ecran: "stock" }, nom: "Stock" },
   { route: { ecran: "courses" }, nom: "Courses" },
   REPERTOIRE,
@@ -181,7 +181,7 @@ export function Coquille({
 
       <MiseAJour />
 
-      <nav className="co-barre" aria-label="Facettes">
+      <nav className="co-barre" aria-label="Rubriques">
         <Facette
           nom="Cockpit"
           couleur="var(--color-neutral-500)"
