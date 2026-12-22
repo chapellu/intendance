@@ -80,6 +80,21 @@ self.addEventListener("notificationclick", (e) => {
   );
 });
 
+// CE QUI N'EST PAS DE L'APP, SUR LE MÊME HÔTE : le réseau seul, jamais ce worker.
+// Tout chemin routé ailleurs que vers nginx (`k8s/httproute-*.yaml`) doit être
+// ici — sinon une navigation y reçoit la page d'accueil, sans un mot d'erreur.
+const AU_RESEAU = [
+  // T179 — servi derrière une clé (en-tête) ; la copie vit dans la base.
+  "/prive",
+  // T216 — la boîte aux lettres répond en direct, derrière la même clé.
+  "/api",
+  // T219 — le connecteur de Claude. `/oauth/authorize` est une PAGE, ouverte par
+  // claude.ai : le worker y répondait par l'app, et la clé ne se demandait pas.
+  "/oauth",
+  "/mcp",
+  "/.well-known",
+];
+
 self.addEventListener("fetch", (e) => {
   const requete = e.request;
   if (requete.method !== "GET") return;
@@ -90,13 +105,7 @@ self.addEventListener("fetch", (e) => {
   // où elle le ferait, la laisser passer est le bon comportement par défaut.
   if (url.origin !== self.location.origin) return;
 
-  // T179 — `/prive/` N'EST PAS DU BUILD, et il ne se garde pas : il est servi
-  // derrière une clé (en-tête), et la copie vit dans la base. Le réseau seul.
-  if (url.pathname.startsWith("/prive/")) return;
-  // T216 — `/api/` non plus : la boîte aux lettres répond en direct, derrière
-  // la même clé. La laisser au worker la ferait passer par sa logique de cache,
-  // et une page d'accueil servie à la place d'un JSON se lirait « illisible ».
-  if (url.pathname.startsWith("/api/")) return;
+  if (AU_RESEAU.some((c) => url.pathname === c || url.pathname.startsWith(`${c}/`))) return;
   if (url.pathname.startsWith("/ocr/")) return e.respondWith(servirOcr(url.pathname, requete));
   e.respondWith(servir(requete.mode === "navigate" ? "/index.html" : url.pathname, requete));
 });
