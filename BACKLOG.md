@@ -7074,3 +7074,15 @@ Demandé le 19/12 : la simulation se confirmait elle-même — foyer parfait, re
 - [ ] il ne mange jamais une carotte hors recette (crudités, goûter) : le gaspillage du bac est un plafond
 - [ ] poids de pièce : le harnais et l'app divergent encore (carotte, oignon, poireau)
 - [ ] revue Codex : la consommation hors app reste propre (au gramme) ; les accidents se chevauchent moins qu'en vrai ; les taux sont des ordres de grandeur, à recaler sur l'usage réel (la sauvegarde T203 en donne le journal, après les fêtes)
+
+## T207 — « Je n'en ai plus », là où on découvre le manque
+
+Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : la carte du soir disait « rien à acheter » devant un bac vide, et revenait le lendemain à l'identique. La correction existait (T139), au garde-manger, trois écrans plus loin ; c'est devant le placard ouvert, la carte de 15 h ou la fiche sous les yeux, qu'on voit qu'il n'y en a plus.
+
+- [x] Carte du soir : « il en manque ? » dans la pastille des achats nomme ce sur quoi la carte compte (`ceSurQuoiCompte` : l'id que la ligne prend vraiment — le remplaçant quand c'est lui —, ni l'assaisonnement que le catalogue tient pour toujours là, ni l'eau, ni les bases) ; un doigt sur une denrée écrit l'observation, la carte se recalcule sous lui et dit « il manque : … », ou sort de la main
+- [x] Fiche : « en stock », « au garde-manger », « déjà là » se touchent ; « plus du tout » (et les poids de T167 pour ce qui se pèse) ; la ligne repasse « à acheter », ou prend son remplaçant s'il est là
+- [x] `jeNenAiPlus` : la même observation que `corrigerLigne(…, 0, null)`, et l'instantané « déjà là » du créneau (`DecisionCreneau.ici`) perd l'id dans la même transaction — sans quoi la fiche disait encore « déjà là » et la liste ne le rachetait pas
+
+Reste ouvert :
+- [ ] la fiche des pâtes bolognaise montre deux puces « parmesan » : la ligne s'appelle « parmesan ou comté râpé » (id `fromage-rape`) et son remplaçant « parmesan » ; le nom court de l'original tombe sur celui du remplaçant
+- [ ] le foyer simulé ne se sert pas encore du geste (T204, côté simulation) : un taux de « je n'en ai plus » au moment du manque mesurera ce qu'il vaut
