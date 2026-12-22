@@ -319,7 +319,7 @@ async function passe(j, nRepas, ev, stats) {
   await aller("cuisine/fil");
   await attendre(".co-h, .co-question, .co-jouable, .co-vide, button:has-text('repas')", 30_000);
   // Une passe finie ou en cours reste ouverte : on la ferme pour en ouvrir une.
-  const fin = page.getByRole("button", { name: "Poser un plat de plus" });
+  const fin = page.getByRole("button", { name: "Prévoir un plat de plus" });
   if (await fin.count()) { await tap(fin); await page.waitForTimeout(500); }
   const bouton = nRepas === "courses"
     ? page.getByRole("button", { name: /^Jusqu’aux courses/ })
@@ -366,7 +366,7 @@ async function passe(j, nRepas, ev, stats) {
     if (choix >= 0 && !vus.has(lues[choix].titre)) {
       const t = lues[choix];
       vus.add(t.titre);
-      await tap(cartes.nth(choix).getByRole("button", { name: /Je fais ça|Poser|Le faire/ }).first());
+      await tap(cartes.nth(choix).getByRole("button", { name: /Je fais ça|Prévoir|Le faire/ }).first());
       poses++;
       etat.recents = [...etat.recents.slice(-10), t.titre];
       stats.poses = [...(stats.poses ?? []), `${t.titre} (${t.meta.replace(/\n/g, " ")})`];
@@ -679,7 +679,7 @@ async function journee(idx) {
   await ouvrirJour(j);
   if (idx === 0) await poserFond(j);
   const cockpit = await texte();
-  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS FACETTES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
+  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS RUBRIQUES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
   stats.cuisineFacette = (/Cuisine\n([^\n]*RÉPONDUS[^\n]*\n[^\n]*)/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ");
   const absent = ev.some((e) => e.type === "absent");
 
@@ -1020,7 +1020,7 @@ async function pauseDe15hUneFois(j, ev, stats) {
     const titre = (await tache.locator(".t").innerText()).replace(/^Ce soir :\s*/, "").trim();
     const detail = (await tache.locator(".d").innerText()).trim();
     stats.cockpitSoir = `${titre} — ${detail}`.slice(0, 250);
-    if (/^posé/.test(detail)) {
+    if (/^prévu/.test(detail)) {
       // Un plat déjà posé (souvent par un « Je lance ça » tombé sur un créneau
       // périmé) : la ligne n'a plus de bouton. Le foyer le cuisine depuis Posés.
       note(j, "pose-ancien", `le cockpit montre « ${titre} — ${detail} » sans « Je lance ça »`);
@@ -1264,7 +1264,7 @@ async function journee2(idx) {
   const t0 = Date.now();
   await ouvrirJour(j);
   const cockpit = await texte();
-  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS FACETTES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
+  stats.cockpit = (/aujourd'hui\.\n\n([\s\S]*?)\nVOS RUBRIQUES/.exec(cockpit)?.[1] ?? "").replace(/\n/g, " / ").slice(0, 250);
   const absent = ev.some((e) => e.type === "absent");
 
   pourrirLeFrais(j);

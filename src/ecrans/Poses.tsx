@@ -56,7 +56,7 @@ export function Poses() {
                  reste (articles, lots) a déjà ses écrans, et les répéter ferait
                  de celui-ci un second cockpit. */
               `${duree(vue.minutes)} de cuisine en tout.`
-            : "Les plats choisis dans « Proposer » s’afficheront ici."}
+            : "Les plats choisis dans « Repas » s’afficheront ici."}
         </Note>
       ) : null}
 
@@ -114,7 +114,7 @@ export function Poses() {
       </Section>
 
       <LienBouton variante="primaire" large href={chemin({ ecran: "fil" })}>
-        Poser un plat de plus
+        Prévoir un plat de plus
       </LienBouton>
 
       {/* LE SEUL GESTE QUI EFFACE TOUT, ET IL EST EN BAS. Ce qui est posé
@@ -127,8 +127,8 @@ export function Poses() {
           <Pile espace="s">
             <Note>
               {vue.lignes.length > 1
-                ? `Les ${vue.lignes.length} plats posés s’effacent, avec les parts réglées.`
-                : "Le plat posé s’efface, avec les parts réglées."}{" "}
+                ? `Les ${vue.lignes.length} plats prévus s’effacent, avec les parts réglées.`
+                : "Le plat prévu s’efface, avec les parts réglées."}{" "}
               Rien n’est gardé ailleurs.
             </Note>
             <Bouton

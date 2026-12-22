@@ -102,12 +102,12 @@ describe("l'avancement", () => {
   });
 
   test("le dit au singulier quand il n'y en a qu'un", () => {
-    expect(avancement(1, 1)).toBe("le repas est posé");
-    expect(avancement(3, 3)).toBe("les 3 repas sont posés");
+    expect(avancement(1, 1)).toBe("le repas est prévu");
+    expect(avancement(3, 3)).toBe("les 3 repas sont prévus");
   });
 
   test("une passe vide ne prétend rien", () => {
-    expect(avancement(0, 0)).toBe("rien à poser");
+    expect(avancement(0, 0)).toBe("rien à prévoir");
   });
 });
 
@@ -124,6 +124,6 @@ describe("l'ouverture", () => {
   });
 
   test("une semaine pleine se dit en toutes lettres", () => {
-    expect(resteAPoser(0, 3)).toContain("Tout est posé");
+    expect(resteAPoser(0, 3)).toContain("Tout est prévu");
   });
 });

@@ -258,7 +258,7 @@ function Fin({ passe, faits }: { passe: Passe; faits: number }) {
         Voir la liste
       </LienBouton>
       <LienBouton large href={chemin(JOURS_VISIBLES ? { ecran: "semaine" } : { ecran: "poses" })}>
-        {JOURS_VISIBLES ? "Voir la semaine" : "Voir les posés"}
+        {JOURS_VISIBLES ? "Voir la semaine" : "Voir les plats prévus"}
       </LienBouton>
       {/* LE MÊME GESTE QUE LE BOUTON QUI MÈNE ICI, SOUS LE MÊME NOM. « Poser un
           plat de plus » (écran « Posés ») ouvre le fil ; le fil retrouve une
@@ -268,7 +268,7 @@ function Fin({ passe, faits }: { passe: Passe; faits: number }) {
           bouton d'à côté faisait. Fermer la passe EST la façon d'en rouvrir
           une : `poserReglage(null)` rend la main à « Combien de repas ? ». */}
       <Bouton large onClick={() => void poserReglage(CLE_FIL, null).then(() => aller({ ecran: "fil" }, true))}>
-        Poser un plat de plus
+        Prévoir un plat de plus
       </Bouton>
       </Pile>
     </Corps>
@@ -383,7 +383,7 @@ function Pas({
         {/* Le nom du jour part avec le reste ; « doit voyager » reste, parce
             qu'il ne dit pas une date mais une contrainte du plat — ça se mange
             ailleurs, donc ça doit tenir dans une boîte. */}
-        {JOURS_VISIBLES ? `${jour.nom} ${c.label}` : "À poser"}
+        {JOURS_VISIBLES ? `${jour.nom} ${c.label}` : "À prévoir"}
         {c.emporte ? " · doit voyager" : ""} — {avancement(passe.creneaux.length, decides.size)}
       </div>
 
@@ -431,7 +431,7 @@ function Pas({
           <Jouable key={carte.plat.id} carte={carte} creneau={creneau} jouer={poser} />
         ))
       ) : (
-        <div className="co-vide">Plus de cartes pour ce créneau.</div>
+        <div className="co-vide">Plus de cartes pour ce repas.</div>
       )}
 
       <div className="co-pied-fil">
@@ -473,7 +473,7 @@ function Pas({
  *  jauge, pas un « précédent ». */
 function Points({ points }: { points: ReturnType<typeof pointsDuFil> }) {
   return (
-    <nav className="co-points" aria-label="Progression du fil">
+    <nav className="co-points" aria-label="Repas à prévoir">
       {points.map((p) =>
         p.creneau ? (
           <a

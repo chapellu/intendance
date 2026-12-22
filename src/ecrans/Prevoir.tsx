@@ -61,7 +61,7 @@ function Contenu({
   return (
     <Corps plat>
       <div className="co-note" style={{ marginBottom: "var(--space-3)" }}>
-        Ce qui s’enchaîne tout seul est déjà posé&nbsp;: on ne vous le demande pas. Ne
+        Ce qui s’enchaîne tout seul est déjà réglé&nbsp;: on ne vous le demande pas. Ne
         restent ici que les manques qu’aucun plat prévu ne couvre — des offres, jamais
         des reproches.
       </div>

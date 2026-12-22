@@ -101,7 +101,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         </div>
       ) : null}
 
-      <Section titre="Vos facettes">
+      <Section titre="Vos rubriques">
       {/* L'ENTRÉE, PAS « AUJOURD'HUI » EN DUR — T110 : sans les jours, la carte
           de la facette ouvrait un écran éteint. */}
       <Facette nom="Cuisine" classe="cuisine" href={chemin(ENTREE_CUISINE)} carte={vue?.cuisine} />
@@ -129,7 +129,7 @@ function carteDuJardin(): CarteFacette {
   const vues = vueDeLaTerrasse(new Date());
   const ouvertes = vues.filter((v) => v.ouvertes > 0).length;
   return {
-    etat: `${vues.length} cellules`,
+    etat: `${vues.length} emplacements`,
     resume: entreeDuJardin(vues),
     // Un zéro n'est pas un chiffre à afficher — même règle que pour la cuisine.
     chiffres: ouvertes ? [`${ouvertes} ouvertes`] : [],

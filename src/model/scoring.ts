@@ -297,8 +297,8 @@ export function comptoir(
         cle: "deja",
         texte:
           ou === slot
-            ? "c’est déjà le plat de ce créneau"
-            : `déjà posé — ${jeu.jours[autre?.jour ?? 0]?.nom ?? "cette semaine"}, ${autre?.label ?? ""}`,
+            ? "c’est déjà le plat de ce repas"
+            : `déjà prévu — ${jeu.jours[autre?.jour ?? 0]?.nom ?? "cette semaine"}, ${autre?.label ?? ""}`,
       });
     }
 

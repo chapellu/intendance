@@ -64,7 +64,7 @@ test("la carte dit qu'un plat n'a pas sa recette, sans cesser de le proposer", a
   await page.goto("/#/cuisine/semaine");
   await attendreLApp(page);
   await page.locator(".co-slot.libre").first().locator("button.resume").click();
-  await page.locator(".co-slot.ouvert").getByRole("link", { name: "poser un plat" }).click();
+  await page.locator(".co-slot.ouvert").getByRole("link", { name: "prévoir un plat" }).click();
   await repondreAuxQuestions(page);
 
   // PROPOSÉ D'ABORD : c'est la moitié de la décision, et celle que T77 avait
