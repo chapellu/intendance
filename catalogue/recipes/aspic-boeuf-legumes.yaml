@@ -77,7 +77,7 @@ recipe:
     - id: mouler-aspic
       uses: []
       action: "Verser dans un moule à cake chemisé de papier cuisson"
-      astuce: "Ni câpres ni cornichons dans la terrine : leur acidité empêcherait la prise. Les servir à côté."
+      astuce: "Pas de cornichons dans la terrine : leur acidité empêcherait la prise. Les servir à côté."
       needs: []
       time_min: 3
     - id: prendre-au-frais

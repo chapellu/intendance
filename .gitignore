@@ -1,4 +1,7 @@
-node_modules/
+# Sans barre finale : un lien symbolique nommé node_modules (le partage entre
+# copies de travail) n’est pas un dossier, et « node_modules/ » le laissait
+# passer — il est entré au dépôt avec T198.
+node_modules
 dist/
 
 # Playwright : rapports et traces d'un passage, jamais du code.

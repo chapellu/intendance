@@ -31,6 +31,7 @@ import { gesteDuJour } from "./aujourdhui.vue";
 import { lignesDuJour, type LigneDuJour } from "./repas.vue";
 import { typeDuGeste, vueDuCockpit, type CarteFacette, type Tache, type VueCockpit } from "./cockpit.vue";
 import { entree as entreeDuJardin, vueDeLaTerrasse } from "./jardin.vue";
+import { Sauvegarde } from "./Sauvegarde";
 
 /**
  * La vue du cockpit, montée sur la base.
@@ -157,6 +158,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         </span>
       </div>
 
+      <Sauvegarde />
     </Corps>
   );
 }
