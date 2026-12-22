@@ -1,0 +1,23 @@
+# T214 — `/api/boite/…` exige la clé d'appareil, comme `/prive/`.
+#
+# `sanitize: false`, À LA DIFFÉRENCE DE `/prive/`. Là, nginx n'a rien à faire de
+# la clé et la passerelle l'arrête. Ici le serveur la REVÉRIFIE (`serveur/src/
+# api.ts`) : sans ce second contrôle, n'importe quel pod du cluster parlerait à
+# la boîte sans clé — la passerelle n'est pas le seul chemin jusqu'au Service.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: intendance-boite-api
+  namespace: intendance
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: intendance-boite-api
+  apiKeyAuth:
+    credentialRefs:
+      - name: intendance-cle
+    extractFrom:
+      - headers:
+          - x-intendance-cle
+    sanitize: false
