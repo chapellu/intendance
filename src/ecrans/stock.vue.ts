@@ -639,6 +639,8 @@ export function lots(
           l.born
               ? `cuisiné ${depuis(joursDepuis(aujourdhui, l.born))}`
               : "déjà là avant la semaine",
+          // A3 — sorti du congélo : c'est cette date-là qui compte au frigo.
+          l.sortiLe && l.location !== "congelo" ? `sorti du congélo ${depuis(joursDepuis(aujourdhui, l.sortiLe))}` : "",
           entame ? `reste ${commeEnCuisine(l.reste!, l.unite)}` : "",
           l.epuise ? "mangé par la semaine" : "",
         ]

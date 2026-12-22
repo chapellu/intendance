@@ -44,7 +44,6 @@ recipe:
     - {id: chou-rave, name: chou-rave cru, qty: 150, unit: g}
     - {id: carottes, name: carottes crues, qty: 150, unit: g}
     - {id: pates, name: "pâtes complètes d'épeautre ou de blé, pesées CUITES (≈ 100 g crues)", qty: 200, unit: g}
-    - {id: capres, name: câpres, qty: 1, unit: c. à s.}
     - {id: graines-fenouil, name: "cumin ou carvi", qty: 1, unit: c. à c.}
     - {id: huile-olive, name: huile d'olive, qty: 2, unit: c. à s.}
     - {id: vinaigre-balsamique, name: vinaigre balsamique, qty: 1, unit: c. à s.}
@@ -60,7 +59,7 @@ recipe:
       needs: []
       time_min: 7
     - id: assaisonner-pasta-box
-      uses: [pates, capres, graines-fenouil, huile-olive, vinaigre-balsamique, levure-biere, ciboulette, sel, poivre]
+      uses: [pates, graines-fenouil, huile-olive, vinaigre-balsamique, levure-biere, ciboulette, sel, poivre]
       action: "Saler, puis mélanger tous les ingrédients et mettre au frais jusqu'au repas"
       needs: []
       time_min: 3

@@ -177,6 +177,14 @@ export interface LotStock {
    * la demande. Voir `LotInitial.dluo`.
    */
   dluo?: string;
+  /**
+   * A3 — LE SOIR OÙ LE LOT A QUITTÉ LE CONGÉLATEUR, `AAAA-MM-JJ`. Posé par
+   * « Sortir du congélo » avec `location: "frigo"`, dans la même écriture que
+   * le drapeau du geste (`db/congelo.ts`). Il change d'horloge : voir
+   * `DECONGELE_JOURS`. Même règle que `dluo` : optionnel, non indexé, sans
+   * migration.
+   */
+  sortiLe?: string;
   /** Le plat qui l'a produit, si c'est nous. */
   origine: string | null;
   /**

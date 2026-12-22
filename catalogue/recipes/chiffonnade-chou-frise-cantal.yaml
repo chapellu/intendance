@@ -4,7 +4,7 @@
 
 recipe:
   id: chiffonnade-chou-frise-cantal
-  title: Chiffonnade de chou frisé au cantal, noix et jambon cru
+  title: Chiffonnade de chou frisé au comté, noix et jambon cru
   format: salade
   lang: fr
   source:
@@ -33,7 +33,7 @@ recipe:
   ingredients:
     - {id: chou-frise, name: chou frisé de taille moyenne, qty: 0.5, unit: pièce}
     - {id: oignon-rouge, name: oignon rouge, qty: 1, unit: pièce}
-    - {id: cantal, name: cantal jeune, qty: 100, unit: g}
+    - {id: comte, name: comté jeune, qty: 100, unit: g}
     - {id: jambon-cru, name: jambon cru en tranche épaisse, qty: 100, unit: g}
     - {id: pruneaux, name: pruneaux, qty: 8, unit: pièce}
     - {id: noix, name: noix en coques, qty: 10, unit: pièce}
@@ -55,14 +55,14 @@ recipe:
       time_min: 5
       # La finesse fait tout : un chou frisé taillé épais reste coriace cru.
     - id: garniture
-      uses: [jambon-cru, cantal, pruneaux, noix]
-      action: "Recouper le jambon en lardons, le cantal en cubes, dénoyauter et couper les pruneaux aux ciseaux, casser les noix"
+      uses: [jambon-cru, comte, pruneaux, noix]
+      action: "Recouper le jambon en lardons, le comté en cubes, dénoyauter et couper les pruneaux aux ciseaux, casser les noix"
       needs: []
       time_min: 7
       kid: {age_min_months: 30, task: "ramasser les cerneaux de noix cassées"}
     - id: reunir
       uses: [oignon-rouge]
-      action: "Réunir le chou, l'oignon, le cantal, le jambon, les pruneaux et les noix dans un saladier"
+      action: "Réunir le chou, l'oignon, le comté, le jambon, les pruneaux et les noix dans un saladier"
       needs: []
       time_min: 2
     - id: assaisonner
@@ -73,7 +73,7 @@ recipe:
       time_min: 1
       seasoning_gate: true
   baby_portion:
-    take: "quelques cubes de cantal et un peu de pruneau, AVANT l'assaisonnement"
+    take: "quelques cubes de comté et un peu de pruneau, AVANT l'assaisonnement"
     prep: "écraser le pruneau à la fourchette ; ni chou cru ni noix, ni jambon"
     needs: []
     # Réserve : à 12 mois la noix entière est un risque de fausse route et le
@@ -86,4 +86,4 @@ recipe:
   plan_b:
     - drop: garniture
       saves_min: 7
-      effect: "chou, oignon et cantal seuls : ça reste une salade, mais sans le sucré-salé"
+      effect: "chou, oignon et comté seuls : ça reste une salade, mais sans le sucré-salé"

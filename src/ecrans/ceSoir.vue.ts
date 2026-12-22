@@ -206,8 +206,13 @@ export function phraseASortir(a: ASortir): string {
 
 /** La ligne « à sortir ce soir pour demain » de l'écran — deux lots au plus,
  *  comme « en attente ». */
-export const ligneASortir = (p: PropositionDuSoir): string =>
-  p.aSortir.length ? `À sortir ce soir pour demain : ${p.aSortir.slice(0, 2).map(phraseASortir).join(" · ")}.` : "";
+export function ligneASortir(p: PropositionDuSoir): string {
+  // A3 — LE GESTE FAIT, LA LIGNE LE DIT ET N'EN DEMANDE PAS UN SECOND : un
+  // lendemain se prépare avec une boîte, pas deux.
+  const sortis = p.aSortir.filter((a) => a.sorti);
+  if (sortis.length) return `Sorti ce soir pour demain : ${sortis.slice(0, 2).map(phraseASortir).join(" · ")}.`;
+  return p.aSortir.length ? `À sortir ce soir pour demain : ${p.aSortir.slice(0, 2).map(phraseASortir).join(" · ")}.` : "";
+}
 
 /** Ce qui attend, moins ce qui se sort ce soir — la ligne à côté le dit déjà. */
 export const attendSansASortir = (p: PropositionDuSoir): LotMange[] => {

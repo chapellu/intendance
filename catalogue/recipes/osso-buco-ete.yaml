@@ -44,7 +44,6 @@ recipe:
     - {id: persil, name: "persil plat, sans les tiges", qty: 0.5, unit: bouquet}
     - {id: citron, name: citron non traité (zeste et jus), qty: 1, unit: pièce}
     - {id: ail, name: ail, qty: 1, unit: gousse}
-    - {id: anchois, name: filets d'anchois à l'huile rincés, qty: 2, unit: pièce}
     - {id: sel, name: sel, qty: 2, unit: pincée, seasoning: true}
     - {id: poivre, name: poivre du moulin, qty: 1, unit: pincée, seasoning: true}
 
@@ -73,9 +72,9 @@ recipe:
       time_min: 90
       attended: false
     - id: gremolata
-      action: "Hacher finement aux ciseaux, dans un verre, le persil, le zeste du citron, l'ail et les anchois"
+      action: "Hacher finement aux ciseaux, dans un verre, le persil, le zeste du citron et l'ail"
       needs: []
-      uses: [persil, citron, ail, anchois]
+      uses: [persil, citron, ail]
       time_min: 5
       parallel_with: mijoter
     - id: finir

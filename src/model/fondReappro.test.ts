@@ -203,11 +203,13 @@ describe("T135 — le fond se consomme à la quantité, pas au paquet", () => {
     expect(rejeuDe(catalogue, "fromage-rape", gratin, 5, 4).rejeu.parIngredient.has("fromage-rape")).toBe(false);
   });
 
+  // Les haricots verts surgelés : « sachet » sans poids au fond (les champignons,
+  // l'exemple d'avant, se pèsent depuis T205).
   test("un paquet de taille inconnue garde l'heuristique de T134 (il s'ouvre, puis se finit)", () => {
-    const poelee = platDe("poelee-test", "champignons-surgeles", 300, "g");
-    expect(ctx.contenu("champignons-surgeles")).toBeNull();
-    expect(rejeuDe(catalogue, "champignons-surgeles", poelee, 1, 4).rejeu.parIngredient.get("champignons-surgeles")?.lots[0]?.etat).toBe("entame");
-    expect(rejeuDe(catalogue, "champignons-surgeles", poelee, 2, 4).rejeu.parIngredient.has("champignons-surgeles")).toBe(false);
+    const poelee = platDe("poelee-test", "haricots-verts-surgeles", 300, "g");
+    expect(ctx.contenu("haricots-verts-surgeles")).toBeNull();
+    expect(rejeuDe(catalogue, "haricots-verts-surgeles", poelee, 1, 4).rejeu.parIngredient.get("haricots-verts-surgeles")?.lots[0]?.etat).toBe("entame");
+    expect(rejeuDe(catalogue, "haricots-verts-surgeles", poelee, 2, 4).rejeu.parIngredient.has("haricots-verts-surgeles")).toBe(false);
   });
 });
 
