@@ -89,7 +89,24 @@ const METHODE_CONGELO = "congeler";
  * partout finit par ressembler à une règle, et personne ne voit qu'elle a mangé
  * les 78 valeurs du corpus.
  */
-export type SourceHorloge = "dluo" | "lot" | "type" | "congelateur" | "foyer";
+export type SourceHorloge = "dluo" | "lot" | "type" | "congelateur" | "decongele" | "foyer";
+
+/**
+ * Les jours qu'un lot sorti du congélateur tient au frigo, comptés depuis le
+ * soir où on l'a sorti — A3, après l'année simulée T204.
+ *
+ * UNE NUIT POUR DÉGELER, UN JOUR POUR LE MANGER. La règle sanitaire est « dans
+ * les 24 h après décongélation » ; sorti mardi soir, il est dégelé mercredi
+ * matin, se mange mercredi, et sort du jeu jeudi vers midi (l'âge s'arrondit
+ * au jour, comme partout dans le dépôt). Au-delà, le frigo est dur comme pour
+ * tout reste : la tâche « à jeter » le dit.
+ *
+ * L'ÂGE DEPUIS LA CUISSON NE VAUT PLUS RIEN ICI. Une bolognaise née il y a
+ * quarante jours et sortie hier n'est pas « J-40 au frigo » — elle serait
+ * périmée avant d'avoir dégelé — ni « J-0 » : elle a la vie courte d'un
+ * décongelé, quelle que soit sa naissance.
+ */
+export const DECONGELE_JOURS = 2;
 
 /** Les fenêtres que le catalogue sait donner, dérivées une fois. */
 export interface Horloges {
@@ -223,6 +240,9 @@ export interface LotInitial {
    * cette date devait coûter un formulaire, elle ne vaudrait pas son prix.
    */
   dluo?: string;
+  /** A3 — le soir où le lot a quitté le congélateur pour le frigo (« Sortir du
+   *  congélo »). Il court dès lors sur `DECONGELE_JOURS`, pas sur son âge. */
+  sortiLe?: string;
 }
 
 /** Une ligne du dépôt : un lot réel, présent avant la semaine ou produit par
@@ -247,6 +267,8 @@ export interface LigneDepot {
   congelo: boolean;
   /** La date imprimée sur la boîte, quand elle est arrivée gratuitement. */
   dluo: Date | null;
+  /** A3 — sorti du congélateur ce soir-là : voir `DECONGELE_JOURS`. */
+  sortiLe: Date | null;
   /** L'identifiant du plat qui l'a produit, s'il vient de cette semaine. */
   from: string | null;
   /** L'identité du lot chez son fournisseur — la clé de base d'un lot constaté,
@@ -310,7 +332,9 @@ export class Prise {
             ? "du congélo"
             : s.ligne.location === "placard"
               ? "du placard"
-              : `du frigo (J-${s.age})`;
+              : s.ligne.sortiLe
+                ? "décongelé"
+                : `du frigo (J-${s.age})`;
         return `${s.pris == null ? s.ligne.type : fmtQte(s.pris, this.unite)} ${ou}`;
       })
       .join(" + ");
@@ -357,6 +381,7 @@ export class Depot {
         gardeFrigo: horloges.parType.get(o.type) ?? null,
         congelo: o.location === "congelo",
         dluo: o.dluo ? new Date(o.dluo) : null,
+        sortiLe: o.sortiLe ? new Date(o.sortiLe) : null,
         from: null,
         ref: o.ref ?? null,
         // Un lot non chiffré n'a pas de reste : il part en entier ou pas du
@@ -392,6 +417,7 @@ export class Depot {
       // imprimée sur une boîte achetée. Un bocal qu'on vient de faire n'en porte
       // aucune, et lui en inventer une serait le chiffre qui a l'air juste.
       dluo: null,
+      sortiLe: null,
       from: source ?? null,
       ref: null,
       reste: amount,
@@ -432,8 +458,18 @@ export class Depot {
    */
   vie(ligne: LigneDepot, date: Date): Vie | null {
     if (!ligne.born) return null;
-    const age = enJours(date, ligne.born);
     const congelo = this.auCongelo(ligne);
+
+    // A3 — SORTI DU CONGÉLATEUR, IL A LA VIE D'UN DÉCONGELÉ, et elle passe
+    // devant tout, DLUO comprise : une date imprimée sur un surgelé ne dit plus
+    // rien une fois qu'il a dégelé. L'âge se compte depuis le soir de la sortie.
+    if (ligne.sortiLe && ligne.location !== "congelo") {
+      const age = enJours(date, ligne.sortiLe);
+      const fenetre = DECONGELE_JOURS;
+      return { age, fenetre, source: "decongele", fraction: Math.min(1, age / fenetre), depasse: age > fenetre, dur: true };
+    }
+
+    const age = enJours(date, ligne.born);
 
     // L'ORDRE EST LA RÈGLE : la mesure bat le forfait, le forfait bat le défaut.
     // Une DLUO se compte depuis la naissance du lot, pas depuis aujourd'hui —

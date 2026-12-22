@@ -3,3 +3,7 @@
 # et `dist` est refabriqué par l'étage de build.
 node_modules
 dist
+# Les mêmes, pour la boîte (`serveur/Dockerfile`) : un motif sans chemin ne
+# vaut qu'à la racine du contexte.
+serveur/node_modules
+serveur/dist

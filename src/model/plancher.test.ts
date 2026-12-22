@@ -54,6 +54,7 @@ const lot = (type: string, kind: EmitKind, portions: number): LigneDepot => ({
   gardeFrigo: null,
   congelo: true,
   dluo: null,
+  sortiLe: null,
   from: null,
   ref: null,
   reste: null,

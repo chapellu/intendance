@@ -17,7 +17,7 @@ import { marque } from "./axe";
 import { articles, calculer, type LignePanier } from "./calcul";
 import { ecoulement, nom, type Ecoulable } from "./ecoulement";
 import { aEcouler, placardDuPlat } from "./gardeManger";
-import { convient, faitUnRepas, joue, ROLES, type Choix, type Jeu } from "./jeu";
+import { convient, estUneRation, faitUnRepas, joue, ROLES, type Choix, type Jeu } from "./jeu";
 import { contexte, type Rejeu } from "./journal";
 import { gamelles } from "./offres";
 import { bonusPlancher, etatDuCongelo, type Plancher } from "./plancher";
@@ -323,7 +323,9 @@ export function comptoir(
     // « chercher » depuis T80 : `offre` écarte la carte, la recherche la montre
     // avec cette phrase. On peut toujours décider de dîner d'un tian ; ce qu'on
     // ne subit plus, c'est qu'il soit PROPOSÉ comme un dîner.
-    if (cr.nature === "choisi" && !faitUnRepas(p))
+    if (estUneRation(jeu.catalogue, p.id))
+      e.push({ cle: "role", texte: "c’est une ration du foyer : l’app la compte d’office" });
+    else if (cr.nature === "choisi" && !faitUnRepas(p))
       e.push({
         cle: "role",
         texte: `c'est ${ROLES[p.role].un} ${ROLES[p.role].nom}, pas un ${repas(cr.repas)}`,

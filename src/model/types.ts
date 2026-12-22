@@ -468,6 +468,17 @@ export interface ConfigCreneaux {
   /** T142 — ce que les repas `routine` consomment chaque jour. `?` : les
    *  catalogues fabriqués à la main des tests datent d'avant. */
   routines?: Routines;
+  /** T206 — la ration du midi sans reste (`creneaux.yaml:midi_sans_reste`).
+   *  `?` : les catalogues des tests datent d'avant. */
+  midiSansReste?: MidiSansReste;
+}
+
+/** T206 — ce que le foyer mange au midi quand rien ne le couvre : une recette
+ *  du foyer, comptée après le déjeuner pour les parts non couvertes. */
+export interface MidiSansReste {
+  /** Rien ne se compte avant ce jour, `AAAA-MM-JJ`. */
+  depuis: string;
+  recette: string;
 }
 
 /** Une routine : la ration d'un jour (une recette du foyer) et ce qu'elle

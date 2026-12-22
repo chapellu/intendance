@@ -1,0 +1,120 @@
+# La boîte aux lettres (T214) — le connecteur MCP de Claude et l'API de l'app.
+# Conception : `serveur/CONCEPTION.md` ; sécurité : `serveur/SECURITE.md`.
+#
+# UNE RÉPLIQUE, `Recreate`. L'état est un fichier JSON sur un volume
+# `local-path` : deux pods qui l'écriraient ensemble se marcheraient dessus, et
+# un `RollingUpdate` en ferait démarrer un second avant d'arrêter le premier.
+# Velero sauvegarde le volume chaque nuit (`defaultVolumesToFsBackup`, voir
+# `chapellu/flagship` `k8s/backup/`).
+#
+# Le tag d'image est épinglé par le CI (`.github/workflows/image.yml`), comme
+# celui de l'app.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: intendance-boite
+  namespace: intendance
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: intendance-boite
+  namespace: intendance
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: intendance-boite
+  template:
+    metadata:
+      labels:
+        app: intendance-boite
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false
+      containers:
+        - name: boite
+          image: ghcr.io/chapellu/intendance-boite:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BOITE_URL
+              value: https://intendance.chapellu.fr
+            - name: BOITE_DONNEES
+              value: /data
+            - name: BOITE_CLES
+              value: /cles
+            - name: BOITE_CATALOGUE
+              value: /app/cuisine-data.json
+            # PAS DE `BOITE_JETON_DEV` ICI : le serveur refuserait de démarrer.
+          readinessProbe:
+            httpGet:
+              path: /sante
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /sante
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: donnees
+              mountPath: /data
+            # Le même Secret que la `SecurityPolicy` de `/prive/` : une entrée
+            # par appareil, un fichier par entrée. En lecture seule, et pour le
+            # seul groupe du conteneur.
+            - name: cles
+              mountPath: /cles
+              readOnly: true
+      volumes:
+        - name: donnees
+          persistentVolumeClaim:
+            claimName: intendance-boite
+        # PAS `optional` : sans clé, aucune connexion ne s'ouvre et l'app ne
+        # parle pas à la boîte. Mieux vaut un pod qui ne démarre pas, et se voit.
+        - name: cles
+          secret:
+            secretName: intendance-cle
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: intendance-boite
+  namespace: intendance
+spec:
+  selector:
+    app: intendance-boite
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
