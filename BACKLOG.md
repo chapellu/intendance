@@ -7183,3 +7183,11 @@ Trouvé par l'année simulée avec chaos (T204) : le « Fait » du geste posait 
 - [x] revue Codex : une vieille valeur fausse du drapeau cochait sans déplacer — corrigé
 - [x] au banc (intégré avec T206 étendu, T211 et les gestes du foyer, deux graines, mondes parfait et réaliste ; avant le correctif du pain ci-dessous) : restes fantômes 2,4 → 1,0 et 2,6 → 0,8 par semaine, invisibles 1,5 → 0,6 et 1,8 → 0,7
 - [x] le banc a aussi lu une régression : le pain du matin et les goûters de la fournée entraient dans « à sortir ce soir » comme des restes du dîner. Le geste mettait le pain de mie ENTIER au frigo, sur l'horloge d'un décongelé, et le cockpit le faisait jeter le surlendemain (21 pains jetés en un trimestre, contre 7). Ce que les routines prennent (`du_depot`) ne se sort plus la veille : la routine le prend au congélateur, une part à la fois. Relancé : restes jetés 31 → 19 (parfait) et 34 → 13 (réaliste), fantômes toujours bas
+
+## T211 — Deux puces au même nom sur la fiche
+
+Vu en relisant la fiche des pâtes bolognaise (T207) : « avec [parmesan] [parmesan] ». La ligne s'appelle « parmesan ou comté râpé » (le fromage en bloc, `fromage-rape`) et son remplaçant « parmesan » ; le nom court de l'original — ce qui précède « ou » — tombait sur celui du remplaçant. On ne savait plus laquelle on touchait, donc ce que la cuisson retirerait du stock. Le corpus en portait quatorze : la bolognaise, douze gâteaux du blog dont la « farine T110 » est du grand épeautre et que la T110 de blé remplace, et les croquettes de kasha.
+
+- [x] quand le nom court rencontre un remplaçant, l'original prend son nom du commerce — celui sous lequel le corpus le propose le plus souvent en remplaçant (« fromage râpé », « farine de grand épeautre ») —, à défaut le nom entier de la ligne (`nomDeLOriginal`) ; la phrase qui répartit (« 200 g de …, puis 175 g de … ») dit le même mot
+- [x] un test parcourt tout le corpus : aucune ligne à remplaçants n'a deux puces au même mot
+- [x] les croquettes de kasha : « petits pois surgelés » pointait sur les petits pois frais (`petits-pois`) ; la ligne prend les surgelés, que le fond tient, et les frais la remplacent

@@ -39,7 +39,7 @@ import { armer, arreter, demanderBandeau, desarmer, plateforme, promesse } from 
 import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
-import { options, repartir } from "../model/remplacants";
+import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -884,8 +884,6 @@ function Autrement({
 
 /* ─────────────────────────────────────────────────────────── les ingrédients */
 
-/** « farine T110 de blé ou de grand épeautre » → « farine T110 de blé » : la
- *  puce de l'original dit ce qu'il est, pas tout ce que la ligne accepte. */
 /** Les poids qu'on dit d'un coup d'œil sur un fond de sac. */
 const POIDS = [50, 150, 300, 500, 1000] as const;
 
@@ -893,9 +891,6 @@ const POIDS = [50, 150, 300, 500, 1000] as const;
  *  relevé ou la carte de 15 h tiennent pour là. Pas « placard » (le sel, que
  *  le catalogue tient pour toujours là), ni « base » (le dépôt la porte). */
 const LA = new Set(["en stock", "au garde-manger", "déjà là"]);
-
-const nomCourt = (nom: string): string => nom.split(/,? ou |\s—|\s\(/)[0]!.trim();
-
 
 function Ingredients({
   p,
@@ -1044,7 +1039,7 @@ function Ingredients({
                         className={`co-avec-puce${o.id === pris ? " choisi" : ""}`}
                         onClick={() => choisir(x.ref, o.id)}
                       >
-                        {o.id === x.id ? nomCourt(x.nom) : o.nom}
+                        {o.id === x.id ? nomDeLOriginal(x, jeu.catalogue.plats) : o.nom}
                       </button>
                     ))}
                   </span>
@@ -1052,7 +1047,7 @@ function Ingredients({
                 {complete ? (
                   <span className="co-complete">
                     {parts
-                      .map((pt, n) => `${n ? "puis " : ""}${Math.round(pt.qty)} g de ${pt.remplacant ? pt.remplacant.nom : nomCourt(x.nom)}`)
+                      .map((pt, n) => `${n ? "puis " : ""}${Math.round(pt.qty)} g de ${pt.remplacant ? pt.remplacant.nom : nomDeLOriginal(x, jeu.catalogue.plats)}`)
                       .join(", ")}
                   </span>
                 ) : null}
