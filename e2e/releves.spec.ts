@@ -72,6 +72,10 @@ test("un relevé PDF s'importe une fois, se classe par motif, et un relevé faux
   // celle du dessous répond de nouveau au doigt.
   await alim.locator(".bu-groupe.ouvert .bu-ligne").nth(1).click();
   await expect(page.locator(".aj-feuille")).toHaveCount(2);
+  // AFFICHÉE N'EST PAS PRÊTE : la feuille prend le focus une trame après s'être
+  // montée, et Échap avant cela ferme celle du dessous. Aucun doigt n'est aussi
+  // rapide, le CI l'a été (3 ms, PR #123).
+  await expect(page.locator(".aj-feuille:focus-within")).toHaveAccessibleName(/BOULANGERIE TEST/);
   await page.keyboard.press("Escape");
   await expect(page.locator(".aj-feuille")).toHaveCount(1);
   await expect(alim).toBeVisible();
