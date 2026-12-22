@@ -165,7 +165,12 @@ denrees:
   # écartant ce qui coûte ou ne plaît pas (céleri-rave, huile de coco) : on
   # adapte la recette plutôt que de multiplier les achats.
   - {ingredient: courge, minimum: 1, unite: pièce (butternut ou potimarron)}
-  - {ingredient: poireau, minimum: 2, jusqua: 4, unite: pièce, hebdo: true}
+  # T212 — PLUS DE POIREAUX FRAIS CHAQUE SEMAINE. L'année simulée (T204)
+  # rachetait deux à quatre poireaux par semaine pour trois à cinq dîners
+  # aux poireaux par trimestre : 3 à 5 kg jetés en treize semaines, sur
+  # toutes les graines. Les 39 lignes « poireau » du corpus prennent le
+  # sachet surgelé (`equivalences.yaml`), plus bas : sans les frais, les
+  # mêmes dîners se font, et rien ne se jette.
   - {ingredient: parmesan, minimum: 1, unite: morceau de 200 g}
   - {ingredient: sauce-tomate, minimum: 1, jusqua: 2, unite: bocal de 500 g}
   # EXPÉRIENCE (année simulée des cinq repas, 2026-11-23) — sept denrées qui

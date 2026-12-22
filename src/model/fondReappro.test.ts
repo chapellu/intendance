@@ -331,17 +331,17 @@ describe("T137 — un article du fond à garde courte se finit par son âge", ()
     expect(rejeu.finis.has("pomme-de-terre")).toBe(true);
   });
 
-  test("le frais de la semaine vieillit aussi : bananes à 8 jours et poireaux à 6 sont « sans doute finis »", () => {
+  test("le frais de la semaine vieillit aussi : bananes et poires à 8 jours sont « sans doute finies »", () => {
     const { rejeu } = rentreIlYA(8);
     expect(rejeu.finis.get("banane")).toBe(8);
-    expect(rejeu.finis.has("poireau")).toBe(true);
+    expect(rejeu.finis.has("poires")).toBe(true);
     expect(rejeu.parIngredient.has("banane")).toBe(false);
     // …et la ligne de la semaine revient : c'est tout l'objet.
-    expect(fruitsDeLaSemaine(catalogue, rejeu, 10).map((l) => l.ingredient)).toEqual(expect.arrayContaining(["banane", "poireau"]));
+    expect(fruitsDeLaSemaine(catalogue, rejeu, 10).map((l) => l.ingredient)).toEqual(expect.arrayContaining(["banane", "poires"]));
     // à 4 jours, tout est encore là
     const tot = rentreIlYA(4).rejeu;
     expect(tot.parIngredient.has("banane")).toBe(true);
-    expect(tot.parIngredient.has("poireau")).toBe(true);
+    expect(tot.parIngredient.has("poires")).toBe(true);
   });
 
   test("l'âge se compte par lot : une boîte d'œufs neuve ne ressuscite pas celle d'il y a un mois", () => {

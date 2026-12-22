@@ -133619,13 +133619,6 @@
     "unite": "pièce (butternut ou potimarron)"
    },
    {
-    "ingredient": "poireau",
-    "minimum": 2,
-    "jusqua": 4,
-    "hebdo": true,
-    "unite": "pièce"
-   },
-   {
     "ingredient": "parmesan",
     "minimum": 1,
     "jusqua": null,
