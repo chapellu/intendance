@@ -21,6 +21,7 @@ import { useCatalogue, useSemaine } from "../db/hooks";
 import { JOURS_VISIBLES } from "../nav/jours";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
+import { Bouton, LienBouton, Note, Pile, Rangee, Section } from "../ui/kit";
 import { duree, fmt } from "../ui/format";
 import { phraseDesPoses, vueDesPoses } from "./poses.vue";
 
@@ -41,13 +42,14 @@ export function Poses() {
 
   return (
     <Corps>
-      <div className="co-kicker">{phraseDesPoses(vue)}</div>
+      <Pile>
+      <Section titre={phraseDesPoses(vue)}>
       {/* MUET QUAND TOUT EST CUISINÉ : le kicker vient de le dire, et la
           phrase du dessous — « un plat cuisiné est sorti de la liste » — le
           dit encore. Trois façons d'annoncer le même vide feraient chercher
           trois informations. */}
       {vue.lignes.length || !vue.cuisines ? (
-        <div className="co-note" style={{ margin: "var(--space-1) var(--space-1) var(--space-3)" }}>
+        <Note>
           {vue.lignes.length
             ? /* LE TEMPS TOTAL EST LA SEULE AGRÉGATION QUI VAILLE ICI. « 2 h de
                  cuisine » est ce qu'on veut savoir en relisant ses choix — le
@@ -55,7 +57,7 @@ export function Poses() {
                  de celui-ci un second cockpit. */
               `${duree(vue.minutes)} de cuisine en tout.`
             : "Les plats choisis dans « Proposer » s’afficheront ici."}
-        </div>
+        </Note>
       ) : null}
 
       {/* CE QUI EST SORTI DE LA LISTE, DIT PAR LA LISTE — T100. Un plat cuisiné
@@ -65,16 +67,16 @@ export function Poses() {
           n'a plus de geste à offrir, et lui rendre des boutons rouvrirait une
           liste qu'on vient de fermer. */}
       {vue.cuisines ? (
-        <div className="co-note" style={{ margin: "0 var(--space-1) var(--space-3)" }}>
+        <Note>
           {vue.cuisines > 1
             ? `${vue.cuisines} plats cuisinés sont sortis de la liste.`
             : "Un plat cuisiné est sorti de la liste."}
-        </div>
+        </Note>
       ) : null}
 
       {vue.lignes.map(({ slot: s, jour }) => (
         <div key={s.id} className="co-lot">
-          <span style={{ flex: 1 }}>
+          <span className="corps">
             <div className="nom">{s.plat!.titre}</div>
             <div className="ou">
               {/* LE LABEL DU CRÉNEAU EN PREMIER, parce que c'est lui qui
@@ -85,39 +87,20 @@ export function Poses() {
               {s.partsRegle ? ` · ${fmt(s.parts)} parts` : ""}
               {s.emporte ? " · en gamelle" : ""}
             </div>
-            {s.souci ? <div className="ou" style={{ fontWeight: 700 }}>{s.souci}</div> : null}
-            <div style={{ display: "flex", gap: "var(--space-1)", marginTop: 4 }}>
-              {/* « VOIR LA RECETTE » EST LE GESTE QU'ON VENAIT CHERCHER : on
-                  relit ses choix pour savoir ce qu'on a décidé de cuisiner. */}
-              <a
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                href={chemin({ ecran: "cuisiner", creneau: s.creneau })}
-              >
-                Voir la recette
-              </a>
-              {/* Et « changer » ferme la boucle du même retour : l'un des trois
-                  plats n'était pas celui qu'on croyait avoir pris. */}
-              <a
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                href={chemin({ ecran: "poser", creneau: s.creneau })}
-              >
+            {s.souci ? <div className="ou st-presse">{s.souci}</div> : null}
+            {/* « VOIR LA RECETTE » EST LE GESTE QU'ON VENAIT CHERCHER : on relit
+                ses choix pour savoir ce qu'on a décidé de cuisiner. « Changer »
+                mène à la main ; « Retirer » dit qu'on ne veut plus rien, sans
+                attendre minuit. */}
+            <Rangee>
+              <LienBouton href={chemin({ ecran: "cuisiner", creneau: s.creneau })}>Voir la recette</LienBouton>
+              <LienBouton variante="discret" href={chemin({ ecran: "poser", creneau: s.creneau })}>
                 Changer
-              </a>
-              {/* RETIRER EST LE « J'AI FINI » D'UNE SEULE LIGNE. « Changer »
-                  mène à la main et suppose qu'on veut autre chose à la place ;
-                  ici on ne veut plus rien, et jusqu'au 23/09 la seule façon de
-                  le dire était d'attendre minuit — ce qui n'est plus une façon
-                  de le dire. */}
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void oublierCreneau(s.i)}
-              >
+              </LienBouton>
+              <Bouton variante="discret" onClick={() => void oublierCreneau(s.i)}>
                 Retirer
-              </button>
-            </div>
+              </Bouton>
+            </Rangee>
           </span>
           <span>
             {/* Un plat à zéro minute n'est pas gratuit, il est déjà cuisiné :
@@ -128,13 +111,11 @@ export function Poses() {
         </div>
       ))}
 
-      <a
-        className="btn btn-primary btn-block"
-        style={{ marginTop: "var(--space-4)" }}
-        href={chemin({ ecran: "fil" })}
-      >
+      </Section>
+
+      <LienBouton variante="primaire" large href={chemin({ ecran: "fil" })}>
         Poser un plat de plus
-      </a>
+      </LienBouton>
 
       {/* LE SEUL GESTE QUI EFFACE TOUT, ET IL EST EN BAS. Ce qui est posé
           traverse maintenant les nuits (`db/report.ts`) : la liste ne se ferme
@@ -142,39 +123,35 @@ export function Poses() {
           jeter. Le mettre en tête d'écran le placerait sous le pouce avant la
           liste elle-même. */}
       {vue.lignes.length ? (
-        <div style={{ marginTop: "var(--space-6)" }}>
-          {demande ? (
-            <>
-              <div className="co-note" style={{ margin: "0 var(--space-1) var(--space-2)" }}>
-                {vue.lignes.length > 1
-                  ? `Les ${vue.lignes.length} plats posés s’effacent, avec les parts réglées.`
-                  : "Le plat posé s’efface, avec les parts réglées."}{" "}
-                Rien n’est gardé ailleurs.
-              </div>
-              <button
-                className="btn btn-primary btn-block"
-                onClick={() => {
-                  void toutOublierLesPoses();
-                  setDemande(false);
-                }}
-              >
-                Oui, j’ai fini
-              </button>
-              <button
-                className="btn btn-ghost btn-block"
-                style={{ marginTop: "var(--space-1)" }}
-                onClick={() => setDemande(false)}
-              >
-                Annuler
-              </button>
-            </>
-          ) : (
-            <button className="btn btn-ghost btn-block" onClick={() => setDemande(true)}>
-              J’ai fini — tout effacer
-            </button>
-          )}
-        </div>
+        demande ? (
+          <Pile espace="s">
+            <Note>
+              {vue.lignes.length > 1
+                ? `Les ${vue.lignes.length} plats posés s’effacent, avec les parts réglées.`
+                : "Le plat posé s’efface, avec les parts réglées."}{" "}
+              Rien n’est gardé ailleurs.
+            </Note>
+            <Bouton
+              variante="primaire"
+              large
+              onClick={() => {
+                void toutOublierLesPoses();
+                setDemande(false);
+              }}
+            >
+              Oui, j’ai fini
+            </Bouton>
+            <Bouton variante="discret" large onClick={() => setDemande(false)}>
+              Annuler
+            </Bouton>
+          </Pile>
+        ) : (
+          <Bouton variante="discret" large onClick={() => setDemande(true)}>
+            J’ai fini — tout effacer
+          </Bouton>
+        )
       ) : null}
+      </Pile>
     </Corps>
   );
 }

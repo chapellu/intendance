@@ -180,7 +180,7 @@ function Contenu({
               </button>
             </div>
 
-            <div className="co-crans" aria-hidden>
+            <div className="co-crans-parts" aria-hidden>
               {regle.map((cr) => (
                 <i key={cr.v} className={cr.ici ? "ici" : cr.foyer ? "foyer" : ""} />
               ))}

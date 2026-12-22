@@ -22,6 +22,7 @@ import { JOURS_DE_VARIETE, minuteDuJour, proposerCeSoir, type CarteDuSoir, type 
 import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Corps } from "../ui/Coquille";
+import { Bouton, Depliant, LienBouton, Note, Pile, Section, Titre, Vide } from "../ui/kit";
 import { duree } from "../ui/format";
 import { LIBELLE_LANCER } from "../ui/phrases";
 import {
@@ -177,13 +178,13 @@ export function CeSoir() {
   if (!vivant) return null;
   return (
     <Corps>
-      {midi ? <BlocDuSoir vivant={midi} /> : null}
-      <div style={midi ? { marginTop: "var(--space-6)" } : undefined}>
-        <BlocDuSoir vivant={vivant} />
-      </div>
-      <a className="btn btn-ghost btn-block" href={chemin({ ecran: "fil" })} style={{ marginTop: "var(--space-4)" }}>
-        Prévoir plusieurs repas
-      </a>
+      <Pile espace="l">
+        {midi ? <BlocDuSoir vivant={midi} /> : null}
+        <BlocDuSoir vivant={vivant} second={!!midi} />
+        <LienBouton variante="discret" large href={chemin({ ecran: "fil" })}>
+          Prévoir plusieurs repas
+        </LienBouton>
+      </Pile>
     </Corps>
   );
 }
@@ -194,10 +195,10 @@ export function CeSoir() {
  * TROIS ÉTATS DU DÎNER, ET CHACUN DIT LE SIEN : déjà cuisiné (rien à
  * proposer), posé (on le lance, ou on change), libre (la proposition).
  */
-export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
+export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; second?: boolean }) {
   const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert } = vivant;
   const auMidi = repas === "dejeuner";
-  const [plus, setPlus] = useState(false);
+  const niveau = second ? 2 : 1;
   const [autreChose, setAutreChose] = useState(false);
   // UN DOIGT, UNE ÉCRITURE. Le second tap d'un double-tap tomberait sur le
   // bouton d'une autre carte pendant que la première s'écrit, et poserait un
@@ -211,10 +212,10 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
 
   if (cuisine)
     return (
-      <>
-        <div className="co-h">{auMidi ? "Ce midi" : "Ce soir"}</div>
-        <p className="co-note">{auMidi ? "Le déjeuner est fait." : "Le dîner de ce soir est fait."} Rien à lancer.</p>
-      </>
+      <Pile espace="s">
+        <Titre niveau={niveau}>{auMidi ? "Ce midi" : "Ce soir"}</Titre>
+        <Note>{auMidi ? "Le déjeuner est fait." : "Le dîner de ce soir est fait."} Rien à lancer.</Note>
+      </Pile>
     );
 
   // UN MIDI DÉJÀ NOURRI PAR UN RESTE se dit en une ligne ; les cartes restent
@@ -222,13 +223,13 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
   if (couvert && !pose && !autreChose)
     return (
       <section aria-label="ce midi">
-        <div className="co-h">Ce midi, {aTable(repas)}</div>
-        <p className="co-note" style={{ margin: "var(--space-1) 0 var(--space-3)" }}>
-          Prévu : {couvert}. Rien à lancer.
-        </p>
-        <button className="btn btn-secondary btn-block" onClick={() => setAutreChose(true)}>
-          Cuisiner autre chose
-        </button>
+        <Pile espace="s">
+          <Titre niveau={niveau}>Ce midi, {aTable(repas)}</Titre>
+          <Note>Prévu : {couvert}. Rien à lancer.</Note>
+          <Bouton large onClick={() => setAutreChose(true)}>
+            Cuisiner autre chose
+          </Bouton>
+        </Pile>
       </section>
     );
 
@@ -240,88 +241,69 @@ export function BlocDuSoir({ vivant }: { vivant: CeSoirVivant }) {
   const autres = proposition.plus.slice(0, PLUS);
   const fournee = !auMidi && proposition.fournee ? ligneDeFournee(proposition.fournee, creneau.jour) : null;
 
+  const carte = (c: CarteDuSoir) => (
+    <CarteSoir key={c.plat.id} c={c} creneau={creneau} jouer={jouer} enCours={enCours} />
+  );
+  const choix = (
+    <>
+      {proposition.cartes.length ? (
+        proposition.cartes.map(carte)
+      ) : (
+        <Vide>
+          {auMidi ? "Aucun déjeuner ne se fait avec ce qui est là." : "Aucun dîner ne se fait ce soir avec ce qui est là."}
+        </Vide>
+      )}
+      {autres.length ? (
+        <Depliant titre="Voir plus">
+          <Section titre={proposition.jourDeCourses ? "Les suivants" : "Avec des courses"}>{autres.map(carte)}</Section>
+        </Depliant>
+      ) : null}
+    </>
+  );
+
   return (
     <section aria-label={auMidi ? "ce midi" : "ce soir"}>
-      <div className="co-h">
-        {auMidi ? "Ce midi" : "Ce soir"}, {aTable(repas)}
-      </div>
-      <p className="co-note" style={{ margin: "var(--space-1) 0 var(--space-3)" }}>
-        {chapeau(proposition)}
-        {attend ? ` En attente : ${attend}.` : ""}
-      </p>
-      {/* CE QUI NE DÉCONGÈLE PAS D'ICI 18 H : pas une carte du soir, un geste
-          pour demain — le même que le cockpit rappelle. */}
-      {sortir ? (
-        <p className="co-action" style={{ margin: "0 0 var(--space-3)" }}>
-          {sortir}
-        </p>
-      ) : null}
-      {/* LA FOURNÉE DU GOÛTER (T142) : la pause est le moment où l'on décide de
-          ce qui cuit, et c'est ici qu'elle se propose — une recette, pas un
-          choix de plus. */}
-      {fournee ? (
-        <p className="co-action" style={{ margin: "0 0 var(--space-3)" }}>
-          {fournee.route ? (
-            <a href={chemin(fournee.route)} style={{ color: "inherit" }}>
-              {fournee.texte}
-            </a>
-          ) : (
-            fournee.texte
-          )}
-        </p>
-      ) : null}
+      <Pile>
+        <Titre niveau={niveau}>
+          {auMidi ? "Ce midi" : "Ce soir"}, {aTable(repas)}
+        </Titre>
+        <Note>
+          {chapeau(proposition)}
+          {attend ? ` En attente : ${attend}.` : ""}
+        </Note>
+        {/* CE QUI NE DÉCONGÈLE PAS D'ICI 18 H : pas une carte du soir, un geste
+            pour demain — le même que le cockpit rappelle. */}
+        {sortir ? <p className="co-action">{sortir}</p> : null}
+        {/* LA FOURNÉE DU GOÛTER (T142) : la pause est le moment où l'on décide de
+            ce qui cuit, et c'est ici qu'elle se propose — une recette, pas un
+            choix de plus. */}
+        {fournee ? (
+          <p className="co-action">{fournee.route ? <a href={chemin(fournee.route)}>{fournee.texte}</a> : fournee.texte}</p>
+        ) : null}
 
-      {platPose ? (
-        <div className="co-soir pose">
-          <div className="tete">
-            <span className="nom">{platPose.titre}</span>
-            <span className="meta">posé</span>
-          </div>
-          <div className="pied">
-            <button
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-              onClick={() => aller({ ecran: "cuisiner", creneau })}
-            >
-              Le lancer
-            </button>
-          </div>
-          <div className="co-note" style={{ marginTop: "var(--space-2)" }}>
-            Ou changer pour l’un de ceux-ci :
-          </div>
-        </div>
-      ) : null}
-
-      {proposition.cartes.length ? (
-        proposition.cartes.map((c) => (
-          <CarteSoir key={c.plat.id} c={c} creneau={creneau} jouer={jouer} enCours={enCours} />
-        ))
-      ) : (
-        <div className="co-vide">
-          {auMidi ? "Aucun déjeuner ne se fait avec ce qui est là." : "Aucun dîner ne se fait ce soir avec ce qui est là."}
-        </div>
-      )}
-
-      {autres.length ? (
-        plus ? (
+        {/* POSÉ, C'EST DÉCIDÉ : les autres plats passent derrière un geste. Les
+            aligner dessous rouvrait la question qu'on venait de fermer. */}
+        {platPose ? (
           <>
-            <div className="co-kicker" style={{ margin: "var(--space-4) 0 var(--space-2)" }}>
-              {proposition.jourDeCourses ? "Les suivants" : "Avec des courses"}
+            <div className="co-soir pose">
+              <div className="tete">
+                <span className="nom">{platPose.titre}</span>
+                <span className="meta">posé</span>
+              </div>
+              <div className="pied">
+                <Bouton variante="primaire" large onClick={() => aller({ ecran: "cuisiner", creneau })}>
+                  Le lancer
+                </Bouton>
+              </div>
             </div>
-            {autres.map((c) => (
-              <CarteSoir key={c.plat.id} c={c} creneau={creneau} jouer={jouer} enCours={enCours} />
-            ))}
+            <Depliant titre="Changer de plat">
+              <Pile>{choix}</Pile>
+            </Depliant>
           </>
         ) : (
-          <button
-            className="btn btn-secondary btn-block"
-            style={{ marginTop: "var(--space-3)" }}
-            onClick={() => setPlus(true)}
-          >
-            Voir plus
-          </button>
-        )
-      ) : null}
+          choix
+        )}
+      </Pile>
     </section>
   );
 }
@@ -368,13 +350,13 @@ function CarteSoir({
       {midi ? <div className="midi">{midi}</div> : null}
       {pourquoi ? <div className="co-action">{pourquoi}</div> : null}
       <div className="pied">
-        <button className="btn btn-primary" style={{ flex: 1 }} disabled={enCours} onClick={() => jouer(c.plat.id)}>
+        <Bouton variante="primaire" large inactif={enCours} onClick={() => jouer(c.plat.id)}>
           {LIBELLE_LANCER}
-        </button>
+        </Bouton>
         {/* LA FICHE DU CANDIDAT, en lecture (T91) : on peut lire avant de lancer. */}
-        <a className="btn btn-ghost" href={chemin({ ecran: "cuisiner", creneau, plat: c.plat.id })}>
+        <LienBouton variante="discret" href={chemin({ ecran: "cuisiner", creneau, plat: c.plat.id })}>
           Fiche
-        </a>
+        </LienBouton>
       </div>
     </div>
   );

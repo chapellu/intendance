@@ -334,7 +334,7 @@ async function passe(j, nRepas, ev, stats) {
     await page.waitForTimeout(350);
     await page.locator(".co-question, .co-jouable, .co-vide, .co-h").first().waitFor({ timeout: 20_000 }).catch(() => {});
     const url = page.url();
-    if (await page.locator(".co-h", { hasText: "La passe est finie" }).count()) break;
+    if (await page.locator(".co-h", { hasText: "C’est prévu" }).count()) break;
     if (await page.locator(".co-question").isVisible().catch(() => false)) {
       const q = (await page.locator(".co-question .nom").innerText()).trim();
       const r = reponse(q);

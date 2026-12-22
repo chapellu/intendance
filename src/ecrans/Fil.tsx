@@ -25,7 +25,7 @@
 // d'avis, elle a perdu sa porte. Elle reprend donc la place qu'elle a toujours
 // eue — devant la file de questions, à la place de la main tant qu'elle dure.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { indexDuCreneau, jourISO } from "../db";
 import { useCatalogue, useSavoir, useSemaine } from "../db/hooks";
 import { cleRepioche, poserReglage, useNombre, useObjet } from "../db/reglages";
@@ -43,6 +43,7 @@ import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Demande, Jouable } from "../ui/Cartes";
 import { Corps } from "../ui/Coquille";
+import { Bouton, LienBouton, Note, Pile, Rangee, Recherche, Section, Titre } from "../ui/kit";
 import { BlocDuSoir, useCeMidi, useCeSoir } from "./CeSoir";
 import { avancement, libelleCran, pointsDuFil, resteAPoser } from "./fil.vue";
 import { chercher, normaliser, REQUETE_MIN } from "./poser.vue";
@@ -62,6 +63,14 @@ export function Fil({ creneau }: { creneau?: CleCreneau }) {
   // à retrouver.
   const [passes, setPasses] = useState<ReadonlySet<string>>(() => new Set());
 
+  // LA FIN NE SE MONTRE QU'À QUI VIENT DE FINIR. Rouverte plus tard, une passe
+  // finie barrait la porte de la cuisine : « Proposer » répondait « la passe est
+  // finie » au lieu de ce soir, jusqu'à ce qu'on trouve comment en sortir.
+  const enPasse = useRef(false);
+  useEffect(() => {
+    if (creneau) enPasse.current = true;
+  }, [creneau]);
+
   if (!jeu || !savoir || passe === undefined) return null;
   if (!passe) return <Ouverture jeu={jeu} />;
 
@@ -74,6 +83,7 @@ export function Fil({ creneau }: { creneau?: CleCreneau }) {
   const decides = decidesDuFil(jeu, passe);
   const enjambes = new Set([...passes, ...perimes]);
 
+  if (!creneau && !enPasse.current && !premierPas(passe, decides, enjambes)) return <Perimee />;
   if (!creneau) return <Reprise passe={passe} decides={decides} passes={enjambes} />;
 
   const i = indexDuCreneau(jeu, creneau.jour, creneau.repas);
@@ -152,61 +162,43 @@ function Ouverture({ jeu }: { jeu: Jeu }) {
 
   return (
     <Corps>
+      <Pile espace="l">
       {midi ? <BlocDuSoir vivant={midi} /> : null}
-      {soir ? (
-        <div style={midi ? { marginTop: "var(--space-6)" } : undefined}>
-          <BlocDuSoir vivant={soir} />
-        </div>
-      ) : null}
+      {soir ? <BlocDuSoir vivant={soir} second={!!midi} /> : null}
 
-      <div className="co-h" style={soir ? { marginTop: "var(--space-6)" } : undefined}>
-        Combien de repas ?
-      </div>
-      <p className="co-note">
+      <Section titre="Combien de repas ?">
+      <Note>
         {soir ? "Pour prévoir plusieurs repas d’un coup : on" : "On"} les choisit un par un, dans
         l’ordre.
-      </p>
+      </Note>
 
       {/* T198 — LE MATIN DES COURSES, les dîners jusqu'aux suivantes : leur frais
           part sur la liste qu'on va lire au magasin. */}
       {courses && courses.creneaux.length ? (
-        <button
-          className="btn btn-primary btn-block"
-          style={{ marginBottom: "var(--space-3)" }}
-          onClick={() => demarrer(courses.creneaux.length, courses.creneaux)}
-        >
+        <Bouton large onClick={() => demarrer(courses.creneaux.length, courses.creneaux)}>
           {`Jusqu’aux courses de ${courses.jusqua} · ${courses.creneaux.length} dîner${courses.creneaux.length > 1 ? "s" : ""}`}
-        </button>
+        </Bouton>
       ) : null}
 
-      <div className="co-crans">
+      <Rangee>
         {CRANS.map((n) => (
-          <button
-            key={n}
-            className="btn btn-secondary"
-            onClick={() => demarrer(n)}
-            disabled={libres === 0}
-          >
+          <Bouton key={n} onClick={() => demarrer(n)} inactif={libres === 0}>
             {libelleCran(n)}
-          </button>
+          </Bouton>
         ))}
-      </div>
+      </Rangee>
 
       {/* ON DIT, ON NE GRISE PAS — un bouton grisé n'explique jamais pourquoi.
           Sauf quand il n'y a rien du tout : là il n'y a pas de passe à lancer. */}
       {resteAPoser(libres, Math.max(...CRANS)) ? (
-        <p className="co-note" style={{ marginTop: "var(--space-3)" }}>
-          {resteAPoser(libres, Math.max(...CRANS))}
-        </p>
+        <Note>{resteAPoser(libres, Math.max(...CRANS))}</Note>
       ) : null}
+      </Section>
 
-      <a
-        className="btn btn-ghost btn-block"
-        href={chemin(JOURS_VISIBLES ? { ecran: "semaine" } : { ecran: "stock" })}
-        style={{ marginTop: "var(--space-3)" }}
-      >
+      <LienBouton variante="discret" large href={chemin(JOURS_VISIBLES ? { ecran: "semaine" } : { ecran: "stock" })}>
         {JOURS_VISIBLES ? "Voir la semaine" : "Voir le stock"}
-      </a>
+      </LienBouton>
+      </Pile>
     </Corps>
   );
 }
@@ -253,25 +245,16 @@ function Reprise({
 function Fin({ passe, faits }: { passe: Passe; faits: number }) {
   return (
     <Corps>
-      <div className="co-h">La passe est finie</div>
-      <p className="co-note">{avancement(passe.creneaux.length, faits)}.</p>
-      <p className="co-note">
-        La liste de courses vient de ces repas-là, et de rien d’autre.
-      </p>
+      <Pile>
+      <Titre>C’est prévu</Titre>
+      <Note>{avancement(passe.creneaux.length, faits)}. La liste de courses vient de ces repas.</Note>
 
-      <a
-        className="btn btn-primary btn-block"
-        href={chemin({ ecran: "courses" })}
-        style={{ marginTop: "var(--space-3)" }}
-      >
+      <LienBouton variante="primaire" large href={chemin({ ecran: "courses" })}>
         Voir la liste
-      </a>
-      <a
-        className="btn btn-secondary btn-block"
-        href={chemin(JOURS_VISIBLES ? { ecran: "semaine" } : { ecran: "poses" })}
-      >
+      </LienBouton>
+      <LienBouton large href={chemin(JOURS_VISIBLES ? { ecran: "semaine" } : { ecran: "poses" })}>
         {JOURS_VISIBLES ? "Voir la semaine" : "Voir les posés"}
-      </a>
+      </LienBouton>
       {/* LE MÊME GESTE QUE LE BOUTON QUI MÈNE ICI, SOUS LE MÊME NOM. « Poser un
           plat de plus » (écran « Posés ») ouvre le fil ; le fil retrouve une
           passe terminée et affiche cet écran ; et la seule sortie s'appelait
@@ -279,12 +262,10 @@ function Fin({ passe, faits }: { passe: Passe; faits: number }) {
           arrivait donc sur un cul-de-sac en ayant demandé exactement ce que le
           bouton d'à côté faisait. Fermer la passe EST la façon d'en rouvrir
           une : `poserReglage(null)` rend la main à « Combien de repas ? ». */}
-      <button
-        className="btn btn-secondary btn-block"
-        onClick={() => void poserReglage(CLE_FIL, null).then(() => aller({ ecran: "fil" }, true))}
-      >
+      <Bouton large onClick={() => void poserReglage(CLE_FIL, null).then(() => aller({ ecran: "fil" }, true))}>
         Poser un plat de plus
-      </button>
+      </Bouton>
+      </Pile>
     </Corps>
   );
 }
@@ -408,20 +389,7 @@ function Pas({
           relevés, et quelqu'un qui sait déjà ce qu'il veut faire n'a aucune
           raison de les payer d'abord. La question n'est pas annulée, elle
           attend — elle revient dès que le champ est vide. */}
-      <div className="co-chercher">
-        <input
-          type="search"
-          value={requete}
-          onChange={(e) => setRequete(e.target.value)}
-          placeholder="Chercher un plat…"
-          aria-label="chercher un plat par son nom"
-        />
-        {requete ? (
-          <button className="btn btn-ghost" onClick={() => setRequete("")}>
-            Effacer
-          </button>
-        ) : null}
-      </div>
+      <Recherche nom="chercher un plat par son nom" invite="Chercher un plat…" valeur={requete} onChange={setRequete} />
 
       {/* LA QUESTION PREND L'ÉCRAN, LA MAIN ATTEND DERRIÈRE — T50. C'est la
           règle qui a fait gagner la variante A : afficher les cartes pendant

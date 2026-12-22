@@ -13,14 +13,19 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { chemin } from "../nav/routes";
 import { duree, fmt } from "../ui/format";
+import { Bouton, Recherche, Segments, Vide } from "../ui/kit";
 import {
   creneauDeLecture,
   lexiqueDesIngredients,
+  premieresLignes,
   vueDuRepertoire,
   type LigneRepertoire,
   type ModeRecherche,
 } from "./repertoire.vue";
 import type { Jeu } from "../model/jeu";
+
+/** Une quarantaine de plats : ce qu'on feuillette avant de se dire qu'il faut chercher. */
+const PAGE = 40;
 
 /**
  * CE QU'ON REGARDAIT SURVIT À L'ALLER-RETOUR VERS LA FICHE, ET RIEN DE PLUS.
@@ -33,13 +38,19 @@ import type { Jeu } from "../model/jeu";
  * l'en-tête de `Cuisiner.tsx`), et rouvrir l'app demain doit rouvrir le
  * répertoire en entier.
  */
-const regard: { requete: string; defilement: number; mode: ModeRecherche } = { requete: "", defilement: 0, mode: "nom" };
+const regard: { requete: string; defilement: number; mode: ModeRecherche; combien: number } = {
+  requete: "",
+  defilement: 0,
+  mode: "nom",
+  combien: PAGE,
+};
 
 export function Repertoire() {
   const { catalogue } = useCatalogue();
   const { jeu } = useSemaine(catalogue);
   const [requete, setRequete] = useState(regard.requete);
   const [mode, setMode] = useState<ModeRecherche>(regard.mode);
+  const [combien, setCombien] = useState(regard.combien);
   const corps = useRef<HTMLDivElement>(null);
 
   const lexique = useMemo(() => (catalogue ? lexiqueDesIngredients(catalogue.plats) : null), [catalogue]);
@@ -58,7 +69,12 @@ export function Repertoire() {
 
   if (!vue || !jeu) return null;
 
+  const montrer = (n: number) => {
+    regard.combien = n;
+    setCombien(n);
+  };
   const changer = (q: string) => {
+    montrer(PAGE);
     regard.requete = q;
     // Une autre frappe, une autre liste : la position d'avant ne désigne plus
     // rien.
@@ -66,6 +82,7 @@ export function Repertoire() {
     setRequete(q);
   };
   const basculer = (m: ModeRecherche) => {
+    montrer(PAGE);
     regard.mode = m;
     regard.defilement = 0;
     setMode(m);
@@ -82,60 +99,61 @@ export function Repertoire() {
       <div className="co-kicker">
         {vue.montres === vue.total ? `${vue.total} plats` : `${vue.montres} sur ${vue.total} plats`}
       </div>
-      <div style={{ height: "var(--space-2)" }} />
 
       {/* LE CHAMP DE T80, À L'IDENTIQUE — même classe, même libellé pour les
           lecteurs d'écran, même « Effacer ». Ce qu'il fait diffère, et c'est
           dit dans `vueDuRepertoire` : il amincit la liste, il ne la trie pas. */}
-      <div className="co-chercher">
-        <input
-          type="search"
-          value={requete}
-          onChange={(e) => changer(e.target.value)}
-          placeholder={mode === "nom" ? "Chercher un plat…" : "Un ingrédient à finir : butternut, poireaux…"}
-          aria-label={mode === "nom" ? "chercher un plat par son nom" : "chercher un plat par ingrédient"}
-        />
-        {requete ? (
-          <button className="btn btn-ghost" onClick={() => changer("")}>
-            Effacer
-          </button>
-        ) : null}
-      </div>
+      <Recherche
+        nom={mode === "nom" ? "chercher un plat par son nom" : "chercher un plat par ingrédient"}
+        invite={mode === "nom" ? "Chercher un plat…" : "Un ingrédient à finir : butternut, poireaux…"}
+        valeur={requete}
+        onChange={changer}
+      />
 
       {/* PAR INGRÉDIENT — demandé le 12/12 : « j'ai des butternuts à manger,
           qu'est-ce que j'en fais ». Même champ, autre question. */}
-      <div className="co-seg" role="group" aria-label="chercher par" style={{ marginBottom: "var(--space-3)", alignSelf: "flex-start", width: "fit-content" }}>
-        <button className={mode === "nom" ? "on" : ""} aria-pressed={mode === "nom"} onClick={() => basculer("nom")}>
-          Par nom
-        </button>
-        <button className={mode === "ingredient" ? "on" : ""} aria-pressed={mode === "ingredient"} onClick={() => basculer("ingredient")}>
-          Par ingrédient
-        </button>
-      </div>
+      <Segments
+        nom="chercher par"
+        valeur={mode}
+        choix={[
+          { valeur: "nom", nom: "Par nom" },
+          { valeur: "ingredient", nom: "Par ingrédient" },
+        ]}
+        onChange={basculer}
+      />
 
       {vue.groupes.length ? null : (
-        <div className="co-vide">{mode === "nom" ? "Aucun plat ne porte ce nom." : "Aucune recette n’emploie cet ingrédient."}</div>
+        <Vide>{mode === "nom" ? "Aucun plat ne porte ce nom." : "Aucune recette n’emploie cet ingrédient."}</Vide>
       )}
 
-      {vue.groupes.map((g) => (
+      {premieresLignes(vue.groupes, combien).map((g) => (
         <section key={g.cle} className="co-rep-groupe" aria-label={g.nom}>
           <div className="co-kicker">
-            {g.nom} · {g.lignes.length}
+            {g.nom} · {g.total}
           </div>
           {g.lignes.map((l) => (
-            <Ligne key={l.plat.id} l={l} jeu={jeu} />
+            <Ligne key={l.plat.id} l={l} jeu={jeu} detail={requete.trim() !== ""} />
           ))}
         </section>
       ))}
+      {vue.montres > combien ? (
+        <Bouton large onClick={() => montrer(combien + PAGE)}>
+          Voir la suite — encore {vue.montres - combien}
+        </Bouton>
+      ) : null}
     </div>
   );
 }
 
-function Ligne({ l, jeu }: { l: LigneRepertoire; jeu: Jeu }) {
+/**
+ * `detail` : les familles et le chaînage ne se lisent qu'en cherchant. En
+ * feuilletant, cinq rangs par plat faisaient 86 écrans à faire défiler.
+ */
+function Ligne({ l, jeu, detail }: { l: LigneRepertoire; jeu: Jeu; detail: boolean }) {
   const creneau = creneauDeLecture(jeu, l.plat.id);
   const contenu = (
     <>
-      <span style={{ flex: 1, minWidth: 0 }}>
+      <span className="corps">
         <div className="nom">{l.plat.titre}</div>
         <div className="ou">
           {fmt(l.portions)} part{l.portions > 1 ? "s" : ""}{l.ustensile ? ` · ${l.ustensile}` : ""}
@@ -147,13 +165,13 @@ function Ligne({ l, jeu }: { l: LigneRepertoire; jeu: Jeu }) {
           ) : null}
         </div>
         {l.avec ? <div className="ou co-rep-avec">avec : {l.avec}</div> : null}
-        {l.apports ? <div className="ou">{l.apports}</div> : null}
+        {detail && l.apports ? <div className="ou">{l.apports}</div> : null}
         {/* CE QUI SE CHAÎNE, DANS LES DEUX SENS. C'est ce que le répertoire
             sait dire et qu'aucun livre ne dit : la bolognaise DONNE la sauce
             que les lasagnes PRENNENT. « (ou sans) » quand le plat se fait aussi
             sans elle — `requis: false`. */}
-        {l.donne.length ? <div className="ou">donne : {l.donne.join(", ")}</div> : null}
-        {l.prend.length ? (
+        {detail && l.donne.length ? <div className="ou">donne : {l.donne.join(", ")}</div> : null}
+        {detail && l.prend.length ? (
           <div className="ou">
             prend : {l.prend.map((x) => (x.requis ? x.texte : `${x.texte} (ou sans)`)).join(", ")}
           </div>

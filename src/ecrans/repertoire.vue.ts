@@ -218,6 +218,16 @@ export interface GroupeVue {
   lignes: LigneRepertoire[];
 }
 
+/** Les `n` premières lignes, groupes gardés. `total` dit ce que le groupe porte en entier. */
+export function premieresLignes(groupes: readonly GroupeVue[], n: number): (GroupeVue & { total: number })[] {
+  let reste = n;
+  return groupes.flatMap((g) => {
+    const lignes = g.lignes.slice(0, reste);
+    reste -= lignes.length;
+    return lignes.length ? [{ ...g, lignes, total: g.lignes.length }] : [];
+  });
+}
+
 /* ──────────────────────────────────────────────── chercher par ingrédient */
 
 export type ModeRecherche = "nom" | "ingredient";

@@ -1,0 +1,107 @@
+{
+  "src/App.tsx": {
+    "style": 1,
+    "btn": 1
+  },
+  "src/ecrans/Aujourdhui.tsx": {
+    "brut": 2,
+    "style": 14,
+    "btn": 3
+  },
+  "src/ecrans/Budget.tsx": {
+    "brut": 22,
+    "style": 7,
+    "btn": 5
+  },
+  "src/ecrans/Courses.tsx": {
+    "brut": 13,
+    "style": 18,
+    "btn": 10
+  },
+  "src/ecrans/Cuisiner.tsx": {
+    "brut": 25,
+    "style": 22,
+    "btn": 14
+  },
+  "src/ecrans/Epargne.tsx": {
+    "brut": 8,
+    "style": 4,
+    "btn": 2
+  },
+  "src/ecrans/Fil.tsx": {
+    "brut": 3,
+    "style": 1,
+    "btn": 3
+  },
+  "src/ecrans/Jardin.tsx": {
+    "brut": 2,
+    "style": 5
+  },
+  "src/ecrans/Parts.tsx": {
+    "brut": 3,
+    "style": 10,
+    "btn": 1
+  },
+  "src/ecrans/Poser.tsx": {
+    "brut": 4,
+    "style": 3,
+    "btn": 4
+  },
+  "src/ecrans/Prevoir.tsx": {
+    "brut": 2,
+    "style": 4,
+    "btn": 2
+  },
+  "src/ecrans/Projet.tsx": {
+    "brut": 12,
+    "style": 2,
+    "btn": 4
+  },
+  "src/ecrans/Releves.tsx": {
+    "brut": 16,
+    "style": 5,
+    "btn": 7
+  },
+  "src/ecrans/Semaine.tsx": {
+    "brut": 2,
+    "style": 4,
+    "btn": 1
+  },
+  "src/ecrans/Stock.tsx": {
+    "brut": 38,
+    "style": 73,
+    "btn": 29
+  },
+  "src/ecrans/Ticket.tsx": {
+    "brut": 15,
+    "style": 1,
+    "btn": 7
+  },
+  "src/styles/organic.css": {
+    "corps": 192
+  },
+  "src/ui/AVenir.tsx": {
+    "style": 1
+  },
+  "src/ui/Ajouter.tsx": {
+    "brut": 12,
+    "style": 5,
+    "btn": 4
+  },
+  "src/ui/Cartes.tsx": {
+    "brut": 3,
+    "style": 5,
+    "btn": 4
+  },
+  "src/ui/Coquille.tsx": {
+    "brut": 1,
+    "style": 1
+  },
+  "src/ui/MiseAJour.tsx": {
+    "brut": 1,
+    "btn": 1
+  },
+  "src/ui/icones.tsx": {
+    "style": 1
+  }
+}

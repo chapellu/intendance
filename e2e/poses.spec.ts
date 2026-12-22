@@ -81,7 +81,7 @@ async function poserParLeFil(page: Page): Promise<string> {
   await cartes.first().getByRole("button", { name: libellePoser(false) }).dispatchEvent("click");
 
   // La passe d'un seul repas se termine sur le plat qu'on vient de poser.
-  await expect(page.getByText("La passe est finie")).toBeVisible();
+  await expect(page.getByText("C’est prévu")).toBeVisible();
   return titre;
 }
 
@@ -101,14 +101,11 @@ test("un plat de plus s'ajoute aux posés, il ne les remplace pas", async ({ pag
   await expect(page.locator(".co-lot")).toHaveCount(1);
 
   // Le geste tel qu'il se fait : le bouton du bas de « Posés ».
+  // UNE PASSE FINIE NE BARRE PLUS LA PORTE (T217) : revenu plus tard, on tombe
+  // sur « Combien de repas ? », pas sur le bilan de la passe d'avant.
   await page.getByRole("link", { name: "Poser un plat de plus" }).dispatchEvent("click");
-
-  // ON NE RETOMBE PAS SUR UN CRÉNEAU DÉJÀ DÉCIDÉ. C'est l'assertion du
-  // correctif : avant lui, la reprise redirigeait ici même sur le déjeuner
-  // qu'on venait de poser, sans rien dire, et la main affichée reposait dessus.
-  await expect(page.getByText("La passe est finie")).toBeVisible();
-  await page.getByRole("button", { name: "Poser un plat de plus" }).dispatchEvent("click");
   await expect(page.getByText("Combien de repas ?")).toBeVisible();
+  await expect(page.getByText("C’est prévu")).toHaveCount(0);
 
   const deux = await poserParLeFil(page);
   expect(deux).not.toBe(un);

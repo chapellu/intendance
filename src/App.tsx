@@ -33,6 +33,7 @@ import { Repertoire } from "./ecrans/Repertoire";
 import { Semaine } from "./ecrans/Semaine";
 import { Stock } from "./ecrans/Stock";
 import "./styles/organic.css";
+import "./ui/kit/kit.css";
 
 const MOIS = (d: Date) => d.toLocaleDateString("fr-FR", { month: "long" });
 

@@ -105,7 +105,7 @@ test("le rail avance d’un pas à la fois et se termine sur une fin", async ({ 
   await lancer(page, "3 repas");
   for (let n = 0; n < 3; n += 1) await poserLePas(page);
 
-  await expect(page.getByText("La passe est finie")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("C’est prévu")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("les 3 repas sont posés")).toBeVisible();
   await expect(page.getByRole("link", { name: "Voir la liste" })).toBeVisible();
 });

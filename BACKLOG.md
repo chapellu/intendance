@@ -6999,3 +6999,26 @@ Demandé le 12/12 : ranger les courses ou relire un ticket voulait dire défiler
 - [x] Courses : un champ « Chercher dans la liste… » amincit la liste (rayons gardés, rien de réordonné), « Déjà rangés » compris ; toucher le champ sélectionne la frappe, le nom suivant remplace le précédent
 - [x] Revue du ticket / de la facture : la liste déroulante des ~300 ingrédients devient un champ « autre ingrédient… » qui propose six puces (la recherche de « + Ajouter », T181) ; « pas pour la cuisine » devient une puce
 - [x] Répertoire : bascule « Par nom / Par ingrédient ». Une recette répond par une de ses lignes, ou par un remplaçant de la table du commerce (le potimarron → « courge (butternut ou autre) ») ; la ligne qui a répondu est dite sous le titre. Le nom d'une ligne ne passe pas à son id : « huile d'olive (courgettes) » ne fait pas sortir toutes les recettes à l'huile d'olive. « Proposer » reste sur les titres (T80)
+
+## T217 — Un catalogue de composants, et les gestes du soir plus courts
+
+Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothèque de composants à la manière d'A2UI, et la tenir dans la durée. Défi mené avec Codex, écrans mesurés sur un foyer rempli.
+
+**Le choix.** A2UI ne recommande pas de bibliothèque : il demande un catalogue fermé, nommé, que l'app possède. C'est `src/ui/kit`. Le comportement vient de Base UI (sans style, `onClick` et vrai DOM : les parcours et les gestes existants tiennent) ; l'allure reste « Organic ». Écartés : `@a2ui/react` (un moteur de rendu pour des écrans envoyés par un agent, ce que l'app n'a pas) ; shadcn (Tailwind à côté d'une feuille qui marche) ; MUI et Mantine (une autre allure). Coût mesuré : 29 ko compressés.
+
+- [x] Le catalogue (12 composants), son mode d'emploi, et la garde dans `npm test` : un compte par fichier qui ne peut que descendre
+- [x] Cockpit : le dîner en tête, en pleine largeur, son bouton dessous ; la pastille « Cuisine » répétée et la carte « Maison — bientôt » partent
+- [x] « Proposer » rouvre toujours sur ce soir : une passe finie n'y reste plus affichée
+- [x] Un plat posé : les autres passent derrière « Changer de plat »
+- [x] Recettes : quarante à la fois, deux rangs par plat ; le chaînage se lit en cherchant
+- [x] La tête « Cuisine / Cockpit » part : la barre du bas dit déjà les deux
+- [x] 44 px pour tout bouton, et 4,6 de contraste au lieu de 3,0 pour le texte des boutons pleins
+- [x] Les deux feuilles écrites à la main tiennent le focus et se ferment à Échap
+- [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
+
+Reste, dans l'ordre :
+- [ ] Courses, puis Stock, Cuisiner et le budget, écran par écran, à mesure que les branches ouvertes rentrent
+- [ ] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre
+- [ ] Les mots : « Posés », « passe », « fil », « facettes », « cellules »
+- [ ] Le même plat proposé à midi et le soir
+- [ ] Une échelle de textes : 27 tailles aujourd'hui
