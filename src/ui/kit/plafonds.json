@@ -22,9 +22,8 @@
     "btn": 12
   },
   "src/ecrans/Courses.tsx": {
-    "brut": 15,
-    "style": 19,
-    "btn": 13
+    "brut": 3,
+    "style": 1
   },
   "src/ecrans/Cuisiner.tsx": {
     "brut": 27,
@@ -97,9 +96,9 @@
     "style": 1
   },
   "src/ui/Ajouter.tsx": {
-    "brut": 12,
+    "brut": 10,
     "style": 5,
-    "btn": 4
+    "btn": 2
   },
   "src/ui/Cartes.tsx": {
     "brut": 3,

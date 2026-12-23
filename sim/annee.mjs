@@ -566,7 +566,7 @@ async function courses(j, ev, stats) {
   const oubli = ev.some((e) => e.type === "liste-oubliee");
   const manquants = rupture ? new Set(lignes.filter((l) => !/rentr/.test(l.classe)).slice(0, 2).map((l) => l.nom)) : new Set();
   const txt = await texte();
-  const aVerifier = /Vous en avez — vérifiez la quantité\n([^\n]*)/.exec(txt)?.[1] ?? "";
+  const aVerifier = /Vous en avez sûrement — jetez un œil\n+([^\n]*)/i.exec(txt)?.[1] ?? "";
   let coches = 0;
   for (let k = 0; k < n; k++) {
     const l = lignes[k];

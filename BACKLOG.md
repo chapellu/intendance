@@ -7279,7 +7279,7 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 - [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
 
 Reste, dans l'ordre :
-- [ ] Courses, puis Stock, Cuisiner et le budget, écran par écran, à mesure que les branches ouvertes rentrent
+- [ ] Stock, Cuisiner et le budget (Courses : T220), écran par écran, à mesure que les branches ouvertes rentrent
 - [ ] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre
 - [ ] Le même plat proposé à midi et le soir
 - [ ] Une échelle de textes : 27 tailles aujourd'hui
@@ -7298,3 +7298,14 @@ Vu le 22/12, au premier branchement réel : claude.ai ouvre `/oauth/authorize`, 
 
 - [x] Une seule liste de chemins laissés au réseau (`AU_RESEAU`, `src/pwa/sw.js`) : `/prive`, `/api`, et désormais `/oauth`, `/mcp`, `/.well-known`
 - [x] Un parcours avec le worker actif (`e2e/connexion-claude.spec.ts`), rouge avant la correction
+
+## T220 — Courses, sur le catalogue
+
+Suite de T217 : l'écran se compose avec `src/ui/kit`, et le bas de la liste s'allège.
+
+- [x] La liste d'abord : le ticket, la clé du magasin, Claude et la remise à zéro tiennent derrière une seule ligne. « Copier pour Carrefour » reste à vue
+- [x] « Ranger au stock » et « Remettre la liste à zéro » s'annulent ; ils emportaient tout le sac sans retour
+- [x] Le compte dit ce qui reste à prendre, sans ce qui est déjà dans le sac
+- [x] « 4 pièces », et plus « 4 pièce »
+- [x] L'annonce « Annuler » ne couvre plus le dernier bouton de la page
+- [x] Au catalogue : `Annulable`, `BarreDAction`, `Champ`, `Partage` ; `Depliant` a une forme discrète

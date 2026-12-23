@@ -41,7 +41,7 @@ test("coller la clé fait arriver les références sous chaque ligne", async ({ 
   await expect(article).toBeVisible();
   await expect(article.locator(".co-ref")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Références du magasin/ }).click();
+  await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await expect(page.getByText("Aucune référence sur ce téléphone.")).toBeVisible();
 
   // Une mauvaise clé : refusée, et rien n'apparaît.

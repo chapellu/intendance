@@ -72,7 +72,7 @@ describe("cocher n'est pas rentrer", () => {
   test("« tout rentrer » vide le caddie d'un coup", async () => {
     const arts = articles(calc.panier).slice(0, 3);
     for (const a of arts) await cocher(base, cleDeLArticle(a), true);
-    expect(await rentrerLesCoches(base)).toBe(3);
+    expect((await rentrerLesCoches(base)).avant).toHaveLength(3);
     const v = await vue();
     expect(v.coches).toBe(0);
     expect(v.rentres).toBe(3);
@@ -163,7 +163,7 @@ describe("T41 — la liste vit sans plan", () => {
     expect(ligne(2_000).rentre).toBe(false);
     // Et cocher puis tout rentrer la fait bien entrer, au lieu de la sauter.
     await cocher(base, cle, true);
-    expect(await rentrerLesCoches(base)).toBe(1);
+    expect((await rentrerLesCoches(base)).avant).toHaveLength(1);
   });
 
   test("elle se range dans son rayon, pas dans une section à part", async () => {

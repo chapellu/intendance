@@ -13,7 +13,10 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Bouton` | Un geste. `primaire` pour LE geste de l'écran, `secondaire` pour une autre voie, `discret` pour le reste. |
 | `LienBouton` | Aller ailleurs, avec l'allure d'un bouton. |
 | `Feuille` | Une saisie ou un choix qui monte du bas, puis se referme. |
-| `Depliant` | Ce qu'on ne montre pas d'abord, et qui s'ouvre sur place. |
+| `Depliant` | Ce qu'on ne montre pas d'abord, et qui s'ouvre sur place. `discret` en bas d'écran. |
+| `Annulable` | « C'est fait — Annuler », après un geste qui coûterait à refaire. Un par écran. |
+| `BarreDAction` | Le geste de l'écran, collé sous le pouce d'une liste qui défile. |
+| `Champ` | Une ligne à saisir ; `secret` pour une clé. |
 | `Segments` | Deux à quatre façons de voir la même chose. |
 | `Recherche` | Une liste qui s'amincit à la frappe. |
 | `Titre` | Le titre de l'écran. Un seul de niveau 1. |
@@ -21,6 +24,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Note` | Une phrase d'accompagnement. |
 | `Vide` | Rien à montrer : ce qu'il y aurait ici, et comment l'y mettre. |
 | `Pile` | L'espace entre des blocs superposés : `s`, `m`, `l`. |
+| `Partage` | Deux gestes de même poids, à parts égales. |
 | `Rangee` | Des gestes côte à côte. |
 
 ## Les règles
