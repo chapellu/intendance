@@ -36,20 +36,20 @@ const plat = catalogue.plats.find(
 )!;
 const attendu = miseEnPlace(plat, foyer.parts, facteurAffiche(plat, foyer.parts), foyer);
 
-/** La fiche en lecture, puis la porte du guide — le chemin de T91. On s'arrête
- *  AVANT la mise en place : c'est elle qu'on vient voir. */
-async function ouvrirLaCuisson(page: Page, id: string): Promise<void> {
+/** La page d'avant la cuisson, par lien profond : depuis T221 elle dit à la fois
+ *  de quoi décider (T91) et ce qu'il faut sortir (T112). */
+async function ouvrirLaFiche(page: Page, id: string): Promise<void> {
   await page.goto(`/#/cuisine/cuisiner/${aujourdhuiISO()}/diner/${id}`);
   await expect(page.locator(".co-fiche-tete")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Ouvrir le guide" }).dispatchEvent("click");
 }
 
-test("ouvrir le guide montre d'abord ce qu'il faut sortir", async ({ page }) => {
-  await ouvrirLaCuisson(page, plat.id);
+const cuisiner = (page: Page) => page.getByRole("button", { name: "Cuisiner ce plat" });
+
+test("avant le guide, une seule page dit ce qu'il faut sortir, puis mène à l'étape 1", async ({ page }) => {
+  await ouvrirLaFiche(page, plat.id);
 
   // PAS ENCORE L'ÉTAPE 1 : c'est tout le ticket.
-  const parti = page.getByRole("button", { name: "C’est parti" });
-  await expect(parti).toBeVisible({ timeout: 30_000 });
+  await expect(cuisiner(page)).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".co-etape")).toHaveCount(0);
 
   // Les quantités aux parts du créneau, la même liste que la fiche.
@@ -58,14 +58,14 @@ test("ouvrir le guide montre d'abord ce qu'il faut sortir", async ({ page }) => 
   const sortir = page.locator(".co-sortir");
   await expect(sortir).toContainText(plat.vaisselle!.label);
   await expect(sortir).toContainText("Ça tient");
-  // Le temps, devant le feu et en tout.
-  await expect(page.locator(".co-mep .temps")).toContainText("Devant le feu");
+  // Le temps et le déroulé, sur la même page.
+  await expect(page.locator(".co-etapes .l")).toHaveCount(plat.steps.length);
   // Les boîtes que la sortie demandera, annoncées avant.
   await expect(page.getByText("Pour ranger à la fin")).toBeVisible();
   const boites = attendu.ranger.find((l) => l.boites)!.boites!;
   await expect(page.locator(".co-mep .co-lot .ou").filter({ hasText: boites }).first()).toBeVisible();
 
-  await parti.dispatchEvent("click");
+  await cuisiner(page).dispatchEvent("click");
   await expect(page.locator(".co-etape .co-kicker.accent")).toHaveText(
     `Étape 1 sur ${plat.steps.length}`,
     { timeout: 15_000 },
@@ -75,8 +75,8 @@ test("ouvrir le guide montre d'abord ce qu'il faut sortir", async ({ page }) => 
 test("une fois passée, elle ne revient pas au milieu de la cuisson — sauf si on la demande", async ({
   page,
 }) => {
-  await ouvrirLaCuisson(page, plat.id);
-  await page.getByRole("button", { name: "C’est parti" }).dispatchEvent("click");
+  await ouvrirLaFiche(page, plat.id);
+  await cuisiner(page).dispatchEvent("click");
   await expect(page.locator(".co-etape")).toBeVisible({ timeout: 15_000 });
 
   // ON QUITTE ET ON REVIENT — le téléphone posé, l'app rouverte. La lecture
@@ -84,7 +84,7 @@ test("une fois passée, elle ne revient pas au milieu de la cuisson — sauf si 
   // l'est, c'est que la mise en place a été faite.
   await page.reload();
   await expect(page.locator(".co-fiche-tete")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Ouvrir le guide" }).dispatchEvent("click");
+  await cuisiner(page).dispatchEvent("click");
   await expect(page.locator(".co-etape")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "C’est parti" })).toHaveCount(0);
 
@@ -94,6 +94,33 @@ test("une fois passée, elle ne revient pas au milieu de la cuisson — sauf si 
   await expect(page.getByRole("button", { name: "C’est parti" })).toBeVisible({
     timeout: 15_000,
   });
+});
+
+test("une cuisson commencée se reprend à son étape, et le bouton le dit", async ({ page }) => {
+  await ouvrirLaFiche(page, plat.id);
+  await cuisiner(page).dispatchEvent("click");
+  await page.locator(".co-pas .suiv").dispatchEvent("click");
+  const titre = page.locator(".co-etape .co-kicker.accent");
+  await expect(titre).toHaveText(`Étape 2 sur ${plat.steps.length}`, { timeout: 15_000 });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Reprendre à l’étape 2" }).dispatchEvent("click");
+  await expect(titre).toHaveText(`Étape 2 sur ${plat.steps.length}`, { timeout: 15_000 });
+});
+
+test("les pastilles d'une ligne se touchent sur 44 px, sans se recouvrir", async ({ page }) => {
+  await ouvrirLaFiche(page, catalogue.plats.find((p) => p.ingredients.some((x) => (x.remplacants?.length ?? 0) > 0))!.id);
+  const pastilles = page.locator(".co-avec-puce, .co-ing button.p");
+  await expect(pastilles.first()).toBeVisible({ timeout: 30_000 });
+  const manquees = await pastilles.evaluateAll((els) =>
+    els.filter((el) => {
+      el.scrollIntoView({ block: "center" });
+      const r = el.getBoundingClientRect();
+      const y = r.top + r.height / 2;
+      return [-21, 21].some((d) => document.elementFromPoint(r.left + r.width / 2, y + d) !== el);
+    }).map((el) => el.textContent),
+  );
+  expect(manquees).toEqual([]);
 });
 
 test("un récipient trop petit se dit avant d'allumer le feu", async ({ page }) => {
@@ -111,7 +138,7 @@ test("un récipient trop petit se dit avant d'allumer le feu", async ({ page }) 
     route.fulfill({ contentType: "application/json", body: JSON.stringify(truque) }),
   );
 
-  await ouvrirLaCuisson(page, plat.id);
+  await ouvrirLaFiche(page, plat.id);
   const sortir = page.locator(".co-sortir.deborde");
   await expect(sortir).toBeVisible({ timeout: 30_000 });
   await expect(sortir).toContainText(`⚠ Ça ne tient pas dans ${plat.vaisselle!.label}`);

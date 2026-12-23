@@ -4,7 +4,8 @@ import { lireCatalogue } from "../model/catalogue";
 import { creerJeu, SAUTE, type Jeu } from "../model/jeu";
 import type { Catalogue } from "../model/types";
 import { Base, VERSION, cleCreneau, jourISO, schemaDeclare } from "./schema";
-import { cocher, lireCourses, rentrer, rentrerLesCoches, viderCourses } from "./courses";
+import type { LignePanier } from "../model/calcul";
+import { annulerRangement, cocher, lireCourses, remettreCourses, rentrer, rentrerLesCoches, viderCourses } from "./courses";
 import { hydrater, lireSemaine, oublier, poser, reglerParts } from "./semaine";
 import { ajouterLot, amorcer, auModele, corrigerLot, hydraterStock, lireStock, reamorcer, retirerLot } from "./stock";
 import {
@@ -217,11 +218,35 @@ describe("les courses : cocher n'est pas rentrer", () => {
     await cocher(base, "a|g", true);
     await cocher(base, "b|g", true);
     await cocher(base, "c|g", false);
-    expect(await rentrerLesCoches(base)).toBe(2);
+    expect((await rentrerLesCoches(base)).avant).toHaveLength(2);
     const etats = await lireCourses(base);
     expect(etats.get("a|g")?.rentre).toBe(true);
     expect(etats.get("b|g")?.rentre).toBe(true);
     expect(etats.get("c|g")?.rentre).toBe(false);
+  });
+
+  test("ranger se défait : le sac se remplit, et l'entrée au stock disparaît", async () => {
+    await cocher(base, "a|g", true);
+    const ligne = { id: "a", nom: "a", qty: 200, unit: "g", n: 1 } as unknown as LignePanier;
+    const fait = await rentrerLesCoches(base, new Map([["a|g", ligne]]));
+    expect(await base.evenements.count()).toBe(1);
+    await annulerRangement(base, fait);
+    expect(await base.evenements.count()).toBe(0);
+    const e = (await lireCourses(base)).get("a|g");
+    expect([e?.coche, e?.rentre]).toEqual([true, false]);
+  });
+
+  test("la remise à zéro se défait aussi, sans écraser ce qu'on a touché depuis", async () => {
+    await cocher(base, "a|g", true);
+    await rentrer(base, "b|g", true);
+    await cocher(base, "c|g", true);
+    const avant = await viderCourses(base);
+    await cocher(base, "c|g", false);
+    await remettreCourses(base, avant);
+    const etats = await lireCourses(base);
+    expect(etats.get("a|g")?.coche).toBe(true);
+    expect(etats.get("b|g")?.rentre).toBe(true);
+    expect(etats.get("c|g")?.coche).toBe(false);
   });
 
   test("l'état survit au rechargement — c'est tout l'enjeu au milieu d'un rayon", async () => {

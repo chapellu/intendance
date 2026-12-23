@@ -22,14 +22,13 @@
     "btn": 12
   },
   "src/ecrans/Courses.tsx": {
-    "brut": 15,
-    "style": 19,
-    "btn": 13
+    "brut": 3,
+    "style": 1
   },
   "src/ecrans/Cuisiner.tsx": {
-    "brut": 27,
-    "style": 22,
-    "btn": 14
+    "brut": 20,
+    "style": 16,
+    "btn": 7
   },
   "src/ecrans/Epargne.tsx": {
     "brut": 8,
@@ -91,15 +90,15 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 198
+    "corps": 197
   },
   "src/ui/AVenir.tsx": {
     "style": 1
   },
   "src/ui/Ajouter.tsx": {
-    "brut": 12,
+    "brut": 10,
     "style": 5,
-    "btn": 4
+    "btn": 2
   },
   "src/ui/Cartes.tsx": {
     "brut": 3,

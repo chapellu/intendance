@@ -7279,8 +7279,8 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 - [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
 
 Reste, dans l'ordre :
-- [ ] Courses, puis Stock, Cuisiner et le budget, écran par écran, à mesure que les branches ouvertes rentrent
-- [ ] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre
+- [ ] Stock, Cuisiner et le budget (Courses : T220), écran par écran, à mesure que les branches ouvertes rentrent
+- [x] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre (T221)
 - [ ] Le même plat proposé à midi et le soir
 - [ ] Une échelle de textes : 27 tailles aujourd'hui
 
@@ -7298,3 +7298,24 @@ Vu le 22/12, au premier branchement réel : claude.ai ouvre `/oauth/authorize`, 
 
 - [x] Une seule liste de chemins laissés au réseau (`AU_RESEAU`, `src/pwa/sw.js`) : `/prive`, `/api`, et désormais `/oauth`, `/mcp`, `/.well-known`
 - [x] Un parcours avec le worker actif (`e2e/connexion-claude.spec.ts`), rouge avant la correction
+
+## T220 — Courses, sur le catalogue
+
+Suite de T217 : l'écran se compose avec `src/ui/kit`, et le bas de la liste s'allège.
+
+- [x] La liste d'abord : le ticket, la clé du magasin, Claude et la remise à zéro tiennent derrière une seule ligne. « Copier pour Carrefour » reste à vue
+- [x] « Ranger au stock » et « Remettre la liste à zéro » s'annulent ; ils emportaient tout le sac sans retour
+- [x] Le compte dit ce qui reste à prendre, sans ce qui est déjà dans le sac
+- [x] « 4 pièces », et plus « 4 pièce »
+- [x] L'annonce « Annuler » ne couvre plus le dernier bouton de la page
+- [x] Au catalogue : `Annulable`, `BarreDAction`, `Champ`, `Partage` ; `Depliant` a une forme discrète
+
+## T221 — Une seule page avant le guide
+
+La fiche (T91) et la mise en place (T112) montraient la même liste l'une après l'autre. Codex craignait qu'on perde le moment de sortir le récipient et les boîtes : la page les garde, au-dessus du déroulé.
+
+- [x] Une page : les parts, le récipient et s'il tient, les quantités, les boîtes à prévoir, le déroulé. « Cuisiner ce plat » mène à l'étape 1
+- [x] Une cuisson commencée le dit : « Reprendre à l'étape 3 »
+- [x] « Le reste se garde » ne s'écrit que si la recette dit quoi garder ; la même page annonçait un reste, puis « rien à mettre de côté »
+- [x] Les pastilles d'ingrédient se touchent sur 44 px
+- [ ] La sortie et le guide, encore hors du catalogue

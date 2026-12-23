@@ -79,6 +79,8 @@ const ligneDe = (page: Page, nom: string): Locator =>
     has: page.locator(".nom", { hasText: new RegExp(`^\\s*${echappe(nom)}\\s*$`, "iu") }),
   });
 
+const aVerifier = (page: Page): Locator => page.locator("section", { hasText: "Vous en avez" });
+
 test("relever une zone à vide met ce qui manque sur la liste de courses", async ({ page }) => {
   const parPlat = cibles();
   const titre = await poserUnPlat(page, (t) => parPlat.has(t));
@@ -89,7 +91,7 @@ test("relever une zone à vide met ce qui manque sur la liste de courses", async
   // dit qu'il en reste ne s'achète pas les yeux fermés, il se vérifie.
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
-  await expect(page.locator(".co-vide", { hasText: "Vous en avez" })).toContainText(ingredient);
+  await expect(aVerifier(page)).toContainText(ingredient);
   await expect(ligneDe(page, ingredient)).toHaveCount(0);
 
   // LE GESTE : ouvrir le placard, constater qu'il n'y a plus rien, le dire.
@@ -117,7 +119,7 @@ test("relever une zone à vide met ce qui manque sur la liste de courses", async
   // sur un localisateur vide échoue au lieu de passer. Le dépôt connaît le
   // piège dans l'autre sens (`not.toHaveText` passe quand l'élément n'est plus
   // là) ; c'est la même leçon, prise par l'autre bout.
-  await expect(page.locator(".co-vide", { hasText: mot })).toHaveCount(0);
+  await expect(aVerifier(page).filter({ hasText: mot })).toHaveCount(0);
 
   // ET ÇA SURVIT AU RECHARGEMENT, parce que rien de tout ça n'est stocké : la
   // liste se recalcule, le niveau du placard se REJOUE depuis le journal. Si le

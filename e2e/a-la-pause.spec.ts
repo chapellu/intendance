@@ -59,7 +59,7 @@ test("depuis le cockpit, la ligne « Ce soir » nomme un plat et ce qui attend �
   // LA MISE EN PLACE, PAS LA LECTURE : le plat est posé, la fiche le relit.
   await expect(page).toHaveURL(new RegExp(`#/cuisine/cuisiner/${jourDeCoursesISO()}/diner$`));
   await expect(page.locator(".co-fiche-tete .t")).toHaveText(titre);
-  await expect(page.locator(".co-mep")).toBeVisible();
+  await expect(page.getByRole("button", { name: /C’est parti|Terminer/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "‹ Revenir" })).toHaveCount(0);
 
   // Et le cockpit le sait : le dîner est posé, avec l'heure où le lancer.
@@ -90,7 +90,7 @@ test("un seul tap : « Je lance ça » sur la ligne du cockpit pose le plat et o
 
   await expect(page).toHaveURL(new RegExp(`#/cuisine/cuisiner/${jourDeCoursesISO()}/diner$`));
   await expect(page.locator(".co-fiche-tete .t")).toHaveText(titre);
-  await expect(page.locator(".co-mep")).toBeVisible();
+  await expect(page.getByRole("button", { name: /C’est parti|Terminer/ })).toBeVisible();
 });
 
 test("la porte de la facette s'ouvre sur ce soir ; « Combien de repas ? » reste, en dessous", async ({

@@ -13,6 +13,21 @@
 
 .k-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
+.k-partage { display: flex; gap: var(--space-2); }
+.k-partage > * { flex: 1; min-width: 0; }
+
+.k-pied { padding: var(--space-2) var(--space-4) var(--space-4); }
+
+.k-champ {
+  flex: 1; min-width: 0; min-height: 44px; font: inherit;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  border: 1px solid var(--color-neutral-200); background: var(--color-surface); color: var(--color-text);
+}
+
+/* Le bas de l'écran remonte au-dessus de l'annonce : elle est fixe, et couvrait
+   le dernier bouton de la page tant qu'elle durait. */
+.co-corps:has(.aj-toast) { padding-bottom: 112px; }
+
 .k-segments { align-self: flex-start; width: fit-content; }
 
 .k-chevron {
@@ -21,6 +36,7 @@
   transform: translateY(-25%) rotate(45deg); transition: transform .15s;
 }
 [data-panel-open] > .k-chevron { transform: translateY(25%) rotate(225deg); }
+.k-depliant-discret { justify-content: space-between; }
 .k-depliant-corps { padding-top: var(--space-3); }
 
 @media (prefers-reduced-motion: reduce) {
