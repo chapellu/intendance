@@ -11,7 +11,7 @@
 import type { EtatCourse } from "../db";
 import { cleDeLArticle } from "../db";
 import type { LigneAAcheter } from "../model/aAcheter";
-import { boitesAAcheter, type LignePanier } from "../model/calcul";
+import { boitesAAcheter, ecrireQuantite, type LignePanier } from "../model/calcul";
 import { pluriel } from "../model/paquet";
 import { enUnitesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
 import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
@@ -294,7 +294,9 @@ export const quantiteDeLArticle = (l: LignePanier): string => {
   if (l.unit === UNITE_PLANCHER) return enUnitesDAchat(l.qty, l.achat);
   const n = boitesAAcheter(l);
   if (n != null && l.boite) return `${n} ${pluriel(l.boite.nom, n)} (${fmt(l.qty)} ${l.unit})`;
-  return `${fmt(l.qty)} ${l.unit}`;
+  // « 4 pièces » : la pièce se dit ici, le nom est à l'autre bout de la ligne.
+  if (l.unit === "pièce") return `${fmt(l.qty)} ${pluriel(l.unit, l.qty)}`;
+  return ecrireQuantite(l.qty, l.unit);
 };
 
 /**

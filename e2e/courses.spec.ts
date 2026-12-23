@@ -33,3 +33,23 @@ test("mettre un article dans le sac, le ranger, et le retrouver rangé", async (
   await page.getByRole("button", { name: /Déjà rangés \(\d+\)/ }).click();
   await expect(page.locator("button.co-art").filter({ hasText: nom }).first()).toHaveClass(/rentre/);
 });
+
+test("un pouce de trop se rattrape : ranger et remettre à zéro s'annulent", async ({ page }) => {
+  await poserUnPlat(page);
+  await page.goto("/#/cuisine/courses");
+  await attendreLApp(page);
+
+  const article = page.locator("button.co-art").filter({ hasText: /pour \d plats?/ }).first();
+  await article.click();
+  await page.getByRole("button", { name: /Ranger au stock — 1 article/ }).click();
+  await expect(page.getByRole("button", { name: /Déjà rangés \(1\)/ })).toBeVisible();
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("button", { name: /Déjà rangés/ })).toHaveCount(0);
+  await expect(article).toHaveClass(/coche/);
+
+  await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
+  await page.getByRole("button", { name: "Remettre la liste à zéro" }).click();
+  await expect(page.locator("button.co-art.coche")).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect(article).toHaveClass(/coche/);
+});

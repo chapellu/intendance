@@ -52,7 +52,7 @@ test("allumer Claude, relever, accepter « à la liste », refuser « pas ce mid
   // La clé du téléphone, là où elle se colle déjà (T179).
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
-  await page.getByRole("button", { name: /Références du magasin/ }).click();
+  await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await page.getByLabel("Clé du magasin").fill(CLE);
   await page.getByRole("button", { name: "Enregistrer" }).click();
 
