@@ -10,5 +10,6 @@ export { Champ } from "./Champ";
 export { Depliant } from "./Depliant";
 export { Feuille } from "./Feuille";
 export { Note, Partage, Pile, Rangee, Section, Titre, Vide } from "./Page";
+export { Pied } from "./Pied";
 export { Recherche } from "./Recherche";
 export { Segments } from "./Segments";
