@@ -7,6 +7,7 @@ export { BarreDAction } from "./BarreDAction";
 export { Bouton, LienBouton } from "./Bouton";
 export type { VarianteBouton } from "./Bouton";
 export { Champ } from "./Champ";
+export { Choix } from "./Choix";
 export { Compteur } from "./Compteur";
 export { Depliant } from "./Depliant";
 export { Feuille } from "./Feuille";

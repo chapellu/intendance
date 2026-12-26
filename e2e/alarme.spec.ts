@@ -161,3 +161,29 @@ test("mettre en pause décroche la sonnerie — sinon elle partirait sans minute
   expect(annules).toBe(poses.length);
   expect(poses.length).toBeGreaterThan(8);
 });
+
+// T223 — ON AVANCE, ET LE MINUTEUR SUIT. Il disparaissait avec son étape : on ne
+// voyait plus ce qu'il restait, et il fallait revenir en arrière pour l'arrêter.
+test("un minuteur lancé se lit et s'arrête depuis l'étape suivante", async ({ page }) => {
+  await page.clock.install();
+  await ouvrirLeGuide(page, guide.id);
+  await page.locator(".co-minuteur").dispatchEvent("click");
+  await expect(page.locator(".co-minuteur")).toHaveClass(/actif/);
+  await page.locator(".co-pas .suiv").dispatchEvent("click");
+
+  const ailleurs = page.locator(".co-ailleurs");
+  await expect(ailleurs).toContainText("Étape 1");
+  await expect(ailleurs.locator("b")).toHaveText(/^\d+:\d\d$/);
+
+  // L'app rouverte sur l'étape 2 n'a pas oublié le minuteur de l'étape 1.
+  await page.reload();
+  await page.getByRole("button", { name: "Reprendre à l’étape 2" }).dispatchEvent("click");
+  await expect(ailleurs).toContainText("Étape 1");
+
+  await page.clock.fastForward((minutes * 60 + 1) * 1000);
+  const fini = page.getByRole("alert");
+  await expect(fini).toContainText("Étape 1 : minuteur terminé");
+  await expect(ailleurs).toHaveCount(0);
+  await fini.getByRole("button", { name: "Arrêter" }).click();
+  await expect(fini).toHaveCount(0);
+});

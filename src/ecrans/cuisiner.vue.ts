@@ -113,6 +113,39 @@ export function aArmer(etat: EtatMinuteur, maintenant: number): number | null {
   return etat && "fin" in etat && etat.fin > maintenant ? etat.fin : null;
 }
 
+/** Un minuteur lancé à une autre étape que celle qu'on lit. */
+export interface MinuteurAilleurs {
+  /** L'index de son étape. */
+  etape: number;
+  reste: number;
+  sonne: boolean;
+}
+
+/** Au-delà, un minuteur fini n'est plus une nouvelle : c'est la fiche d'hier. */
+const OUBLIE = 60 * 60 * 1000;
+
+/**
+ * Les minuteurs des AUTRES étapes qui ont encore quelque chose à dire — T223.
+ *
+ * AVANCER PENDANT QUE L'EAU CHAUFFE EST LE CAS NORMAL, et le minuteur
+ * disparaissait avec son étape : il fallait revenir pour lire ce qu'il restait,
+ * et revenir encore pour le faire taire. Celui qui finit le premier d'abord. Un
+ * minuteur en pause se tait : il n'attend personne.
+ */
+export function minuteursAilleurs(
+  etats: readonly EtatMinuteur[],
+  etape: number,
+  maintenant: number,
+): MinuteurAilleurs[] {
+  return etats
+    .flatMap((e, n) => (n !== etape && e && "fin" in e && maintenant - e.fin < OUBLIE ? [{ n, fin: e.fin }] : []))
+    .sort((a, b) => a.fin - b.fin)
+    .map(({ n, fin }) => {
+      const m = minuteur({ fin }, 0, maintenant);
+      return { etape: n, reste: m.reste, sonne: m.sonne };
+    });
+}
+
 /**
  * Est-ce que CETTE étape mérite un minuteur ?
  *
