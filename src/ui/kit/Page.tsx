@@ -7,10 +7,13 @@ export function Titre({ niveau = 1, children }: { niveau?: 1 | 2; children: Reac
 }
 
 /** Un bloc nommé, titre compris. */
-export function Section({ titre, children }: { titre: string; children: ReactNode }) {
+export function Section({ titre, geste, children }: { titre: string; /** Un `Bouton` discret, au bout du titre. */ geste?: ReactNode; children: ReactNode }) {
   return (
     <section className="k-pile" data-espace="s">
-      <h2 className="co-kicker k-section-titre">{titre}</h2>
+      <div className="k-section-tete">
+        <h2 className="co-kicker k-section-titre">{titre}</h2>
+        {geste}
+      </div>
       {children}
     </section>
   );

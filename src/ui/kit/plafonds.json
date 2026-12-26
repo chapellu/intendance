@@ -80,9 +80,9 @@
     "btn": 1
   },
   "src/ecrans/Stock.tsx": {
-    "brut": 38,
-    "style": 73,
-    "btn": 29
+    "brut": 5,
+    "style": 6,
+    "btn": 1
   },
   "src/ecrans/Ticket.tsx": {
     "brut": 15,
@@ -90,7 +90,7 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 197
+    "corps": 196
   },
   "src/ui/AVenir.tsx": {
     "style": 1

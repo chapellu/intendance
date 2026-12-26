@@ -7279,7 +7279,7 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 - [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
 
 Reste, dans l'ordre :
-- [ ] Stock, Cuisiner et le budget (Courses : T220), écran par écran, à mesure que les branches ouvertes rentrent
+- [ ] Cuisiner et le budget (Courses : T220, Stock : T222), écran par écran, à mesure que les branches ouvertes rentrent
 - [x] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre (T221)
 - [ ] Le même plat proposé à midi et le soir
 - [ ] Une échelle de textes : 27 tailles aujourd'hui
@@ -7319,3 +7319,14 @@ La fiche (T91) et la mise en place (T112) montraient la même liste l'une après
 - [x] « Le reste se garde » ne s'écrit que si la recette dit quoi garder ; la même page annonçait un reste, puis « rien à mettre de côté »
 - [x] Les pastilles d'ingrédient se touchent sur 44 px
 - [ ] La sortie et le guide, encore hors du catalogue
+
+## T222 — Stock, une ligne par denrée
+
+« Modifier · Déplacer · Fini » sous chaque nom : une étagère de sept lignes prenait deux écrans et demi.
+
+- [x] Une denrée tient sur une ligne, avec un seul geste visible : « Fini », « Ranger » tant qu'elle n'a pas de place, « Congeler » quand elle presse. Toucher la ligne ouvre le compte et le reste
+- [x] Tout s'annule : « Fini », un compte corrigé, un déplacement, une étagère recomptée. Avant, seuls les lots du frigo se rattrapaient
+- [x] « Tout recompter » passe sous la liste ; les cotes de l'étagère ne s'affichent plus
+- [x] Les réglages : les − et + font 44 px
+- [x] Au catalogue : `Compteur` ; `Depliant` a un détail, `Section` un geste
+- [ ] Le plan et les pastilles de signal restent hors du catalogue : aucun autre écran n'en a

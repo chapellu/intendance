@@ -30,7 +30,7 @@
 //
 // Port de `apps/proto-shell/comptoir.js` (`ecranStock`).
 
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { ajouterLot, base, retirerLot, retirerLots, type LotStock } from "../db";
 import {
   useCatalogue,
@@ -40,7 +40,7 @@ import {
   usePlanchersDenrees,
   useSemaine,
 } from "../db/hooks";
-import { corrigerLigne, corrigerPieces, deplacer, releverZone } from "../db/journal";
+import { annulerEvenement, corrigerLigne, corrigerPieces, deplacer, releverZone } from "../db/journal";
 import { CONGELO, phraseDeLimite, ZONES_FROID } from "../model/froid";
 import {
   poserPlancher,
@@ -59,6 +59,19 @@ import { aller } from "../nav/useRoute";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { Corps } from "../ui/Coquille";
 import { Icone, iconeEspace } from "../ui/icones";
+import {
+  Annulable,
+  Bouton,
+  Compteur,
+  Depliant,
+  Note,
+  Rangee,
+  Recherche,
+  Section,
+  Titre,
+  Vide,
+  type Fait,
+} from "../ui/kit";
 import {
   baisserPlancher,
   conseilDe,
@@ -84,6 +97,11 @@ import {
   type ZoneVue,
 } from "./stock.vue";
 
+/** UN SEUL « ANNULER » POUR L'ÉCRAN (T222) : chaque ligne y dit ce qu'elle vient
+ *  de faire. Avant, seuls les lots du frigo se rattrapaient ; « Fini » sur un
+ *  paquet de riz ne se défaisait pas. */
+const Annoncer = createContext<(f: Fait) => void>(() => undefined);
+
 export function Stock() {
   const { catalogue } = useCatalogue();
   const { jeu, calc } = useSemaine(catalogue);
@@ -101,14 +119,11 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
   // qui n'ont rien à dire sur le signal choisi pâlissent.
   const [signal, setSignal] = useState<Signal | null>(null);
 
-  // CE QU'ON VIENT DE RETIRER, LE TEMPS DE SE RAVISER. Un lot supprimé d'un
-  // doigt sur un téléphone qu'on tient d'une main est un lot supprimé par
-  // erreur une fois sur dix ; il n'existe aucun ailleurs où aller le rechercher.
-  // La mémoire est celle de l'écran : quitter l'inventaire vaut confirmation.
-  //
-  // UNE LISTE, DEPUIS T105 : « tout est perdu » retire un rangement entier, et
-  // se raviser doit le rendre entier aussi.
-  const [retire, setRetire] = useState<LotStock[] | null>(null);
+  // CE QU'ON VIENT DE FAIRE, LE TEMPS DE SE RAVISER. Un lot supprimé d'un doigt
+  // sur un téléphone qu'on tient d'une main est un lot supprimé par erreur une
+  // fois sur dix ; il n'existe aucun ailleurs où aller le rechercher. « Tout est
+  // perdu » (T105) se rend entier, lui aussi.
+  const [fait, setFait] = useState<Fait | null>(null);
 
   // LA QUESTION DE « TOUT EST PERDU », POSÉE DANS LA PAGE. Pas de `confirm()` :
   // une boîte du navigateur ne dit pas le nombre dans la langue de l'écran, et
@@ -181,7 +196,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
     const lot = await base.stock.get(id);
     if (!lot) return;
     await retirerLot(base, id);
-    setRetire([lot]);
+    annoncerRetrait([lot]);
   };
 
   const toutPerdre = async (refs: readonly string[]) => {
@@ -189,13 +204,20 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
     const perdus = (await base.stock.bulkGet(ids)).filter((l): l is LotStock => !!l);
     await retirerLots(base, ids);
     setConfirme(null);
-    setRetire(perdus);
+    annoncerRetrait(perdus);
   };
 
-  const rendre = async () => {
-    if (!retire) return;
-    for (const lot of retire) await rendreUn(lot);
-    setRetire(null);
+  const annoncerRetrait = (lots: LotStock[]) => {
+    if (!lots.length) return;
+    setFait({
+      texte:
+        lots.length === 1
+          ? `« ${nomDuType(lots[0]!.type)} » retiré de l’inventaire.`
+          : `${lots.length} lots retirés de l’inventaire.`,
+      annuler: async () => {
+        for (const lot of lots) await rendreUn(lot);
+      },
+    });
   };
 
   const rendreUn = async (retire: LotStock) => {
@@ -224,6 +246,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
   };
 
   return (
+    <Annoncer.Provider value={setFait}>
     <Corps plat>
       {/* LE SEUL CHEMIN QUI RESTAIT VERS LA GRILLE, ET IL MENTAIT DEUX FOIS.
           T88 a éteint l'agenda en pensant que plus rien n'y menait ; ce
@@ -237,8 +260,8 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         </button>
       ) : null}
       <div className="st-tete">
-        <div className="co-h">Stock</div>
-        <AjouterAuStock catalogue={jeu.catalogue} panier={calc.panier} titreSuggestions="À acheter" />
+        <Titre>Stock</Titre>
+        <AjouterAuStock catalogue={jeu.catalogue} panier={calc.panier} titreSuggestions="À acheter" onAjoute={setFait} />
       </div>
 
       {plan ? (
@@ -304,72 +327,61 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
           ))
         : null}
 
-      {/* LE RETOUR EN ARRIÈRE, tant qu'on est sur l'écran — et HORS du panneau :
-          toucher un autre meuble ne doit pas faire oublier ce qu'on vient de
-          retirer. Il dit ce qui est parti : « retiré » sans nom laisse chercher
-          lequel. */}
-      {retire ? (
-        <div className="co-note" style={{ marginTop: "var(--space-3)" }}>
-          {retire.length === 1
-            ? `« ${nomDuType(retire[0]!.type)} » retiré de l’inventaire.`
-            : `${retire.length} lots retirés de l’inventaire.`}{" "}
-          <button className="btn btn-ghost st-petit" onClick={() => void rendre()}>
-            Annuler
-          </button>
-        </div>
-      ) : null}
+      <div className="st-suite">
+        <Produits titre="Fruits et légumes" liste={hors.filter((h) => h.porte === "fruits")} />
+        <Produits
+          titre="Rentrés, à ranger au placard"
+          liste={hors.filter((h) => h.porte === "placard")}
+          zones={[...ZONES_FROID.map((z) => ({ id: z.id, nom: z.label })), ...vue.gardeManger.zones]}
+        />
 
-      <Produits titre="Fruits et légumes" liste={hors.filter((h) => h.porte === "fruits")} />
-      <Produits
-        titre="Rentrés, à ranger au placard"
-        liste={hors.filter((h) => h.porte === "placard")}
-        zones={[...ZONES_FROID.map((z) => ({ id: z.id, nom: z.label })), ...vue.gardeManger.zones]}
-      />
+        <GardeManger vue={vue.gardeManger} placard={placard} />
 
-      <GardeManger vue={vue.gardeManger} placard={placard} />
+        {auPlacard.length ? (
+          <Section titre="Lots au placard">
+            <div>
+              {auPlacard.map((l) => (
+                <Lot key={l.cle} lot={l} retirer={retirer} />
+              ))}
+            </div>
+          </Section>
+        ) : null}
 
-      {auPlacard.length ? (
-        <>
-          <div className="co-kicker" style={{ margin: "var(--space-4) var(--space-1) var(--space-2)" }}>
-            Lots au placard
-          </div>
-          {auPlacard.map((l) => (
-            <Lot key={l.cle} lot={l} retirer={retirer} />
-          ))}
-        </>
-      ) : null}
-
-      {/* LES RÉGLAGES, À PART. Ce qu'on veut toujours avoir et la place qui
-          reste se décident de temps en temps ; ils ne doivent pas passer devant
-          ce qu'on a, qu'on regarde tous les jours. */}
-      <Reglages>
-        <PlanchersDenrees vue={planchersDenrees} />
-        <Planchers vue={planchers} />
-          <div className="co-kicker" style={{ margin: "var(--space-4) var(--space-1) var(--space-2)" }}>
-                La place qui reste
-              </div>
+        {/* LES RÉGLAGES, À PART. Ce qu'on veut toujours avoir et la place qui
+            reste se décident de temps en temps ; ils ne doivent pas passer devant
+            ce qu'on a, qu'on regarde tous les jours. */}
+        <Depliant discret titre="Réglages du stock" detail="Ce que je veux toujours avoir, la place qui reste">
+          <div className="st-suite">
+            <PlanchersDenrees vue={planchersDenrees} />
+            <Planchers vue={planchers} />
+            <Section titre="La place qui reste">
               <div className="co-espaces">
-            {vue.espaces.map((e) => (
-              <div key={e.espace} className="co-espace">
-                <div className="nom">{e.nom}</div>
-                {e.plafonds.map((p) => (
-                  <div key={p.nom} className={`plafond${p.commande ? " commande" : ""}`}>
-                    <div className="t">
-                      <span>{p.nom}</span>
-                      <span>{p.libres} libres</span>
-                    </div>
-                    <div className="rail">
-                      <i style={{ width: `${p.part}%` }} />
-                    </div>
+                {vue.espaces.map((e) => (
+                  <div key={e.espace} className="co-espace">
+                    <div className="nom">{e.nom}</div>
+                    {e.plafonds.map((p) => (
+                      <div key={p.nom} className={`plafond${p.commande ? " commande" : ""}`}>
+                        <div className="t">
+                          <span>{p.nom}</span>
+                          <span>{p.libres} libres</span>
+                        </div>
+                        <div className="rail">
+                          <i style={{ width: `${p.part}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                    {e.geste ? <div className="geste">{e.geste}</div> : null}
                   </div>
                 ))}
-                {e.geste ? <div className="geste">{e.geste}</div> : null}
               </div>
-            ))}
+            </Section>
           </div>
+        </Depliant>
+      </div>
 
-      </Reglages>
+      <Annulable fait={fait} onFini={() => setFait(null)} />
     </Corps>
+    </Annoncer.Provider>
   );
 }
 
@@ -468,23 +480,6 @@ function Plan({
   );
 }
 
-/** Les réglages du stock, repliés : on les ouvre quand on veut les changer. */
-function Reglages({ children }: { children: ReactNode }) {
-  const [ouvert, setOuvert] = useState(false);
-  return (
-    <div className="st-reglages">
-      <button className="st-reglages-tete" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
-        <span>
-          <b>Réglages du stock</b>
-          <span className="co-note"> · ce que je veux toujours avoir, la place</span>
-        </span>
-        <span aria-hidden="true">{ouvert ? "▾" : "▸"}</span>
-      </button>
-      {ouvert ? children : null}
-    </div>
-  );
-}
-
 /** L'encart vert du panneau : le conseil de rangement de ce qui est ici. */
 function Conseil({ phrases }: { phrases: readonly string[] }) {
   if (!phrases.length) return null;
@@ -534,10 +529,8 @@ function Appareil({
   const p = perte(depot.depot, espace);
   return (
     <div className="co-espace st-panneau">
-      <div className="nom" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span>{nom}</span>
-      </div>
-      {cat?.note ? <div className="co-note">{cat.note}</div> : null}
+      <div className="nom">{nom}</div>
+      {cat?.note ? <Note>{cat.note}</Note> : null}
       <Conseil phrases={conseil} />
 
       {ici.map((l) => (
@@ -550,29 +543,25 @@ function Appareil({
           zones={ZONES_FROID.filter((z) => z.id !== espace).map((z) => ({ id: z.id, nom: z.label }))}
         />
       ))}
-      {!ici.length && !produits.length ? <div className="co-vide">Rien ici.</div> : null}
+      {!ici.length && !produits.length ? <Vide>Rien ici.</Vide> : null}
 
       {/* T105 — UN GESTE PAR RANGEMENT, sous la liste qu'il vide : on voit ce
           qui part avant de le dire parti. */}
       {p ? (
         confirme === p.espace ? (
-          <div className="co-note" style={{ marginTop: "var(--space-3)" }}>
-            {p.question}{" "}
-            <button className="btn btn-ghost st-petit" onClick={() => void toutPerdre(p.refs)}>
-              {p.confirmer}
-            </button>{" "}
-            <button className="btn btn-ghost st-petit" onClick={() => setConfirme(null)}>
-              Non
-            </button>
+          <div className="st-gestes">
+            <Note>{p.question}</Note>
+            <Rangee>
+              <Bouton onClick={() => void toutPerdre(p.refs)}>{p.confirmer}</Bouton>
+              <Bouton variante="discret" onClick={() => setConfirme(null)}>
+                Non
+              </Bouton>
+            </Rangee>
           </div>
         ) : (
-          <button
-            className="btn btn-ghost st-petit"
-            style={{ marginTop: "var(--space-3)" }}
-            onClick={() => setConfirme(p.espace)}
-          >
+          <Bouton variante="discret" onClick={() => setConfirme(p.espace)}>
             {p.bouton}
-          </button>
+          </Bouton>
         )
       ) : null}
 
@@ -601,39 +590,24 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
   const [ouvert, setOuvert] = useState(false);
   if (!vue) return null;
   return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          margin: "var(--space-4) var(--space-1) var(--space-2)",
-        }}
-      >
-        <span className="co-kicker">Plats d’avance au congélateur</span>
-        {/* T89 — LE MÊME BOUTON QU'AU PLACARD, ET AU MÊME ENDROIT. « En
-            ajouter » est le geste qui manquait : sans lui, un plancher de dépôt
-            ne pouvait naître que d'une proposition, donc jamais avant que le
-            journal ait vu deux cuissons.
-
-            IL EST NOMMÉ, PARCE QU'IL Y EN A DEUX. Deux boutons « En ajouter » à
-            trois écrans de distance se lisent très bien à l'œil — la section
-            au-dessus dit laquelle — et sont indiscernables pour qui n'entend que
-            le bouton, lecteur d'écran ou parcours. Le rangement va donc dans le
-            nom accessible, jamais dans le texte : « En ajouter au congélateur »
-            écrit en toutes lettres déborderait la ligne du titre. */}
-        <button
-          className="co-retour"
-          aria-label={ouvert ? "fermer les planchers du congélateur" : "en ajouter un au congélateur"}
+    // LE BOUTON EST NOMMÉ PAR SON RANGEMENT, parce qu'il y en a deux : « En
+    // ajouter » tout court ne dit pas lequel à qui n'entend que le bouton (T89).
+    <Section
+      titre="Plats d’avance au congélateur"
+      geste={
+        <Bouton
+          variante="discret"
+          nom={ouvert ? "fermer les planchers du congélateur" : "en ajouter un au congélateur"}
+          ouvert={ouvert}
           onClick={() => setOuvert(!ouvert)}
         >
           {ouvert ? "Fermer" : "En ajouter"}
-        </button>
-      </div>
-
+        </Bouton>
+      }
+    >
       <div className="co-espace">
         <div className="nom">Pour les soirs sans temps</div>
-        <div className="co-note">{vue.secours}</div>
+        <Note>{vue.secours}</Note>
         {vue.sous ? (
           <div className="geste">En dessous du minimum : « Repas » met en avant les plats qui le refont.</div>
         ) : null}
@@ -643,116 +617,112 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
       </div>
 
       {vue.poses.map((p) => (
-        <div key={p.type} className="co-lot">
-          <span style={{ flex: 1 }}>
-            <div className="nom">{p.nom}</div>
-            <div className="ou">
-              {p.population === "apport" ? "de quoi accélérer un soir" : "un dîner d’avance"}
-              {p.plats.length ? ` · se recharge en cuisinant ${p.plats.join(", ")}` : ""}
-            </div>
-            <div style={{ display: "flex", gap: "var(--space-1)", marginTop: 4 }}>
-              {/* LE NIVEAU SE RÈGLE DEVANT LE TIROIR, comme celui d'une denrée
-                  se règle devant le placard. « Deux, finalement » se pense le
-                  soir où la dernière portion part et où il n'en reste pas. */}
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancher(base, p.type, baisserPlancher(p.niveau))}
-              >
-                −
-              </button>
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancher(base, p.type, p.niveau + 1)}
-              >
-                +
-              </button>
-              {/* RETIRER ICI, C'EST REFUSER — `niveau: null`, la même écriture
-                  que « Non merci ». Un type qu'on cesse de suivre après l'avoir
-                  suivi n'a aucune raison de revenir en proposition à la
-                  prochaine cuisson : ce serait redemander ce qu'on vient de
-                  répondre. Il reste posable à la main, en bas de « Sur quoi ? ». */}
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancher(base, p.type, null)}
-              >
-                Ne plus suivre
-              </button>
-            </div>
-          </span>
-          <span>
-            <div className="q">
-              {p.a} / {p.niveau}
-            </div>
-            <div className={`src ${p.sous ? "estime" : ""}`}>{p.sous ? "à refaire" : "ok"}</div>
-          </span>
-        </div>
+        // LE « − » S'ARRÊTE À UN : retirer un plancher ici, c'est refuser
+        // (`niveau: null`), et un bouton de réglage n'a pas à le décider.
+        <Suivi
+          key={p.type}
+          nom={p.nom}
+          detail={`${p.population === "apport" ? "de quoi accélérer un soir" : "un dîner d’avance"}${p.plats.length ? ` · se recharge en cuisinant ${p.plats.join(", ")}` : ""}`}
+          a={p.a}
+          niveau={p.niveau}
+          etat={p.sous ? "à refaire" : "ok"}
+          sous={p.sous}
+          moins={baisserPlancher(p.niveau)}
+          regler={(n) => void poserPlancher(base, p.type, n)}
+          arreter={() => void poserPlancher(base, p.type, null)}
+        />
       ))}
 
       {vue.propositions.map((p) => (
         <div key={p.type} className="co-lot">
-          <span style={{ flex: 1 }}>
+          <span className="corps">
             <div className="nom">{p.nom}</div>
             <div className="ou">
               cuisiné {p.cuissons} fois
               {p.plats.length ? ` · ${p.plats.join(", ")}` : ""}
             </div>
-            <div style={{ display: "flex", gap: "var(--space-1)", marginTop: 4 }}>
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancher(base, p.type, p.niveau)}
-              >
-                En garder {p.niveau}
-              </button>
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancher(base, p.type, null)}
-              >
+            <Rangee>
+              <Bouton onClick={() => void poserPlancher(base, p.type, p.niveau)}>En garder {p.niveau}</Bouton>
+              <Bouton variante="discret" onClick={() => void poserPlancher(base, p.type, null)}>
                 Non merci
-              </button>
-            </div>
+              </Bouton>
+            </Rangee>
           </span>
         </div>
       ))}
 
+      {/* CE QUI N'EST PAS DANS LA LISTE NE VA PAS AU CONGÉLATEUR : un plancher
+          compte des portions au tiroir. */}
       {ouvert ? (
-        <div className="co-espace" style={{ marginTop: "var(--space-2)" }}>
+        <div className="co-espace">
           <div className="nom">Sur quoi&nbsp;?</div>
           {vue.libres.map((p) => (
             <div key={p.type} className="co-lot">
-              <span style={{ flex: 1 }}>
+              <span className="corps">
                 <div className="nom">{p.nom}</div>
                 <div className="ou">
-                  {p.refuse ? "déjà écarté · " : ""}
+                  {p.a} en stock · {p.refuse ? "déjà écarté · " : ""}
                   {p.population === "apport" ? "de quoi accélérer un soir" : "un dîner d’avance"}
                   {p.plats.length ? ` · ${p.plats.join(", ")}` : ""}
                 </div>
               </span>
-              <span style={{ display: "flex", alignItems: "center", gap: "var(--space-1)" }}>
-                <span className="q">{p.a}</span>
-                <button
-                  className="btn btn-secondary"
-                  style={{ fontSize: 12, padding: "2px 8px" }}
-                  onClick={() => void poserPlancher(base, p.type, 1)}
-                >
-                  En garder 1
-                </button>
-              </span>
+              <Bouton onClick={() => void poserPlancher(base, p.type, 1)}>En garder 1</Bouton>
             </div>
           ))}
-          {/* CE QUI N'EST PAS DANS LA LISTE SE DIT, comme T46 le dit au placard.
-              Ici la barrière n'est pas une classe mais le froid : un plancher
-              compte des portions au congélateur, et le poser sur un reste qui
-              tient trois jours au frigo fabriquerait une cible qui réclamerait
-              de cuisiner tous les trois jours pour rien. */}
         </div>
       ) : null}
+    </Section>
+  );
+}
 
-    </>
+/** Une chose qu'on veut toujours avoir : combien il y en a, combien on en veut. */
+function Suivi({
+  nom,
+  detail,
+  a,
+  niveau,
+  etat,
+  sous,
+  moins,
+  regler,
+  arreter,
+}: {
+  nom: string;
+  detail: string;
+  a: number;
+  niveau: number;
+  etat: string;
+  sous: boolean;
+  /** Le niveau d'un cran plus bas : chaque rangement a sa règle. */
+  moins: number;
+  regler: (n: number) => void;
+  arreter: () => void;
+}) {
+  return (
+    <div className="co-lot">
+      <span className="corps">
+        <div className="nom">{nom}</div>
+        {detail ? <div className="ou">{detail}</div> : null}
+        <Rangee>
+          {/* LE NIVEAU SE RÈGLE DEVANT LE TIROIR : « deux, finalement » se pense
+              le soir où la dernière portion part. */}
+          <Compteur
+            nom={`combien en garder : ${nom}`}
+            valeur={niveau}
+            onChange={(n) => regler(n < niveau ? moins : n)}
+          />
+          <Bouton variante="discret" onClick={arreter}>
+            Ne plus suivre
+          </Bouton>
+        </Rangee>
+      </span>
+      <span>
+        <div className="q">
+          {a} / {niveau}
+        </div>
+        <div className={`src ${sous ? "estime" : ""}`}>{etat}</div>
+      </span>
+    </div>
   );
 }
 
@@ -775,7 +745,6 @@ function GardeManger({
   vue: ReturnType<typeof vueDeLInventaire>["gardeManger"];
   placard: Rejeu | null;
 }) {
-  const [voirOuverts, setVoirOuverts] = useState(false);
   if (!vue.zones.length) return null;
   const presse = vue.aSauver.filter((s) => s.urgence === "haute");
   const ouverts = vue.aSauver.filter((s) => s.urgence !== "haute");
@@ -789,25 +758,21 @@ function GardeManger({
           Neuf paquets de pâtes entamés listés comme neuf urgences noyaient la
           seule ligne qui comptait vraiment. */}
       {presse.length ? (
-        <>
-          <div className="co-kicker" style={{ margin: "var(--space-4) var(--space-1) var(--space-2)" }}>
-            À finir en premier
+        <Section titre="À finir en premier">
+          <div>
+            {presse.map((s) => (
+              <ASauver key={s.cle} s={s} placard={placard} />
+            ))}
           </div>
-          {presse.map((s) => (
-            <ASauver key={s.cle} s={s} placard={placard} />
-          ))}
-        </>
+        </Section>
       ) : null}
       {ouverts.length ? (
-        <div className="co-espace st-ouverts" style={{ marginTop: "var(--space-3)" }}>
-          <button className="st-reglages-tete" style={{ padding: 0, minHeight: 0 }} aria-expanded={voirOuverts} onClick={() => setVoirOuverts(!voirOuverts)}>
-            <span>
-              <b>{ouverts.length} paquets ouverts</b>
-              <div className="co-note">{ouverts.map((s) => s.nom).join(", ")}</div>
-            </span>
-            <span aria-hidden="true">{voirOuverts ? "▾" : "▸"}</span>
-          </button>
-          {voirOuverts ? ouverts.map((s) => <ASauver key={s.cle} s={s} placard={placard} />) : null}
+        <div className="st-ouverts">
+          <Depliant titre={`${ouverts.length} paquets ouverts`} detail={ouverts.map((s) => s.nom).join(", ")}>
+            {ouverts.map((s) => (
+              <ASauver key={s.cle} s={s} placard={placard} />
+            ))}
+          </Depliant>
         </div>
       ) : null}
 
@@ -815,21 +780,14 @@ function GardeManger({
           des points médians elles formaient un pavé de sept lignes qu'on ne lit
           pas — et une liste qu'on ne lit pas vaut une liste vide. */}
       {vue.alertes.length ? (
-        <div className="co-encart" style={{ margin: "var(--space-3) 0", display: "block" }}>
-          <div style={{ display: "flex", gap: "var(--space-1)", alignItems: "baseline" }}>
-            <Icone nom="info" />
-            <b>À déplacer</b>
-          </div>
-          <ul style={{ margin: "var(--space-1) 0 0", paddingLeft: "1.1em" }}>
+        <Section titre="À déplacer">
+          <ul className="st-alertes">
             {vue.alertes.map((a) => (
-              <li key={a} style={{ marginTop: 2 }}>
-                {a}
-              </li>
+              <li key={a}>{a}</li>
             ))}
           </ul>
-        </div>
+        </Section>
       ) : null}
-
     </>
   );
 }
@@ -840,33 +798,18 @@ function Produit({ h, zones }: { h: HorsReleve; zones?: readonly { id: string; n
   // jours devant eux, et c'est la ligne qui doit le dire, pas la mémoire.
   const presse = h.limite !== null && h.limite.jours <= 1;
   return (
-    <div className="co-lot">
-      <span style={{ flex: 1 }}>
-        <div className="nom">{h.nom}</div>
-        {h.limite ? <div className={`ou${presse ? " st-presse" : ""}`}>{phraseDeLimite(h.limite)}</div> : null}
-        <Corriger
-          nom={h.nom}
-          ingredient={h.id}
-          unites={h.unites}
-          pieces={h.pieces}
-          zone={null}
-          {...(zones ? { bouger: { de: h.de, zones } } : {})}
-        />
-        {h.congelable ? (
-          <button
-            className="btn btn-ghost st-petit"
-            aria-label={`congeler : ${h.nom}`}
-            onClick={() => void deplacer(base, h.id, h.de, CONGELO, null)}
-          >
-            Congeler
-          </button>
-        ) : null}
-      </span>
-      <span>
-        <div className="q">{h.quantite}</div>
-        {presse ? <div className="src estime">pressé</div> : null}
-      </span>
-    </div>
+    <Ligne
+      nom={h.nom}
+      quantite={h.quantite}
+      {...(h.limite ? { detail: <span className={`ou${presse ? " st-presse" : ""}`}>{phraseDeLimite(h.limite)}</span> } : {})}
+      {...(presse ? { etat: "pressé" } : {})}
+      ingredient={h.id}
+      unites={h.unites}
+      pieces={h.pieces}
+      zone={null}
+      {...(zones ? { bouger: { de: h.de, zones } } : {})}
+      {...(h.congelable ? { congeler: h.de, vite: presse } : {})}
+    />
   );
 }
 
@@ -882,36 +825,38 @@ function Produits({
 }) {
   if (!liste.length) return null;
   return (
-    <>
-      <div className="co-kicker" style={{ margin: "var(--space-4) var(--space-1) var(--space-2)" }}>
-        {titre}
+    <Section titre={titre}>
+      <div>
+        {liste.map((h) => (
+          <Produit key={`${h.id}|${h.de ?? ""}`} h={h} {...(zones ? { zones } : {})} />
+        ))}
       </div>
-      {liste.map((h) => (
-        <Produit key={`${h.id}|${h.de ?? ""}`} h={h} {...(zones ? { zones } : {})} />
-      ))}
-    </>
+    </Section>
   );
 }
 
 /** Une denrée qui se perd : où elle est, comment la garder si elle presse. */
 function ASauver({ s, placard }: { s: ReturnType<typeof vueDeLInventaire>["gardeManger"]["aSauver"][number]; placard: Rejeu | null }) {
+  const presse = s.urgence === "haute";
+  const unites = placard?.parIngredient.get(s.id)?.unites ?? 0;
   return (
-    <div className="co-lot">
-      <span style={{ flex: 1 }}>
-        <div className="nom">{s.nom}</div>
-        <div className="ou">
-          {s.urgence === "haute" ? `${s.raison} · ` : ""}
-          {s.ou}
-        </div>
-        {s.conserver && s.urgence === "haute" ? <div className="ou">ou&nbsp;: {s.conserver}</div> : null}
-        <Corriger nom={s.nom} ingredient={s.id} unites={placard?.parIngredient.get(s.id)?.unites ?? 0} zone={null} />
-      </span>
-      {s.urgence === "haute" ? (
-        <span>
-          <div className="src estime">pressé</div>
-        </span>
-      ) : null}
-    </div>
+    <Ligne
+      nom={s.nom}
+      detail={
+        <>
+          <span className="ou">
+            {presse ? `${s.raison} · ` : ""}
+            {s.ou}
+          </span>
+          {s.conserver && presse ? <span className="ou">ou&nbsp;: {s.conserver}</span> : null}
+        </>
+      }
+      {...(presse ? { etat: "pressé" } : {})}
+      {...(unites ? { quantite: String(unites) } : {})}
+      ingredient={s.id}
+      unites={unites}
+      zone={null}
+    />
   );
 }
 
@@ -939,37 +884,23 @@ function PlanchersDenrees({ vue }: { vue: PlanchersDenreesVue | null }) {
   const duFond = vue.libres.filter((p) => p.minimumDuFond);
 
   return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-          margin: "var(--space-3) var(--space-1) var(--space-2)",
-        }}
-      >
-        {/* PAS LE MÊME TITRE QUE LA SECTION DU CONGÉLATEUR, et ce n'est pas
-            qu'une affaire de test : deux « Ce qu'on veut toujours avoir » sur le
-            même écran laisseraient croire à une répétition, alors que ce sont
-            deux mécanismes — l'un pousse un plat, l'autre une ligne de courses.
-            Le titre doit porter la différence, puisque c'est tout T41. */}
-        <span className="co-kicker">À toujours avoir au placard</span>
-        {/* NOMMÉ DEPUIS T89, pour la raison écrite en face : le congélateur a
-            gagné le même bouton, et deux « En ajouter » anonymes sur un écran
-            ne se distinguent que par l'œil. */}
-        <button
-          className="co-retour"
-          aria-label={ouvert ? "fermer les planchers du placard" : "en ajouter un au placard"}
+    // PAS LE MÊME TITRE QUE LA SECTION DU CONGÉLATEUR : ce sont deux mécanismes —
+    // l'un pousse un plat, l'autre une ligne de courses (T41).
+    <Section
+      titre="À toujours avoir au placard"
+      geste={
+        <Bouton
+          variante="discret"
+          nom={ouvert ? "fermer les planchers du placard" : "en ajouter un au placard"}
+          ouvert={ouvert}
           onClick={() => setOuvert(!ouvert)}
         >
           {ouvert ? "Fermer" : "En ajouter"}
-        </button>
-      </div>
-
+        </Bouton>
+      }
+    >
       {vue.poses.length === 0 && !ouvert && !duFond.length ? (
-        <div className="co-note" style={{ margin: "0 var(--space-1) var(--space-2)" }}>
-          Rien de suivi. Une denrée suivie revient toute seule dans les courses quand il en manque.
-        </div>
+        <Note>Rien de suivi. Une denrée suivie revient toute seule dans les courses quand il en manque.</Note>
       ) : null}
 
       {/* T158 — LE FOND DE ROULEMENT SE PREND D'UN DOIGT. Ses minimums
@@ -977,17 +908,17 @@ function PlanchersDenrees({ vue }: { vue: PlanchersDenreesVue | null }) {
           ligne — mais trente-huit gestes pour la valider, c'était ne jamais la
           valider : le placard du foyer est resté sans plancher. */}
       {duFond.length ? (
-        <div className="co-espace" style={{ margin: "0 var(--space-1) var(--space-2)" }}>
+        <div className="co-espace st-fond">
           <div className="nom">
             {vue.poses.length ? "Des essentiels ne sont pas encore suivis" : "Les essentiels du placard"}
           </div>
-          <div className="co-note" style={{ margin: "4px 0 var(--space-2)" }}>
+          <Note>
             {duFond.slice(0, 4).map((p) => `${p.nom} ×${p.minimumDuFond}`).join(", ")}
-            {duFond.length > 4 ? ` et ${duFond.length - 4} autres` : ""}. Ils reviendront dans les
-            courses quand il en manque.
-          </div>
-          <button
-            className="btn btn-primary"
+            {duFond.length > 4 ? ` et ${duFond.length - 4} autres` : ""}. Ils reviendront dans les courses quand il en
+            manque.
+          </Note>
+          <Bouton
+            variante="primaire"
             onClick={() =>
               void poserPlanchersDenrees(
                 base,
@@ -996,93 +927,50 @@ function PlanchersDenrees({ vue }: { vue: PlanchersDenreesVue | null }) {
             }
           >
             {vue.poses.length ? `Suivre les ${duFond.length} qui manquent` : `Suivre ces ${duFond.length} essentiels`}
-          </button>
+          </Bouton>
         </div>
       ) : null}
 
       {vue.poses.map((p) => (
-        <div key={p.ingredient} className="co-lot">
-          <span style={{ flex: 1 }}>
-            <div className="nom">{p.nom}</div>
-            <div className="ou">
-              {p.usage ? `${p.usage} · ` : ""}
-              {p.sous ? "à racheter" : "ok"}
-            </div>
-            <div style={{ display: "flex", gap: "var(--space-1)", marginTop: 4 }}>
-              {/* LE NIVEAU SE RÈGLE ICI, PAS DANS UN ÉCRAN DE RÉGLAGES. « Deux,
-                  finalement » se pense devant le placard, au moment où l'on
-                  constate qu'une boîte ne passe pas la semaine. */}
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancherDenree(base, p.ingredient, p.niveau - 1)}
-              >
-                −
-              </button>
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancherDenree(base, p.ingredient, p.niveau + 1)}
-              >
-                +
-              </button>
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void retirerPlancherDenree(base, p.ingredient)}
-              >
-                Ne plus suivre
-              </button>
-            </div>
-          </span>
-          <span>
-            <div className="q">
-              {p.a} / {p.niveau}
-            </div>
-            <div className={`src ${p.sous ? "estime" : ""}`}>{p.sous ? "à racheter" : "ok"}</div>
-          </span>
-        </div>
+        <Suivi
+          key={p.ingredient}
+          nom={p.nom}
+          detail={p.usage ?? ""}
+          a={p.a}
+          niveau={p.niveau}
+          etat={p.sous ? "à racheter" : "ok"}
+          sous={p.sous}
+          moins={p.niveau - 1}
+          regler={(n) => void poserPlancherDenree(base, p.ingredient, n)}
+          arreter={() => void retirerPlancherDenree(base, p.ingredient)}
+        />
       ))}
 
-      {vue.manquent ? (
-        <div className="geste" style={{ margin: "var(--space-2) var(--space-1) 0" }}>
-          {vue.manquent}
-        </div>
-      ) : null}
+      {vue.manquent ? <div className="geste">{vue.manquent}</div> : null}
 
       {ouvert ? (
-        <div className="co-espace" style={{ marginTop: "var(--space-2)" }}>
+        <div className="co-espace">
           <div className="nom">Sur quoi&nbsp;?</div>
           {vue.libres.map((p) => (
             <div key={p.ingredient} className="co-lot">
-              <span style={{ flex: 1 }}>
+              <span className="corps">
                 <div className="nom">{p.nom}</div>
                 <div className="ou">
                   {p.usage === "apero" ? "pour l’apéro · " : ""}
                   {p.a} en stock
                 </div>
               </span>
-              <button
-                className="btn btn-secondary"
-                style={{ fontSize: 12, padding: "2px 8px" }}
-                onClick={() => void poserPlancherDenree(base, p.ingredient, 1)}
-              >
-                En garder 1
-              </button>
+              <Bouton onClick={() => void poserPlancherDenree(base, p.ingredient, 1)}>En garder 1</Bouton>
             </div>
           ))}
           {/* T46 — CE QUI EST INTERDIT SE NOMME. Un placard où quatre denrées
               n'offrent pas le bouton, sans un mot, ressemble à une panne ; et la
               raison est la partie intéressante, puisqu'elle vient de ce que
               l'app peut honnêtement savoir. */}
-          {vue.ecartes ? (
-            <div className="co-note" style={{ marginTop: "var(--space-2)" }}>
-              Ne se suivent pas (l’app ne sait pas les compter)&nbsp;: {vue.ecartes}.
-            </div>
-          ) : null}
+          {vue.ecartes ? <Note>Ne se suivent pas (l’app ne sait pas les compter)&nbsp;: {vue.ecartes}.</Note> : null}
         </div>
       ) : null}
-    </>
+    </Section>
   );
 }
 
@@ -1120,6 +1008,7 @@ function Zone({
   /** L'encart vert : comment ranger ce qui est ici (T141). */
   conseil: readonly string[];
 }) {
+  const annoncer = useContext(Annoncer);
   const [releve, setReleve] = useState<Map<string, number> | null>(null);
   // T139 — les lignes que le relevé du catalogue ne porte pas : celles qu'un
   // œil a déjà rangées ici, puis celles qu'on ajoute dans l'éditeur.
@@ -1155,13 +1044,14 @@ function Zone({
   // partagent le même geste, et le même compte en paquets.
   const ligneDEditeur = (cle: string, ingredient: string, nom: string, note?: string) => (
     <div key={cle} className="co-lot">
-      <span style={{ flex: 1 }}>
+      <span className="corps">
         <div className="nom">{nom}</div>
         {note ? <div className="ou">{note}</div> : null}
       </span>
       <Compteur
-        n={releve?.get(ingredient) ?? 0}
-        poser={(n) => releve && setReleve(new Map(releve).set(ingredient, n))}
+        nom={`combien : ${nom}`}
+        valeur={releve?.get(ingredient) ?? 0}
+        onChange={(n) => releve && setReleve(new Map(releve).set(ingredient, n))}
       />
     </div>
   );
@@ -1170,34 +1060,21 @@ function Zone({
     if (!releve) return;
     // Les lignes à zéro partent AVEC les autres : c'est bien le relevé complet
     // de la zone qui est déclaré, pas une liste de corrections.
-    await releverZone(
+    const id = await releverZone(
       base,
       z.id,
       [...releve].filter(([, n]) => n > 0).map(([ingredient, unites]) => ({ ingredient, unites })),
     );
     setReleve(null);
+    annoncer({ texte: `${z.nom} : recompté`, annuler: () => annulerEvenement(base, id) });
   };
 
   return (
     <div className="co-espace st-panneau">
-      <div className="nom" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span>
-          {z.nom}
-          {z.volume ? <span className="co-note"> · {z.volume}</span> : null}
-        </span>
-        <button
-          className="btn btn-secondary"
-          style={{ fontSize: 12, padding: "4px 10px" }}
-          onClick={() => (releve ? setReleve(null) : ouvrir())}
-        >
-          {releve ? "Annuler" : "Tout recompter"}
-        </button>
-      </div>
-      <div className="co-note">
-        {z.cotes}
-        {z.ambiance ? ` · ${z.ambiance}` : ""}
-        {poids ? ` · ${poids}` : ""}
-      </div>
+      <div className="nom">{z.nom}</div>
+      {/* L'AMBIANCE ET LE POIDS, SANS LES COTES : les centimètres de l'étagère
+          servent au plan, pas à la main qui range (T222). */}
+      {z.ambiance || poids ? <Note>{[z.ambiance, poids].filter(Boolean).join(" · ")}</Note> : null}
       <Conseil phrases={conseil} />
 
       {releve ? (
@@ -1207,32 +1084,29 @@ function Zone({
           {/* T139 — CE QUE LE RELEVÉ DU 26/08 NE CONNAÎT PAS. On choisit dans
               le catalogue, jamais en texte libre : un id qu'aucune recette ne
               lit ne retirerait aucune ligne de courses. */}
-          <div className="co-chercher" style={{ marginTop: "var(--space-2)" }}>
-            <input
-              type="search"
-              aria-label={`ajouter une denrée à ${z.nom}`}
-              placeholder="Ajouter une denrée…"
-              value={cherche}
-              onChange={(ev) => setCherche(ev.target.value)}
-            />
+          <Recherche
+            nom={`ajouter une denrée à ${z.nom}`}
+            invite="Ajouter une denrée…"
+            valeur={cherche}
+            onChange={setCherche}
+          />
+          {trouves.length ? (
+            <Rangee>
+              {trouves.map((c) => (
+                <Bouton key={c.id} onClick={() => ajouter(c.id)}>
+                  + {c.nom}
+                </Bouton>
+              ))}
+            </Rangee>
+          ) : null}
+          <div className="st-gestes">
+            <Bouton variante="primaire" large onClick={() => void valider()}>
+              Valider — ce qui est à 0 n’y est plus
+            </Bouton>
+            <Bouton variante="discret" large onClick={() => setReleve(null)}>
+              Annuler
+            </Bouton>
           </div>
-          {trouves.map((c) => (
-            <button
-              key={c.id}
-              className="btn btn-ghost"
-              style={{ fontSize: 12, padding: "2px 8px", marginTop: 4, marginRight: 4 }}
-              onClick={() => ajouter(c.id)}
-            >
-              + {c.nom}
-            </button>
-          ))}
-          <button
-            className="btn btn-primary btn-block"
-            style={{ marginTop: "var(--space-2)" }}
-            onClick={() => void valider()}
-          >
-            Valider — ce qui est à 0 n’y est plus
-          </button>
         </>
       ) : !dedans ? null : dedans.size ? (
         // CE QUI RESTE ICI, ET RIEN D'AUTRE — T107. La ligne retombait sur
@@ -1259,162 +1133,190 @@ function Zone({
           const e = etatDe(d.ingredient);
           const m = dedans.get(d.ingredient)!;
           return (
-            <div key={d.cle} className="co-lot">
-              <span style={{ flex: 1 }}>
-                <div className="nom">{d.nom}</div>
-                {/* La note dit pourquoi cette ligne existe à part — « à l’huile
-                    d’olive », « distributeur ». Sans elle, deux thons de la
-                    même zone se ressemblent à s’y méprendre. */}
-                {d.note ? <div className="ou">{d.note}</div> : null}
-                {d.alerte ? <div className="ou">⚠ {d.alerte}</div> : null}
-                {/* T142 — on finit ce qu'on a, on ne le rachète pas. */}
-                {"industriel" in d && d.industriel ? <div className="ou industriel">{d.industriel}</div> : null}
-                {/* LE CHIFFRE ET SA DATE, TOUJOURS LISIBLES DESSOUS. C'est ce
-                    qui remplace un score de confiance : trois mots se lisent,
-                    un score se croit. */}
-                <Corriger
-                  nom={d.nom}
-                  ingredient={e?.ingredient ?? d.ingredient}
-                  unites={m.unites}
-                  zone={m.zone}
-                  pieces={m.pieces}
-                  bouger={{ de: z.id, zones: toutes }}
-                />
-              </span>
-              <span>
-                <div className="q">{m.quantite}</div>
-                {e && e.confiance !== "sur" ? <div className="src estime">à vérifier</div> : null}
-              </span>
-            </div>
+            <Ligne
+              key={d.cle}
+              nom={d.nom}
+              quantite={m.quantite}
+              // La note dit pourquoi cette ligne existe à part — « à l’huile
+              // d’olive », « distributeur ». Sans elle, deux thons de la même
+              // zone se ressemblent à s’y méprendre.
+              detail={
+                <>
+                  {d.note ? <span className="ou">{d.note}</span> : null}
+                  {d.alerte ? <span className="ou">⚠ {d.alerte}</span> : null}
+                  {/* T142 — on finit ce qu'on a, on ne le rachète pas. */}
+                  {"industriel" in d && d.industriel ? <span className="ou industriel">{d.industriel}</span> : null}
+                </>
+              }
+              {...(e && e.confiance !== "sur" ? { etat: "à vérifier" } : {})}
+              ingredient={e?.ingredient ?? d.ingredient}
+              unites={m.unites}
+              zone={m.zone}
+              pieces={m.pieces}
+              bouger={{ de: z.id, zones: toutes }}
+            />
           );
         })
       ) : (
-        <div className="co-note">Rien de relevé ici.</div>
+        <Note>Rien de relevé ici.</Note>
+      )}
+      {/* SOUS LA LISTE QU'IL RECOMPTE, comme « Tout jeter » au frigo. */}
+      {releve ? null : (
+        <Bouton variante="discret" onClick={ouvrir}>
+          Tout recompter
+        </Bouton>
       )}
     </div>
   );
 }
 
-/** − n + : un compte de PAQUETS entiers, jamais de grammes (T139). */
-function Compteur({ n, poser }: { n: number; poser: (n: number) => void }) {
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-      <button
-        className="btn btn-secondary"
-        style={{ padding: "2px 10px" }}
-        onClick={() => poser(Math.max(0, n - 1))}
-      >
-        −
-      </button>
-      <b style={{ minWidth: "1.5em", textAlign: "center" }}>{n}</b>
-      <button
-        className="btn btn-secondary"
-        style={{ padding: "2px 10px" }}
-        onClick={() => poser(n + 1)}
-      >
-        +
-      </button>
-    </span>
-  );
-}
-
 /**
- * Corriger UNE ligne du garde-manger, sur place — T139.
+ * Une denrée du stock, sur UNE ligne — T222.
  *
- * « Je n'en ai plus » en un geste, comme sur un lot du dépôt ; « Corriger »
- * ouvre le compte, prérempli de ce que le rejeu croit. L'un et l'autre écrivent
- * une observation à UN constat (`corrigerLigne`) : les autres denrées de la
- * zone ne bougent pas, ce que seul un relevé complet a le droit de faire.
+ * TROIS BOUTONS SOUS CHAQUE NOM FAISAIENT DEUX ÉCRANS D'UNE ÉTAGÈRE DE SEPT
+ * LIGNES. Il en reste un, celui qu'on fait debout devant le placard : « Fini »
+ * — ou « Ranger » tant que la course n'a pas de place, ou « Congeler » quand la
+ * viande n'a plus qu'un jour. Toucher la ligne ouvre le reste : le compte,
+ * déplacer.
+ *
+ * CHAQUE GESTE ÉCRIT UN ÉVÉNEMENT, ET UN SEUL (T139) : les autres denrées de la
+ * zone ne bougent pas, et « Annuler » n'a qu'à retirer celui-là.
  */
-function Corriger({
+function Ligne({
   nom,
+  detail,
+  quantite,
+  etat,
   ingredient,
   unites,
   zone,
-  bouger,
   pieces = null,
+  bouger,
+  congeler,
+  vite = false,
 }: {
   nom: string;
+  detail?: ReactNode;
+  quantite?: string;
+  /** Un mot sous la quantité, quand il y a quelque chose à dire. */
+  etat?: string;
   ingredient: string;
   unites: number;
   zone: string | null;
-  /** T182 — présent, « Modifier » compte des pièces (des œufs), pas des boîtes. */
+  /** T182 — présent, le compte se fait en pièces (des œufs), pas en boîtes. */
   pieces?: number | null;
   /** T180 — d'où la ligne se déplace (`null` : « à ranger »), et vers quoi. */
   bouger?: { de: string | null; zones: readonly { id: string; nom: string }[] };
+  /** T187 — d'où elle part vers le congélateur ; absent, elle n'y va pas. */
+  congeler?: string | null;
+  /** Congeler presse : le bouton passe devant « Fini ». */
+  vite?: boolean;
 }) {
+  const annoncer = useContext(Annoncer);
+  const depart = pieces ?? unites;
+  // Le compte en cours, ou combien on déplace ; un seul des deux est ouvert.
   const [n, setN] = useState<number | null>(null);
   const [vers, setVers] = useState<number | null>(null);
-  const poser = async (v: number) => {
-    await corrigerLigne(base, ingredient, v, zone);
+
+  const faire = async (texte: string, ecriture: Promise<number>) => {
+    const id = await ecriture;
     setN(null);
+    setVers(null);
+    annoncer({ texte, annuler: () => annulerEvenement(base, id) });
   };
-  const compter = async (v: number) => {
-    if (pieces === null || v === 0) return poser(v);
-    await corrigerPieces(base, ingredient, v, zone);
-    setN(null);
+  const finir = () => void faire(`${nom} : il n’y en a plus`, corrigerLigne(base, ingredient, 0, zone));
+  const compter = (v: number) => {
+    if (v === 0) return finir();
+    if (v === depart) return setN(null);
+    void faire(
+      `${nom} : ${v} au lieu de ${depart}`,
+      (pieces === null ? corrigerLigne : corrigerPieces)(base, ingredient, v, zone),
+    );
   };
-  const petit = { fontSize: 12, padding: "2px 8px" };
-  const verbe = bouger?.de === null ? "Ranger" : "Déplacer";
-  if (bouger && vers !== null)
-    return (
-      <Bouger
-        nom={nom}
-        verbe={verbe}
-        n={vers}
-        max={unites}
-        setN={setVers}
-        zones={bouger.zones.filter((z) => z.id !== bouger.de)}
-        aller={async (z) => {
-          // Tout ce qui est là, et pas « n unités » : ce qui part doit être
-          // exactement ce que la ligne montrait, entamé compris.
-          await deplacer(base, ingredient, bouger.de, z, vers >= unites ? null : vers);
-          setVers(null);
-        }}
-        annuler={() => setVers(null)}
-      />
-    );
-  if (n === null)
-    return (
-      <div style={{ display: "flex", gap: "var(--space-1)", marginTop: 4 }}>
-        <button
-          className="btn btn-ghost"
-          style={petit}
-          aria-label={`corriger : ${nom}`}
-          onClick={() => setN(pieces ?? unites)}
-        >
-          Modifier
-        </button>
-        {bouger ? (
-          <button
-            className="btn btn-ghost"
-            style={petit}
-            aria-label={`${verbe.toLowerCase()} : ${nom}`}
-            onClick={() => setVers(Math.max(1, unites))}
-          >
-            {verbe}
-          </button>
-        ) : null}
-        <button
-          className="btn btn-ghost"
-          style={petit}
-          aria-label={`je n’en ai plus : ${nom}`}
-          onClick={() => void poser(0)}
-        >
-          Fini
-        </button>
-      </div>
-    );
+
+  const aRanger = bouger?.de === null;
+  const verbe = aRanger ? "Ranger" : "Déplacer";
+  const fini = (
+    <Bouton variante="discret" nom={`je n’en ai plus : ${nom}`} onClick={finir}>
+      Fini
+    </Bouton>
+  );
+  const deplacement = bouger ? (
+    <Bouton
+      variante={aRanger ? "secondaire" : "discret"}
+      nom={`${verbe.toLowerCase()} : ${nom}`}
+      onClick={() => {
+        setN(null);
+        setVers(Math.max(1, unites));
+      }}
+    >
+      {verbe}
+    </Bouton>
+  ) : null;
+  const auFroid =
+    congeler !== undefined ? (
+      <Bouton
+        variante={vite ? "secondaire" : "discret"}
+        nom={`congeler : ${nom}`}
+        onClick={() => void faire(`${nom} au congélateur`, deplacer(base, ingredient, congeler, CONGELO, null))}
+      >
+        Congeler
+      </Bouton>
+    ) : null;
+  const devant = aRanger ? "ranger" : vite && auFroid ? "congeler" : "fini";
+
   return (
-    <div style={{ display: "flex", gap: "var(--space-1)", alignItems: "center", marginTop: 4 }}>
-      <Compteur n={n} poser={setN} />
-      {pieces !== null ? <span className="co-note">{nom}</span> : null}
-      <button className="btn btn-secondary" style={petit} onClick={() => void compter(n)}>
-        OK
-      </button>
-      <button className="btn btn-ghost" style={petit} onClick={() => setN(null)}>
-        Annuler
-      </button>
+    <div className="co-lot st-ligne">
+      <div className="tete">
+        <button
+          className="ouvre"
+          aria-expanded={n !== null}
+          aria-label={`corriger : ${nom}${quantite ? `, ${quantite}` : ""}`}
+          onClick={() => {
+            setVers(null);
+            setN(n === null ? depart : null);
+          }}
+        >
+          <span className="corps">
+            <span className="nom">{nom}</span>
+            {detail}
+          </span>
+          <span>
+            {quantite ? <span className="q">{quantite}</span> : null}
+            {etat ? <span className="src estime">{etat}</span> : null}
+          </span>
+        </button>
+        {devant === "ranger" ? deplacement : devant === "congeler" ? auFroid : fini}
+      </div>
+      {bouger && vers !== null ? (
+        <Bouger
+          nom={nom}
+          verbe={verbe}
+          n={vers}
+          max={unites}
+          setN={setVers}
+          zones={bouger.zones.filter((z) => z.id !== bouger.de)}
+          aller={(z) =>
+            // Tout ce qui est là, et pas « n unités » : ce qui part doit être
+            // exactement ce que la ligne montrait, entamé compris.
+            void faire(
+              `${nom} → ${z.nom}`,
+              deplacer(base, ingredient, bouger.de, z.id, vers >= unites ? null : vers),
+            )
+          }
+          annuler={() => setVers(null)}
+        />
+      ) : n !== null ? (
+        <div className="st-gestes">
+          <Rangee>
+            <Compteur nom={`combien : ${nom}`} valeur={n} onChange={setN} />
+            <Bouton onClick={() => compter(n)}>OK</Bouton>
+            {devant === "ranger" ? null : deplacement}
+            {devant === "congeler" ? null : auFroid}
+            {devant === "fini" ? null : fini}
+          </Rangee>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1439,29 +1341,30 @@ function Bouger({
   max: number;
   setN: (n: number) => void;
   zones: readonly { id: string; nom: string }[];
-  aller: (zone: string) => Promise<void>;
+  aller: (zone: { id: string; nom: string }) => void;
   annuler: () => void;
 }) {
-  const petit = { fontSize: 12, padding: "2px 8px" };
   return (
-    <div className="st-bouger" role="group" aria-label={`${verbe.toLowerCase()} : ${nom}`}>
+    <div className="st-gestes" role="group" aria-label={`${verbe.toLowerCase()} : ${nom}`}>
       {max > 1 ? (
-        <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
-          <Compteur n={n} poser={(v) => setN(Math.min(max, Math.max(1, v)))} />
-          <span className="co-note">sur {max}</span>
-        </div>
+        <Rangee>
+          <Compteur nom="combien" valeur={n} min={1} max={max} onChange={setN} />
+          <Note>sur {max}</Note>
+        </Rangee>
       ) : null}
-      <div className="co-note">{verbe === "Ranger" ? "Rangé où ?" : "Vers où ?"}</div>
-      <div className="aj-puces">
+      <Note>{verbe === "Ranger" ? "Rangé où ?" : "Vers où ?"}</Note>
+      <Rangee>
         {zones.map((z) => (
-          <button key={z.id} className="aj-puce" onClick={() => void aller(z.id)}>
+          <Bouton key={z.id} onClick={() => aller(z)}>
             {z.nom}
-          </button>
+          </Bouton>
         ))}
-      </div>
-      <button className="btn btn-ghost" style={petit} onClick={annuler}>
-        Annuler
-      </button>
+      </Rangee>
+      <Rangee>
+        <Bouton variante="discret" onClick={annuler}>
+          Annuler
+        </Bouton>
+      </Rangee>
     </div>
   );
 }
@@ -1470,10 +1373,10 @@ function Lot({ lot, retirer }: { lot: LotVue; retirer: (ref: string) => Promise<
   const ref = lot.ref;
   return (
     <div className={`co-lot${lot.epuise ? " mange" : ""}`}>
-      <span style={{ color: "var(--color-neutral-700)", display: "flex" }}>
+      <span className="icone">
         <Icone nom={iconeEspace(lot.espace)} />
       </span>
-      <span style={{ flex: 1 }}>
+      <span className="corps">
         <div className="nom">{lot.nom}</div>
         <div className="ou">{lot.ou}</div>
         {/* L'HORLOGE NE PARLE QUE QUAND ELLE A QUELQUE CHOSE À DIRE, c'est-à-dire
@@ -1482,15 +1385,6 @@ function Lot({ lot, retirer }: { lot: LotVue; retirer: (ref: string) => Promise<
             elle ne barre pas la ligne et n'offre aucun geste. Le reste de frigo
             périmé parle à droite, à la place de la marque (T103). */}
         {lot.horloge ? <div className="ou">{lot.horloge}</div> : null}
-        {ref ? (
-          <button
-            className="btn btn-ghost"
-            style={{ fontSize: 12, padding: "2px 8px", marginTop: 4 }}
-            onClick={() => void retirer(ref)}
-          >
-            Fini
-          </button>
-        ) : null}
       </span>
       <span>
         <div className="q">{lot.quantite}</div>
@@ -1508,6 +1402,11 @@ function Lot({ lot, retirer }: { lot: LotVue; retirer: (ref: string) => Promise<
           <div className={`src ${lot.marque === "urgent" ? "estime" : ""}`}>{lot.marque}</div>
         ) : null}
       </span>
+      {ref ? (
+        <Bouton variante="discret" onClick={() => void retirer(ref)}>
+          Fini
+        </Bouton>
+      ) : null}
     </div>
   );
 }

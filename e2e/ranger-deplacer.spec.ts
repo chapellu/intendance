@@ -37,6 +37,7 @@ test("ajouter en disant où, puis déplacer d'une zone à l'autre", async ({ pag
   await expect(ligne(dessus, /^tomates pelées/).locator(".q")).toHaveText("3 boîtes");
 
   // DÉPLACER deux boîtes sous l'évier.
+  await ligne(dessus, /^tomates pelées/).getByRole("button", { name: "corriger : tomates pelées" }).click();
   await ligne(dessus, /^tomates pelées/).getByRole("button", { name: "déplacer : tomates pelées" }).click();
   const bouger = dessus.getByRole("group", { name: "déplacer : tomates pelées" });
   await bouger.getByRole("button", { name: "−" }).click();
@@ -137,6 +138,7 @@ test("T187 — un poulet au frigo, sa date, puis congelé ; le colin surgelé va
   await expect(ligne(frigo, /^colin/)).toHaveCount(0);
 
   // CONGELER : un geste, et le poulet passe derrière l'autre porte.
+  await poulet.getByRole("button", { name: "corriger : poulet" }).click();
   await poulet.getByRole("button", { name: "congeler : poulet" }).click();
   await expect(ligne(frigo, /^poulet$/)).toHaveCount(0);
   const congelo = await ouvrirRangement(page, "congél");

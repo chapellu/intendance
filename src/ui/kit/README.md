@@ -17,11 +17,12 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Annulable` | « C'est fait — Annuler », après un geste qui coûterait à refaire. Un par écran. |
 | `BarreDAction` | Le geste de l'écran, collé sous le pouce d'une liste qui défile. |
 | `Pied` | Le geste d'un écran plein, sous ce qui défile (la fiche, le guide). |
+| `Compteur` | − n + : un petit nombre entier. |
 | `Champ` | Une ligne à saisir ; `secret` pour une clé. |
 | `Segments` | Deux à quatre façons de voir la même chose. |
 | `Recherche` | Une liste qui s'amincit à la frappe. |
 | `Titre` | Le titre de l'écran. Un seul de niveau 1. |
-| `Section` | Un bloc nommé. |
+| `Section` | Un bloc nommé, avec au plus un geste au bout du titre. |
 | `Note` | Une phrase d'accompagnement. |
 | `Vide` | Rien à montrer : ce qu'il y aurait ici, et comment l'y mettre. |
 | `Pile` | L'espace entre des blocs superposés : `s`, `m`, `l`. |

@@ -1183,7 +1183,23 @@ a.co-apercu { color: inherit; text-decoration: none; }
 /* T181 — créer un produit que le catalogue ne connaît pas. */
 .aj-nouveau { color: var(--color-accent-700); border-bottom: none; }
 /* T180 — ranger, déplacer : combien, puis où. */
-.st-bouger { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-1); }
+.st-suite { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+/* T222 — une denrée tient sur une ligne ; ses autres gestes s'ouvrent dessous. */
+.st-ligne { display: block; padding-block: var(--space-1); }
+.st-ligne > .tete { display: flex; align-items: center; gap: var(--space-1); }
+.st-ligne .ouvre {
+  flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: var(--space-3);
+  background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.st-ligne .ouvre span:not(.corps) { display: block; }
+/* Le même pointillé que sur la fiche : ce chiffre se touche. */
+.st-ligne .q { text-decoration: underline dotted; text-underline-offset: 3px; }
+.st-gestes { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0; }
+.co-lot > .icone { display: flex; color: var(--color-neutral-700); }
+/* Dans le panneau du frigo, l'icône du frigo redit le titre. */
+.st-panneau .co-lot > .icone { display: none; }
+.st-alertes { margin: 0; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6); border-radius: var(--radius-md); background: var(--color-accent-2-200); color: var(--color-accent-2-900); }
+.st-fond .btn { margin-top: var(--space-2); }
 /* T180 — le choix fait, dans « Rangé où ? » et « Déplacer vers ». */
 .aj-puce.on { background: var(--color-neutral-800); color: var(--color-bg); }
 .aj-liste { display: flex; flex-direction: column; margin-top: var(--space-2); }
@@ -1215,14 +1231,6 @@ a.co-apercu { color: inherit; text-decoration: none; }
   background: linear-gradient(to top, var(--color-bg) 70%, transparent);
 }
 .cs-barre .btn { min-height: 52px; font-size: 16px; }
-
-/* — Stock : les réglages, repliés en bas — */
-.st-reglages { margin-top: var(--space-6); border-top: 1px solid var(--color-divider); padding-top: var(--space-2); }
-.st-reglages-tete {
-  width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center;
-  font: inherit; font-size: 14.5px; text-align: left; color: var(--color-text);
-  background: transparent; border: none; cursor: pointer; padding: 0 var(--space-1);
-}
 
 button.p.acheter { font: inherit; font-size: 11px; border: none; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 

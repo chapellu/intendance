@@ -13,6 +13,15 @@
 
 .k-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
+/* 44 px dans les deux sens : « Fini » en faisait 40 de large. */
+.btn { min-width: 44px; }
+
+.k-section-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+
+.k-compteur { display: inline-flex; align-items: center; gap: var(--space-1); }
+.k-compteur .btn { width: 44px; padding: 0; }
+.k-compteur b { min-width: 2ch; text-align: center; }
+
 .k-partage { display: flex; gap: var(--space-2); }
 .k-partage > * { flex: 1; min-width: 0; }
 
@@ -37,6 +46,9 @@
 }
 [data-panel-open] > .k-chevron { transform: translateY(25%) rotate(225deg); }
 .k-depliant-discret { justify-content: space-between; }
+.btn:has(> .k-depliant-titre) { border-radius: var(--radius-md); }
+.k-depliant-titre { text-align: left; white-space: normal; }
+.k-depliant-detail { display: block; font-weight: 400; color: var(--color-neutral-700); }
 .k-depliant-corps { padding-top: var(--space-3); }
 
 @media (prefers-reduced-motion: reduce) {
