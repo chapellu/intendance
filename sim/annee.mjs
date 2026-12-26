@@ -556,7 +556,7 @@ async function courses(j, ev, stats) {
   await aller("cuisine/courses");
   // « .co-kicker » n'existe que s'il y a un rayon à afficher : un jour sans
   // rien à acheter, le harnais plantait (16 jours de l'année n° 12).
-  await attendre(".st-tete", 20_000);
+  await attendre("h1", 20_000);
   await page.waitForTimeout(600);
   const arts = page.locator("button.co-art");
   const n = await arts.count();
@@ -1704,7 +1704,7 @@ async function journee2(idx) {
   // CHAOS — « Ranger au stock » oublié hier : touché ce matin (sept fois sur
   // dix), sinon aux courses suivantes.
   if (CX && !absent && !trou && etat.rangerEnAttente && etat.rangerEnAttente < j && !JOURS_COURSES.includes(dow) && tirage(j, "range-lendemain") < 0.7) {
-    await aller("cuisine/courses"); await attendre(".st-tete", 20_000).catch(() => {}); await page.waitForTimeout(400);
+    await aller("cuisine/courses"); await attendre("h1", 20_000).catch(() => {}); await page.waitForTimeout(400);
     const b = page.getByRole("button", { name: /Ranger au stock/ });
     if (await b.count()) { await tap(b); await page.waitForTimeout(800); }
     chaos(j, "range-rattrape", `« Ranger au stock » touché, courses du ${etat.rangerEnAttente}`);
