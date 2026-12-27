@@ -15,8 +15,9 @@ import { lireAppris, rentrerUnTicket, type ArticleAttendu } from "../db/tickets"
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
 import { candidatsDu, type Candidat } from "../model/ticketCorrespondance";
+import type { LigneAAcheter } from "../model/aAcheter";
 import { lireJournal } from "../db/journal";
-import { Depliant } from "../ui/kit";
+import { Bouton, Choix, Depliant, Note, Puce, Recherche, Rangee as RangeeDeGestes } from "../ui/kit";
 import { QuelleSorte } from "../ui/SorteEtUnite";
 import { accorder, chercherIngredient, sortesDe } from "./stock.vue";
 import type { Catalogue } from "../model/types";
@@ -25,10 +26,13 @@ import { lirePdf } from "./pdf";
 import {
   aRentrer,
   choisir,
+  choisirMaison,
   euros,
   nbAuStock,
+  nbDeLaMaison,
   nbSansChoix,
   phraseDuTotal,
+  produitsDeLaMaison,
   rangeesDu,
   type Rangee,
   type Sortes,
@@ -86,12 +90,15 @@ export function RevueDuTicket({
   image,
   catalogue,
   liste,
+  aLaMain = [],
   onFermer,
   onReprendre,
 }: {
   image: File;
   catalogue: Catalogue;
   liste: ReadonlyMap<string, readonly ArticleAttendu[]>;
+  /** Les lignes mises à la main et encore à acheter : la lessive, que le ticket rayera. */
+  aLaMain?: readonly LigneAAcheter[];
   onFermer: () => void;
   onReprendre: (f: File) => void;
 }) {
@@ -99,6 +106,7 @@ export function RevueDuTicket({
   const [rangees, setRangees] = useState<Rangee[]>([]);
   const [jour, setJour] = useState("");
   const candidats = useMemo(() => candidatsDu(catalogue), [catalogue]);
+  const maison = useMemo(() => produitsDeLaMaison(aLaMain, candidats, catalogue), [aLaMain, candidats, catalogue]);
   const pdf = estUnPdf(image);
   // T226 — les sortes déjà dites au stock passent devant celles du catalogue.
   // Le journal se lit une fois : la revue ne doit pas bouger sous le doigt.
@@ -173,7 +181,7 @@ export function RevueDuTicket({
       <div className="tk-revue">
         <div className="co-vide">{etape.message}</div>
         {pdf ? <BoutonFacture onFichier={onReprendre} /> : <BoutonScanner onImage={onReprendre} />}
-        <button className="btn btn-ghost" onClick={onFermer}>Fermer</button>
+        <Bouton variante="discret" onClick={onFermer}>Fermer</Bouton>
       </div>
     );
   }
@@ -185,7 +193,7 @@ export function RevueDuTicket({
           {new Date(`${etape.jour}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}
           {etape.cochees ? ` · ${etape.cochees} article${etape.cochees > 1 ? "s" : ""} de la liste coché${etape.cochees > 1 ? "s" : ""}` : ""}.
         </div>
-        <button className="btn btn-primary btn-block" onClick={onFermer}>Retour à la liste</button>
+        <Bouton variante="primaire" large onClick={onFermer}>Retour à la liste</Bouton>
       </div>
     );
   }
@@ -194,6 +202,7 @@ export function RevueDuTicket({
   const total = phraseDuTotal(lu);
   const n = nbAuStock(rangees);
   const sans = nbSansChoix(rangees);
+  const deLaMaison = nbDeLaMaison(rangees);
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(jour);
 
   const toutRentrer = async () => {
@@ -238,30 +247,34 @@ export function RevueDuTicket({
           {r.opaque ? <div className="co-note">Ligne de comptoir, sans détail : rentrez plutôt le talon du commerçant.</div> : null}
           <div className="tk-choix">
             {r.reconnu && r.ingredient !== undefined ? (
-              <span className="tag tag-accent">reconnu · {r.ingredient === null ? "pas pour la cuisine" : (candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient)}</span>
+              <span className="tag tag-accent">reconnu · {r.ingredient === null ? (r.maison ? `${nomDeLaMaison(r.maison, maison)} (maison)` : "pas pour la cuisine") : (candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient)}</span>
             ) : (
               r.suggestions.map((s) => (
-                <button key={s.id} className={`tk-puce${r.ingredient === s.id ? " on" : ""}`} aria-pressed={r.ingredient === s.id} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue, sortes))}>
+                <Puce key={s.id} allumee={r.ingredient === s.id} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue, sortes))}>
                   {s.nom}
-                </button>
+                </Puce>
               ))
             )}
             {/* Le choix fait hors des suggestions reste visible, allumé. */}
             {typeof r.ingredient === "string" && !r.reconnu && !r.suggestions.some((s) => s.id === r.ingredient) ? (
-              <button className="tk-puce on" aria-pressed>
-                {candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient}
-              </button>
+              <Puce allumee>{candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient}</Puce>
             ) : null}
             {r.reconnu && r.ingredient === null ? null : (
-              <button
-                className={`tk-puce${r.ingredient === null ? " on" : ""}`}
-                aria-pressed={r.ingredient === null}
-                onClick={() => maj(r.rang, (x) => choisir(x, null, lu, catalogue, sortes))}
-              >
+              <Puce allumee={r.ingredient === null} onClick={() => maj(r.rang, (x) => choisir(x, null, lu, catalogue, sortes))}>
                 pas pour la cuisine
-              </button>
+              </Puce>
             )}
           </div>
+          {/* LA MAISON : une rangée « pas pour la cuisine » peut rayer un article mis à
+              la main sur la liste. Il ne rentre pas au stock ; il sort de la liste. */}
+          {r.ingredient === null && !r.reconnu && maison.length ? (
+            <Choix
+              nom="Produit de la maison"
+              valeur={r.maison ?? null}
+              choix={maison.map((m) => ({ valeur: m.id, nom: m.nom }))}
+              onChange={(id) => maj(r.rang, (x) => choisirMaison(x, id))}
+            />
+          ) : null}
           <ChercherAutre candidats={candidats} onChoisir={(id) => maj(r.rang, (x) => choisir(x, id, lu, catalogue, sortes))} />
           {typeof r.ingredient === "string" && !r.ignoree && (r.variete || sortes(r.ingredient).length) ? (
             <Depliant discret titre={r.variete ? `Sorte : ${r.variete}` : "Préciser la sorte"}>
@@ -292,18 +305,18 @@ export function RevueDuTicket({
             ) : (
               <span className="co-note">{r.ingredient === null ? "pas pour la cuisine" : "à choisir"}</span>
             )}
-            <button className="btn btn-ghost tk-ignorer" onClick={() => maj(r.rang, (x) => ({ ...x, ignoree: !x.ignoree }))}>
+            <Bouton variante="discret" onClick={() => maj(r.rang, (x) => ({ ...x, ignoree: !x.ignoree }))}>
               {r.ignoree ? "Reprendre" : "Ignorer"}
-            </button>
+            </Bouton>
           </div>
         </div>
       ))}
 
       {sans ? <div className="co-note">{sans} ligne{sans > 1 ? "s" : ""} sans ingrédient ne rentrer{sans > 1 ? "ont" : "a"} pas.</div> : null}
-      <button className="btn btn-primary btn-block" disabled={!dateOk || n === 0} onClick={() => void toutRentrer()} data-testid="ticket-rentrer">
-        Tout rentrer — {n} ligne{n > 1 ? "s" : ""}
-      </button>
-      <button className="btn btn-ghost btn-block" onClick={onFermer}>Annuler</button>
+      <Bouton variante="primaire" large inactif={!dateOk || n + deLaMaison === 0} onClick={() => void toutRentrer()} repere="ticket-rentrer">
+        Tout rentrer — {n} ligne{n > 1 ? "s" : ""}{deLaMaison ? ` + ${deLaMaison} de la maison` : ""}
+      </Bouton>
+      <Bouton variante="discret" large onClick={onFermer}>Annuler</Bouton>
     </div>
   );
 }
@@ -336,33 +349,31 @@ function ChercherAutre({ candidats, onChoisir }: { candidats: readonly Candidat[
   const trouves = [...exacts, ...proches];
   return (
     <div className="tk-autre">
-      <input
-        type="search"
-        aria-label="Autre ingrédient"
-        placeholder="autre ingrédient…"
-        value={cherche}
-        onChange={(e) => setCherche(e.currentTarget.value)}
-      />
+      <Recherche nom="Autre ingrédient" invite="autre ingrédient…" valeur={cherche} onChange={setCherche} />
       {cherche.trim() ? (
-        <div className="tk-choix">
-          {trouves.length ? (
-            trouves.map((c) => (
-              <button
+        trouves.length ? (
+          <RangeeDeGestes>
+            {trouves.map((c) => (
+              <Bouton
                 key={c.id}
-                className="tk-puce"
+                variante="discret"
                 onClick={() => {
                   onChoisir(c.id);
                   setCherche("");
                 }}
               >
                 {c.nom}
-              </button>
-            ))
-          ) : (
-            <span className="co-note">Aucun ingrédient de ce nom.</span>
-          )}
-        </div>
+              </Bouton>
+            ))}
+          </RangeeDeGestes>
+        ) : (
+          <Note>Aucun ingrédient de ce nom.</Note>
+        )
       ) : null}
     </div>
   );
 }
+
+/** Le nom d'un produit de la maison : celui de la liste, sinon son id dit à voix haute. */
+const nomDeLaMaison = (id: string, maison: readonly { id: string; nom: string }[]): string =>
+  maison.find((m) => m.id === id)?.nom ?? id.replace(/-/g, " ");

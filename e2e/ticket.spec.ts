@@ -63,7 +63,7 @@ test("un ticket photographié arrive à la revue, puis rentre au stock", async (
   await expect(page.getByTestId("ticket-total")).toContainText("comme le ticket");
   const poireau = page.getByTestId("ticket-rangee").filter({ hasText: "POIREAU VRAC" });
   // Présélectionné (le premier l'emporte nettement), et pesé : 932 g.
-  await expect(poireau.locator(".tk-puce.on")).toHaveText(/poireau/);
+  await expect(poireau.locator('[aria-pressed="true"]')).toHaveText(/poireau/);
   await expect(poireau.getByLabel("Poids par unité")).toHaveValue("932");
   await page.screenshot({ path: "/tmp/ticket-revue.png", fullPage: true });
 
@@ -147,7 +147,7 @@ test("un ticket dit la sorte des pâtes et compte les yaourts en pots", async ({
   ];
   await scanner(page, lignes);
   const rangee = (nom: string) => page.getByTestId("ticket-rangee").filter({ hasText: nom });
-  await expect(rangee("SPAGHETTI").locator(".tk-puce.on")).toHaveText("pâtes");
+  await expect(rangee("SPAGHETTI").locator('[aria-pressed="true"]')).toHaveText("pâtes");
   await rangee("SPAGHETTI").getByRole("button", { name: "Sorte : spaghetti" }).click();
   await expect(rangee("SPAGHETTI").getByRole("radio", { name: "spaghetti" })).toBeChecked();
   await expect(rangee("YAOURT").locator(".tk-qte")).toContainText("pots");

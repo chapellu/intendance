@@ -173,6 +173,7 @@ function Contenu({
           image={photo}
           catalogue={jeu.catalogue}
           liste={listeParIngredient(vue.articles)}
+          aLaMain={ouvertes}
           onFermer={() => setPhoto(null)}
           onReprendre={setPhoto}
         />

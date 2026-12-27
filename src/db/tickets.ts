@@ -8,8 +8,9 @@
 // La photo, elle, n'arrive jamais ici : elle ne quitte pas l'écran.
 
 import type { Base } from "./schema";
-import { journaliserEntree } from "./journal";
-import { memeSorte } from "../model/aAcheter";
+import { cleAAcheter, lireAAcheter } from "./aAcheter";
+import { journaliserEntree, lireJournal } from "./journal";
+import { encoreAAcheter, memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
 import type { Appris } from "../model/ticketCorrespondance";
 
@@ -42,6 +43,8 @@ export interface LigneDuTicket {
   variete?: string;
   mot?: string;
   pieces?: number;
+  /** Produit de la maison : l'id de la ligne à la main que ce ticket raye. */
+  maison?: string;
 }
 
 /**
@@ -63,10 +66,11 @@ export async function rentrerUnTicket(
   const achat = new Date(`${jour}T12:00:00`);
   const pourLaCuisine = lignes.filter((l): l is LigneDuTicket & { ingredient: string } => !!l.ingredient);
 
-  return base.transaction("rw", base.libelles, base.evenements, base.courses, async () => {
+  return base.transaction("rw", base.libelles, base.evenements, base.courses, base.reglages, async () => {
     await apprendre(base, lignes.map((l) => ({
       cle: l.cle,
       ingredient: l.ingredient,
+      ...(l.maison && !l.ingredient ? { maison: l.maison } : {}),
       ...(l.variete !== undefined ? { variete: l.variete } : {}),
       ...(l.pieces ? { pieces: l.pieces } : {}),
     })));
@@ -94,7 +98,17 @@ export async function rentrerUnTicket(
     const maj = Date.now();
     const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).filter((a) => memeSorte(a.variete, l.variete)).map((a) => a.cle)))];
     await base.courses.bulkPut(cles.map((cle) => ({ cle, coche: false, rentre: true, maj })));
-    return { rentrees: pourLaCuisine.length, cochees: cles.length };
+
+    // UN PRODUIT DE LA MAISON SE RAYE, IL NE RENTRE PAS : pas d'entrée au journal
+    // (le placard, les planchers et « Ce soir » ne le voient pas), la ligne à la
+    // main est marquée satisfaite. Sans ligne sur la liste, rien ne s'écrit.
+    const maisons = new Set(lignes.flatMap((l) => (!l.ingredient && l.maison ? [l.maison] : [])));
+    const ouvertes = maisons.size
+      ? encoreAAcheter((await lireAAcheter(base)).filter((l) => maisons.has(l.ingredient)), await lireJournal(base))
+      : [];
+    for (const l of ouvertes)
+      await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
+    return { rentrees: pourLaCuisine.length, cochees: cles.length + ouvertes.length };
   });
 }
 

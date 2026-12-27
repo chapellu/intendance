@@ -70,12 +70,12 @@
     "btn": 1
   },
   "src/ecrans/Ticket.tsx": {
-    "brut": 15,
+    "brut": 5,
     "style": 1,
-    "btn": 7
+    "btn": 2
   },
   "src/styles/organic.css": {
-    "corps": 194
+    "corps": 193
   },
   "src/ui/AVenir.tsx": {
     "style": 1
