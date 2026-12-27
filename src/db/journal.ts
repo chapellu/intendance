@@ -9,7 +9,8 @@
 
 import { facteur } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
-import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type LigneEntree } from "../model/journal";
+import { contexte, rejouer, SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type EvtSansRecette, type LigneEntree, type PriseSansRecette } from "../model/journal";
+import { prisesDuRepas, type Depannage } from "../model/depannage";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
 import { rendreLePainDeLaRation } from "./routines";
@@ -335,7 +336,60 @@ export async function dejaCuisine(base: Base, jour: string, repas: RepasId): Pro
   const jours = await base.evenements.where("jour").equals(jour).toArray();
   // T206 — la ration du midi sans reste n'est pas une cuisson du créneau : un
   // midi cuisiné tard se note encore, et la remplace (`journaliserCuisson`).
-  return jours.some((e) => e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau && !e.routine);
+  return jours.some(occupeLeCreneau(repas));
+}
+
+/** Un événement qui compte le repas pour fait : une cuisson du créneau, ou
+ *  un repas sans recette (T229). */
+const occupeLeCreneau = (repas: RepasId) => (e: Evenement): boolean =>
+  (e.sorte === "cuisine" && e.repas === repas && !e.horsCreneau && !e.routine) ||
+  (e.sorte === "sansRecette" && e.repas === repas);
+
+/**
+ * « On mange ça », depuis une carte : les prises se lisent sur le placard
+ * rejoué À CET INSTANT, puis s'écrivent (`journaliserSansRecette`).
+ */
+export async function mangerSansRecette(
+  base: Base,
+  catalogue: Catalogue,
+  d: Depannage,
+  { jour, repas }: { jour: string; repas: RepasId },
+  aujourdhui = new Date(),
+): Promise<number | null> {
+  const rejeu = rejouer(catalogue, await lireJournal(base), contexte(catalogue), jourISO(aujourdhui));
+  return journaliserSansRecette(
+    base,
+    { jour, repas, parts: catalogue.foyer.parts, prises: prisesDuRepas(catalogue, d, rejeu) },
+    aujourdhui,
+  );
+}
+
+/**
+ * « On mange ça » — T229. Un repas sans recette s'écrit au journal, daté du
+ * jour et rattaché au créneau ; le rejeu en retire les denrées (règle en tête de
+ * `model/depannage.ts`). Rend l'id de l'événement, ou `null` quand le créneau est
+ * déjà fait : un second toucher ne débite pas une seconde fois.
+ * Le défaire : `annulerEvenement`.
+ */
+export async function journaliserSansRecette(
+  base: Base,
+  { jour, repas, parts, prises }: { jour: string; repas: RepasId; parts: number; prises: PriseSansRecette[] },
+  aujourdhui = new Date(),
+): Promise<number | null> {
+  return base.transaction("rw", base.evenements, base.stock, base.reglages, async () => {
+    if (await dejaCuisine(base, jour, repas)) return null;
+    // Comme une cuisson du midi : la ration sans reste de ce jour s'efface.
+    if (repas === "dejeuner") {
+      const effacees = await base.evenements
+        .where("jour")
+        .equals(jour)
+        .filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner" && !!e.routine)
+        .delete();
+      if (effacees) await rendreLePainDeLaRation(base, jour);
+    }
+    const evt: EvtSansRecette = { sorte: "sansRecette", jour, saisi: jourISO(aujourdhui), repas, parts, prises, maj: Date.now() };
+    return (await base.evenements.add(evt as never)) as number;
+  });
 }
 
 /** Annule une cuisson mal cochée. Le journal rend ce geste ordinaire — c'est

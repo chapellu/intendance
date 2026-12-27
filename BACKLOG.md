@@ -7416,5 +7416,5 @@ Vu le 27/12, un jour sans courses : « Aucun dîner ne se fait ce soir » devant
 - [x] Sans plat faisable, « Il ne manque qu'une chose » : trois plats au plus, à un article secondaire, prêts à l'heure. La règle de T185 tient : dès qu'un plat se fait sans achat, ils repassent derrière « Voir plus »
 - [x] « Sans recette » : jusqu'à trois repas rapprochés de ce qui est là (un féculent, un légume, de quoi tenir), quand la main n'est pas pleine. Rien n'entre au catalogue (T197) : ni étapes, ni durée
 - [x] Le cockpit nomme la même chose que l'écran qu'il ouvre
-- [ ] Un repas sans recette ne se décompte pas du stock : « il en manque ? » dit ce qu'on a fini
+- [x] Un repas sans recette ne se décompte pas du stock : « il en manque ? » dit ce qu'on a fini. Fait : « On mange ça » écrit un événement `sansRecette` (ni plat ni cuisson), rejoué comme une cuisson, qui occupe le créneau et s'annule (annonce, ou bouton sur l'écran fait). Règle de débit (tête de `depannage.ts`) : une unité par denrée comptée à l'unité ; `FECULENT_G × parts` pour un féculent pesé ; le lot entier pour un féculent non pesé
 - [ ] Le jambon et les œufs n'y entrent pas : deux tranches ne nourrissent pas la table, et le compte n'est pas toujours en pièces

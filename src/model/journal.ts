@@ -282,7 +282,35 @@ export interface EvtDevenir extends Commun {
   devenu: "jete" | "mange";
 }
 
-export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision | EvtDevenir;
+/**
+ * Ce qu'un repas sans recette a pris à une denrée — T229. Sans `grammes` ni
+ * `tout`, UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
+ */
+export interface PriseSansRecette {
+  ingredient: string;
+  /** Un féculent pesé : la portion du foyer, en grammes. */
+  grammes?: number;
+  /** Un compte non chiffré : le lot part en entier. */
+  tout?: true;
+}
+
+/**
+ * « On mange ça » — un repas sans recette, T229.
+ *
+ * NI UNE CUISSON, NI UN PLAT. Aucun id de plat n'est inventé : la variété, les
+ * statistiques et les propositions ne le voient pas (`sorte !== "cuisine"`).
+ * Il occupe pourtant son créneau (`dejaCuisine`, `useCuisines`), et le rejeu
+ * en retire les `prises`, écrites au geste — rejouées plus tard, elles ne
+ * dépendent pas de ce que le foyer pèse alors. Le défaire, c'est l'effacer.
+ */
+export interface EvtSansRecette extends Commun {
+  sorte: "sansRecette";
+  repas: RepasId;
+  parts: number;
+  prises: PriseSansRecette[];
+}
+
+export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision | EvtDevenir | EvtSansRecette;
 
 /* ═══════════════════════════════════════════════════════════ l'état dérivé */
 
@@ -1347,6 +1375,25 @@ export function rejouer(
         // `hydraterGardeManger` (qui teste `has`) le gardait « ici » : « Ce
         // soir » disait « rien à acheter » sur des lentilles finies. S'il a
         // été vu, il passe dans `vus` (connu, à zéro).
+        if (l.length === 0) lots.delete(id);
+      }
+      continue;
+    }
+
+    // T229 — UN REPAS SANS RECETTE retire ses prises, rien d'autre : pas de
+    // croyance à dépenser ailleurs, pas de lot produit.
+    if (e.sorte === "sansRecette") {
+      for (const p of e.prises) {
+        const id = ctx.alias(p.ingredient);
+        const l = lots.get(id);
+        if (!l || l.length === 0) {
+          suiviDe(id).depuisVu += 1;
+          continue;
+        }
+        if (p.tout) lots.delete(id);
+        else if (p.grammes != null) retirer(l, id, p.grammes);
+        else ajusterUnites(l, id, unitesDe(id) - 1, null);
+        suiviDe(id).depuisVu += 1;
         if (l.length === 0) lots.delete(id);
       }
       continue;
