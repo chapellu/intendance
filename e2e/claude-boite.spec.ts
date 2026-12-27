@@ -215,3 +215,26 @@ test("toute la cuisine : le stock, le menu et la cuisson s'écrivent d'un doigt,
     })
     .toMatchObject({ oeufs: { reste: "3 œufs", ou: "au frigo" }, soirs: ["cuisine", "a-cuisiner", "dehors"], dahl: "au frigo" });
 });
+
+test("un envoi raté repart la minute d'après, sans qu'on touche à rien", async ({ page }) => {
+  let essais = 0;
+  await page.clock.install();
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", (r: Route) => {
+    if (!new URL(r.request().url()).pathname.endsWith("/cuisine")) return r.fulfill({ json: { maintenant: Date.now(), propositions: [] } });
+    essais += 1;
+    return essais === 1 ? r.fulfill({ status: 503, json: {} }) : r.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+  await expect(page.getByTestId("claude-etat")).toBeVisible();
+  await page.clock.runFor(5_000);
+  await expect.poll(() => essais).toBe(1);
+  await page.clock.runFor(61_000);
+  await expect.poll(() => essais).toBe(2);
+  // Passé : il ne repart plus.
+  await page.clock.runFor(130_000);
+  expect(essais).toBe(2);
+});

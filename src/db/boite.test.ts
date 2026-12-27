@@ -371,6 +371,27 @@ describe("accepter ne se joue qu'une fois", () => {
     expect((await eteindreClaude(base, fauxServeur({ [`DELETE ${URL_BOITE}`]: () => ({ status: 200, json: { videe: true } }) }).f)).sorte).toBe("ok");
     expect((await lireEtatClaude()).actif).toBe(false);
   });
+
+  test("un envoi en vol ne remplit pas la boîte qu'on vient de vider", async () => {
+    await allumer();
+    const arrives: string[] = [];
+    let livrer = () => {};
+    const parti = new Promise<void>((ok) => (livrer = ok));
+    const f = (async (_url: string, init: RequestInit) => {
+      if (init.method === "PUT") await parti;
+      arrives.push(init.method!);
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const envoi = envoyerLaListe({ version: "v1", texte: "lait", lignes: [] }, base, f);
+    await new Promise((ok) => setTimeout(ok, 10));
+    const extinction = eteindreClaude(base, f);
+    // Pendant l'extinction, rien ne repart.
+    expect((await envoyerLaListe({ version: "v2", texte: "pain", lignes: [] }, base, f)).sorte).toBe("eteint");
+    livrer();
+    await Promise.all([envoi, extinction]);
+    expect(arrives).toEqual(["PUT", "DELETE"]);
+    expect((await lireEtatClaude()).envoi).toBeNull();
+  });
 });
 
 /* ─────────────────────────────── le stock, le menu, la cuisson — T228 */

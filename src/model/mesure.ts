@@ -59,7 +59,11 @@ const estPiece = (unit: string): boolean => /^(pi[eè]ce|pot)$/.test(unit);
 export function mesurerCeQuiEstDit(d: Denree, quantite: number, unite?: string): Mesure | null {
   const u = unite ? sansPluriel(unite) : "";
   const masse = MASSES.get(u);
-  if (masse) return { sorte: "poids", quantite: { amount: quantite * masse[0], unit: masse[1] } };
+  if (masse) {
+    // Un demi-litre d'une denrée qui se pèse : personne ici ne connaît sa densité.
+    if (d.contenu && !estPiece(d.contenu.unit) && d.contenu.unit !== masse[1]) return null;
+    return { sorte: "poids", quantite: { amount: quantite * masse[0], unit: masse[1] } };
+  }
   if (u === "douzaine") return enPieces(d, quantite * 12);
   if (u === "demi douzaine") return enPieces(d, quantite * 6);
   if (d.piece && (!u || PIECES.has(u) || u === d.piece.mot || u === sansPluriel(d.nom))) return enPieces(d, quantite);

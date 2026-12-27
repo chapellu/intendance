@@ -167,7 +167,8 @@ pour l'instantané de la cuisine, que seule la clé d'appareil peut déposer).
   l'app n'envoie pas deux fois la même. L'écran dit « liste envoyée à 18 h 02 »
   — ou « pas envoyée : la boîte ne répond pas ».
 - **L'envoi de la cuisine** (T228) : aux mêmes moments, et une fois par minute
-  au plus. Il se calcule seulement quand il va partir : un quart de seconde de
+  au plus. Un envoi sans réponse repart la minute d'après ; vider la boîte
+  attend les envois en vol, pour qu'aucun ne la remplisse juste après. Il se calcule seulement quand il va partir : un quart de seconde de
   calcul n'a rien à faire à chaque geste.
 - **La relève** : à l'ouverture et au retour au premier plan — c'est ce qui
   marche sur un iPhone, où une app de l'écran d'accueil suspendue ne relève

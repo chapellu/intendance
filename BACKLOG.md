@@ -7376,7 +7376,9 @@ Demandé le 27/12 : « pourquoi limiter Claude aux courses ? ». La première ve
 - [x] Une quantité dite se lit dans l'unité de la denrée (« une douzaine d'œufs » ajoutait douze boîtes), par pots et par tranches là où l'app compte ainsi, et pour la sorte dite
 - [x] Elle vaut à l'heure où elle a été dite : une cuisson notée depuis se retire ensuite
 - [x] « Des spaghettis » trouve les pâtes, dans l'app et chez Claude
-- [x] Le banc : seize phrases de cuisine de plus, une liste et un stock piégés
+- [x] Le banc : seize phrases de cuisine de plus, dont un stock piégé. Sonnet 42/42, Haiku 41/42 ; il a fait renommer un champ que Haiku cassait (`serveur/eval/RESULTATS.md`)
+
+Revue Codex : quatre points, corrigés et testés — des millilitres d'une denrée pesée devenaient des grammes, un envoi raté attendait le prochain changement, un envoi en vol remplissait la boîte qu'on venait de vider, le 31 février passait pour le 3 mars.
 
 Reste ouvert :
 - [ ] La liste : passer la sorte et l'unité à « Ajouter à la liste » quand T225 (#131) sera fusionnée

@@ -6,7 +6,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CuisineRecue } from "../src/cuisine.js";
 import { BORNES } from "../src/outils.js";
-import { aujourdhui, decaler } from "../src/jours.js";
+import { aujourdhui, decaler, lireJour } from "../src/jours.js";
 import { cuisine, ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
 
 let fermer: (() => Promise<void>)[] = [];
@@ -106,6 +106,12 @@ describe("les outils", () => {
     expect(p).toMatchObject({ type: "cuisson", recette: "lasagnes", parts: 4, jour: aujourdhui(m.horloge.t), par: "développement", statut: "en-attente" });
   });
 
+  it("le 31 février n'est pas le 3 mars", () => {
+    const le20 = Date.parse("2026-02-20T12:00:00Z");
+    expect(lireJour("2026-02-28", le20)).toEqual({ jour: "2026-02-28" });
+    expect(lireJour("2026-02-31", le20)).toHaveProperty("erreur");
+  });
+
   it("le jour : « hier » se lit, trop loin ou illisible se refuse", async () => {
     const m = await monter({ dev: true });
     const c = await client(m);
@@ -196,7 +202,7 @@ describe("les outils", () => {
     it("proposer_menu : une semaine en une proposition, et ce qui ne tient pas se refuse", async () => {
       const { c, m, jour } = await avecCuisine();
       const r = await appeler(c, "proposer_menu", {
-        repas: [
+        cases: [
           { jour: "demain", repas: "diner", geste: "poser", recette: "lasagnes", parts: 4 },
           { jour: decaler(jour, 2), repas: "diner", geste: "retirer" },
           { jour: decaler(jour, 3), repas: "dejeuner", geste: "dehors" },
@@ -213,7 +219,7 @@ describe("les outils", () => {
           { jour: decaler(jour, 3), repas: "dejeuner", geste: "dehors" },
         ],
       });
-      const poser = (x: object) => appeler(c, "proposer_menu", { repas: [{ jour: "demain", repas: "diner", geste: "poser", ...x }] });
+      const poser = (x: object) => appeler(c, "proposer_menu", { cases: [{ jour: "demain", repas: "diner", geste: "poser", ...x }] });
       expect((await poser({})).texte).toContain("il manque « recette »");
       expect((await poser({ recette: "inventee" })).texte).toContain("inconnue");
       expect((await poser({ recette: "lasagnes", jour: decaler(jour, 7) })).texte).toContain("hors de la semaine");
@@ -222,7 +228,7 @@ describe("les outils", () => {
       const base = [...m.catalogue.recettes.values()].find((x) => x.role === "base")!;
       expect((await poser({ recette: base.id })).texte).toContain("pas un plat de repas");
       const deuxFois = { jour: "demain", repas: "diner", geste: "retirer" };
-      expect((await appeler(c, "proposer_menu", { repas: [deuxFois, deuxFois] })).texte).toContain("deux fois");
+      expect((await appeler(c, "proposer_menu", { cases: [deuxFois, deuxFois] })).texte).toContain("deux fois");
       expect(m.boite.lu.propositions).toHaveLength(1);
     });
 

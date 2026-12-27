@@ -30,7 +30,8 @@ export function lireJour(texte: string | undefined, maintenant: number): { jour:
   if (texte === undefined || texte.trim() === "") return { jour: auj };
   const t = texte.trim().toLowerCase().replace(/’/g, "'");
   if (t in MOTS) return { jour: decaler(auj, MOTS[t]!) };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(`${t}T12:00:00Z`))) {
+  // `Date.parse` fait du 31 février un 3 mars : un jour lisible se relit pareil.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(`${t}T12:00:00Z`)) || decaler(t, 0) !== t) {
     return { erreur: `jour « ${texte} » illisible : donne AAAA-MM-JJ (aujourd'hui : ${auj}), ou omets-le pour aujourd'hui` };
   }
   if (Math.abs(ecart(t, auj)) > FENETRE_JOURS) {

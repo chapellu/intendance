@@ -1451,7 +1451,8 @@ export function rejouer(
         const ici = partiel ? l.filter(vise) : l;
         const autres = partiel ? l.filter((x) => !vise(x)) : [];
         const modele = ici.find((x) => x.entame != null || x.etat === "entame") ?? ici[0];
-        const memeUnite = (q: Quantite | null | undefined): boolean => !c.unite || (!!q && enPieces(q.unit) === enPieces(c.unite));
+        const memeUnite = (q: Quantite | null | undefined): boolean =>
+          !c.unite || (!!q && (q.unit === c.unite || (enPieces(q.unit) && enPieces(c.unite))));
         const sorte = c.variete ?? modele?.variete;
         const pese: LotPlacard = {
           ingredient: id,

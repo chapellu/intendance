@@ -216,6 +216,7 @@ function envoyer(
   cle: string,
   corps: { version: string },
 ): Promise<IssueBoite> {
+  if (extinctions > 0) return Promise.resolve({ sorte: "eteint" });
   // Le minuteur et le retour au premier plan peuvent tomber ensemble : le
   // même envoi en vol ne repart pas. (Entre deux onglets, le serveur répond
   // « inchangée » à la même version : rien ne s'écrit deux fois.)
@@ -235,6 +236,7 @@ function envoyer(
   return p;
 }
 const envoisEnVol = new Map<string, Promise<IssueBoite>>();
+let extinctions = 0;
 
 export const envoyerLaListe = (liste: ListeEnvoyee, b: Base = baseApp, f: typeof fetch = fetch): Promise<IssueBoite> =>
   envoyer(b, f, "/liste", CLE_ENVOI, liste);
@@ -307,12 +309,21 @@ export async function deconnecterClaude(b: Base = baseApp, f: typeof fetch = fet
  * Éteindre pour de bon : la boîte se vide sur le serveur (liste, cuisine,
  * propositions, connexions), puis l'interrupteur et les copies s'effacent ici. Si le serveur
  * ne répond pas, rien ne s'efface : on ne prétend pas avoir vidé.
+ *
+ * LES ENVOIS EN VOL ATTERRISSENT D'ABORD, et aucun ne part pendant : un stock
+ * arrivé juste après remplirait la boîte qu'on vient de vider.
  */
 export async function eteindreClaude(b: Base = baseApp, f: typeof fetch = fetch): Promise<IssueBoite> {
-  const r = await appeler(b, f, "DELETE", "", undefined, true);
-  if (r.issue.sorte !== "ok") return noter(b, r.issue);
-  await b.reglages.bulkDelete([CLE_ACTIF, CLE_ENVOI, CLE_ENVOI_CUISINE, CLE_RELEVE, CLE_TRAITEES, CLE_DERNIERE]);
-  return r.issue;
+  extinctions += 1;
+  try {
+    await Promise.allSettled([...envoisEnVol.values()]);
+    const r = await appeler(b, f, "DELETE", "", undefined, true);
+    if (r.issue.sorte !== "ok") return await noter(b, r.issue);
+    await b.reglages.bulkDelete([CLE_ACTIF, CLE_ENVOI, CLE_ENVOI_CUISINE, CLE_RELEVE, CLE_TRAITEES, CLE_DERNIERE]);
+    return r.issue;
+  } finally {
+    extinctions -= 1;
+  }
 }
 
 /* ─────────────────────────────────────────────────────── les gestes */

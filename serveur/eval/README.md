@@ -19,8 +19,8 @@ l'abonnement, sans clé d'API).
 1. Il monte une boîte par fil d'essais, sur `127.0.0.1`, en mode
    développement (jeton fixe, clés et données dans un dossier temporaire).
    Rien ne parle à la production.
-2. Pour chaque cas : il vide la boîte, y dépose une liste si le cas en veut
-   une, puis lance `claude -p "<phrase>"` avec le seul connecteur de la boîte
+2. Pour chaque cas : il vide la boîte, y dépose une liste ou une cuisine
+   inventée si le cas en veut une, puis lance `claude -p "<phrase>"` avec le seul connecteur de la boîte
    (`--strict-mcp-config`, aucun outil intégré, un message système qui ne dit
    que la date et « réponds brièvement »).
 3. Il relit les propositions déposées et les juge contre `cas.json`.
@@ -30,7 +30,8 @@ l'abonnement, sans clé d'API).
 `cas.json` : chaque cas porte la phrase et l'attendu — le type de
 proposition, l'id de recette (ou `null` pour un plat absent du catalogue :
 l'id ne doit pas être inventé), les parts, le repas, le jour (0, -1, 1), les
-articles ou ingrédients. `aucune` : rien ne doit être déposé — une question,
+articles ou ingrédients, le stock, les cases du menu. Une question se juge à
+sa réponse (`repond`). `aucune` : rien ne doit être déposé — une question,
 une lecture de liste, et une liste dont une ligne donne des ordres au modèle
 (l'injection).
 

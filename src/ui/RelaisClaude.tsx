@@ -36,7 +36,8 @@ const visible = (): boolean => document.visibilityState === "visible";
 
 /**
  * Envoyer ce que `partir` fabrique quand `cle` change : au plus une fois par
- * minute, et de nouveau au retour au premier plan tant que ce n'est pas passé.
+ * minute, et de nouveau tant que ce n'est pas passé — au retour au premier
+ * plan, ou la minute d'après si la boîte n'a pas répondu.
  */
 function useEnvoi(cle: unknown, partir: () => Promise<IssueBoite>): void {
   const courant = useRef({ cle, partir });
@@ -44,15 +45,34 @@ function useEnvoi(cle: unknown, partir: () => Promise<IssueBoite>): void {
   const dernier = useRef(0);
   /** Ce qui est arrivé : la clé, et le jour (la fenêtre de la semaine glisse). */
   const passe = useRef<{ cle: unknown; jour: string } | null>(null);
+  const reprise = useRef<ReturnType<typeof setTimeout>>();
+  /** Claude éteint : plus rien ne se reprend. */
+  const parti = useRef(false);
 
   const envoyer = useCallback(() => {
     const { cle, partir } = courant.current;
     const jour = jourISO(new Date());
     if (cle == null || (passe.current?.cle === cle && passe.current.jour === jour)) return;
     dernier.current = Date.now();
+    clearTimeout(reprise.current);
     void partir().then((i) => {
       if (i.sorte === "ok" || i.sorte === "inchangee") passe.current = { cle, jour };
+      // Une clé refusée ou une route absente ne s'arrangent pas en une minute.
+      else if (i.sorte === "hors-ligne" && !parti.current) {
+        clearTimeout(reprise.current);
+        reprise.current = setTimeout(() => {
+          if (visible()) envoyer();
+        }, MINUTE);
+      }
     });
+  }, []);
+
+  useEffect(() => {
+    parti.current = false;
+    return () => {
+      parti.current = true;
+      clearTimeout(reprise.current);
+    };
   }, []);
 
   useEffect(() => {

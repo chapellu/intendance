@@ -127,6 +127,14 @@ describe("au rejeu, le constat garde son unité", () => {
     expect(e.parIngredient.get("poireau")!.grammes).toBe(500);
   });
 
+  test("des millilitres de ce qui se pèse ne deviennent pas des grammes", () => {
+    expect(mesurerCeQuiEstDit(d("pates"), 500, "ml")).toBeNull();
+    expect(mesurerCeQuiEstDit(d("lait"), 500, "g")).toBeNull();
+    // Un vieux constat, ou un catalogue changé depuis : l'unité écrite reste la sienne.
+    const e = rejeu([{ ingredient: "pates", unites: null, grammes: 500, unite: "ml" }], [entree("pates", 1, null)]).parIngredient.get("pates")!;
+    expect(e.lots.map((l) => [l.entame, l.parUnite?.unit])).toEqual([[500, "ml"]]);
+  });
+
   test("trois tranches d'un jambon rentré au poids : trois tranches, et la recette en grammes sait en prendre", () => {
     const avant = [entree("jambon", 1, { amount: 180, unit: "g" })];
     const e = rejeu([{ ingredient: "jambon", unites: null, grammes: 3, unite: "pièce" }], avant).parIngredient.get("jambon")!;

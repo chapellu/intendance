@@ -85,17 +85,18 @@ export function direLeStock(c: InstantaneCuisine, filtre: { cherche?: string | u
   return lignes.join("\n");
 }
 
+const nombre = (q: number): string => String(Math.round(q * 100) / 100).replace(".", ",");
 const REPAS = { dejeuner: "midi", diner: "soir" } as const;
 
 export function direLeMenu(c: InstantaneCuisine): string {
   if (!c.menu.length) return "Rien au menu.";
   return c.menu
     .map((m) => {
-      const plat = m.recette ? `${m.titre ?? m.recette} [${m.recette}]${m.parts ? `, ${m.parts} parts` : ""}` : (m.titre ?? "");
+      const plat = m.recette ? `${m.titre ?? m.recette} [${m.recette}]${m.parts ? `, ${nombre(m.parts)} parts` : ""}` : (m.titre ?? "");
       const quoi = {
         libre: "libre",
         dehors: "personne ne mange à la maison",
-        reste: `les restes de la veille${m.parts ? `, ${m.parts} parts` : ""}`,
+        reste: `les restes de la veille${m.parts ? `, ${nombre(m.parts)} parts` : ""}`,
         "a-cuisiner": `${plat} — à cuisiner`,
         cuisine: `${plat} — déjà cuisiné`,
       }[m.etat];
@@ -120,8 +121,6 @@ export function direQueCuisiner(c: InstantaneCuisine, catalogue: Catalogue, avec
   if (garde.length > PLATS_MAX) lignes.push(`… et ${garde.length - PLATS_MAX} autres : précise « avec » pour les voir.`);
   return lignes.join("\n");
 }
-
-const nombre = (q: number): string => String(Math.round(q * 100) / 100).replace(".", ",");
 
 export function direLaRecette(f: Fiche): string {
   const ingredients = f.ingredients.map(

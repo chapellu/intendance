@@ -501,12 +501,14 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       description:
         "« Mets les lasagnes samedi soir », « prévois la semaine », « samedi on dîne dehors ». Propose de poser, retirer ou remplacer des déjeuners et des dîners, aujourd'hui et les six jours suivants. Tout dans UNE proposition : déplacer un plat, c'est le retirer ici et le poser là. Ce qui est déjà cuisiné ne se remplace pas.",
       inputSchema: {
-        repas: z
+        // `cases`, pas `repas` : une case a déjà un champ `repas`, et Haiku
+        // mêlait les deux en un JSON cassé (banc du 27/12).
+        cases: z
           .array(
             z.object({
               jour: texte(20).optional().describe("AAAA-MM-JJ, ou « demain ». Omets-le pour aujourd'hui."),
               repas: z.enum(["dejeuner", "diner"]),
-              geste: z.enum(["poser", "retirer", "dehors"]).describe("poser un plat ; retirer ce qui est prévu ; dehors : personne ne mange à la maison."),
+              geste: z.enum(["poser", "retirer", "dehors"]).describe("poser un plat, à la place de ce qui était prévu ; retirer ce qui est prévu ; dehors : personne ne mange à la maison."),
               recette: texte(80).optional().describe("Pour poser : l'id trouvé par que_cuisiner ou chercher_recette. Obligatoire."),
               parts: z.number().int().min(1).max(24).optional().describe("Le nombre de parts, si le foyer l'a dit."),
             }),
@@ -517,12 +519,12 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       },
       annotations: ecriture,
     },
-    async ({ repas, dit }) => {
+    async ({ cases: demandees, dit }) => {
       const auj = aujourdhui(maintenant());
       const menu = boite.lu.cuisine?.menu ?? [];
       const vus = new Set<string>();
       const cases: CaseDuMenu[] = [];
-      for (const r of repas) {
+      for (const r of demandees) {
         const j = lireJour(r.jour, maintenant());
         if ("erreur" in j) return refus(j.erreur);
         const quand = `le ${enLettres(j.jour)} ${r.repas === "dejeuner" ? "midi" : "soir"}`;
