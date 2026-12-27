@@ -139,7 +139,9 @@ même `cuisine-data.json` que l'image de l'app.
 - `proposer_stock(constats[])` — « il reste trois œufs » : ce qui RESTE, jamais
   ce qui a été pris (T228) ;
 - `proposer_menu(repas[])` — poser un plat, vider une case, « on mange
-  dehors », sur les sept jours que l'app montre (T228) ;
+  dehors », sur les sept jours que l'app montre (T228). Poser, c'est une
+  `recette` à cuisiner OU un `pret` (la ref d'un reste ou d'une boîte que
+  `lire_le_stock` donne) à manger tel quel ; un seul des deux ;
 - `proposer_reste_fini(restes[])` — par la ref que `lire_le_stock` donne
   (T228) ;
 - `annuler_proposition(id)` — seulement une proposition encore en attente.

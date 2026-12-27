@@ -232,6 +232,31 @@ describe("les outils", () => {
       expect(m.boite.lu.propositions).toHaveLength(1);
     });
 
+    it("proposer_menu : un plat prêt se pose par sa ref, un des deux seulement", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_menu", {
+        cases: [{ jour: "demain", repas: "diner", geste: "poser", pret: "lot-7" }],
+        dit: "la soupe du congélo demain soir",
+      });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toMatch(/soir, soupe de courge \(plat prêt, tel quel\)/);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+      expect(m.boite.lu.propositions[0]).toMatchObject({
+        type: "menu",
+        repas: [{ geste: "poser", pret: "lot-7", plat: "soupe de courge" }],
+      });
+      expect(m.boite.lu.propositions[0]!.repas[0]).not.toHaveProperty("recette");
+      const poser = (x: object) => appeler(c, "proposer_menu", { cases: [{ jour: "demain", repas: "diner", geste: "poser", ...x }] });
+      const deux = await poser({ pret: "lot-7", recette: "lasagnes" });
+      expect(deux.erreur).toBe(true);
+      expect(deux.texte).toContain("tous les deux");
+      const inconnu = await poser({ pret: "lot-99" });
+      expect(inconnu.erreur).toBe(true);
+      expect(inconnu.texte).toContain("lire_le_stock");
+      expect((await poser({})).erreur).toBe(true);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
     it("proposer_reste_fini : une ref lue, jamais inventée", async () => {
       const { c, m } = await avecCuisine();
       expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-99"] })).texte).toContain("Ref inconnue");

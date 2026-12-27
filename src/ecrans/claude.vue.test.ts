@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { LotStock } from "../db/schema";
+import { nomDuType } from "../model/typesLisibles";
+import { RESTE_DE_LA_VEILLE } from "../model/repas";
 import { hydraterStock } from "../db/stock";
 import { cuisinePourLaBoite, type CaseProposee, type Proposition } from "../model/boite";
 import { calculer } from "../model/calcul";
@@ -26,6 +28,7 @@ import {
   refDuLot,
   sorteDite,
 } from "./claude.vue";
+import { gesteDuJour } from "./aujourdhui.vue";
 
 const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
 retenirLesNoms(catalogue.plats, catalogue.rayons.noms);
@@ -200,10 +203,61 @@ describe("le menu proposé", () => {
       poser("2026-10-20", "dejeuner", "une-recette-inventee"),
       poser("2027-01-01", "diner", DAHL),
       { jour: "2026-10-21", repas: "diner", geste: "dehors" },
-    ], "2026-10-19");
+    ], "2026-10-19", m.rejeu);
     expect(l.map((x) => x.refus)).toEqual(["déjà cuisiné", null, "recette inconnue ici", "hors de la semaine", null]);
     expect(l[1]).toMatchObject({ quand: "demain soir", remplace: catalogue.plats.find((p) => p.id === HACHIS)!.titre });
     expect(l[4]!.quoi).toBe("personne à la maison");
+  });
+
+  describe("un plat prêt", () => {
+    const pret = (jour: string, repas: "dejeuner" | "diner", ref: string, plat: string): CaseProposee => ({ jour, repas, geste: "poser", pret: ref, plat });
+    const nom = nomDuType("dahl");
+    const bolo = (o: Partial<LotStock> = {}) => lot({ id: 9, type: "sauce-bolognaise", kind: "base", espace: "congelo", location: "congelo", ...o });
+
+    test("sans plat dédié, « Reste réchauffé » le prend, au midi comme au soir", () => {
+      const m = monde({ stock: [lot()] });
+      const [midi, soir] = planDuMenu(m.jeu, m.cuisines, [pret("2026-10-20", "dejeuner", "lot-7", nom), pret("2026-10-20", "diner", "lot-7", nom)], "2026-10-19", m.rejeu);
+      for (const l of [midi!, soir!]) {
+        expect(l).toMatchObject({ refus: null, quoi: `${nom}, le reste du frigo`, cas: { recette: RESTE_DE_LA_VEILLE, pret: "lot-7" } });
+      }
+      expect(midi!.quand).toBe("demain midi");
+    });
+
+    test("le plat qui le prend expressément passe devant, et la boîte du congélo se dit", () => {
+      const m = monde({ stock: [bolo()], poses: [[1, "diner", HACHIS]] });
+      const [l] = planDuMenu(m.jeu, m.cuisines, [pret("2026-10-20", "diner", "lot-9", nomDuType("sauce-bolognaise"))], "2026-10-19", m.rejeu);
+      expect(l).toMatchObject({ refus: null, quoi: expect.stringContaining("la boîte du congélo"), cas: { recette: "pates-bolognaise" } });
+      expect(l!.remplace).toBe(catalogue.plats.find((p) => p.id === HACHIS)!.titre);
+    });
+
+    test("une base qu'aucun plat ne nomme ne se réchauffe pas : la ligne le dit", () => {
+      const m = monde({ stock: [lot({ kind: "base", type: "base-sans-preneur" })] });
+      const [l] = planDuMenu(m.jeu, m.cuisines, [pret("2026-10-20", "diner", "lot-7", nomDuType("base-sans-preneur"))], "2026-10-19", m.rejeu);
+      expect(l!.refus).toBe("aucun plat de l'app ne le prend");
+    });
+
+    test("un lot mangé, ou devenu un autre, ne s'écrit pas ; les autres lignes oui", () => {
+      const m = monde({ stock: [lot()] });
+      const l = planDuMenu(m.jeu, m.cuisines, [
+        pret("2026-10-20", "diner", "lot-8", nom),
+        pret("2026-10-20", "dejeuner", "lot-7", "autre chose"),
+        { jour: "2026-10-21", repas: "diner", geste: "poser", recette: DAHL },
+      ], "2026-10-19", m.rejeu);
+      expect(l.map((x) => x.refus)).toEqual(["ce plat n'est plus au stock (mangé ou fini depuis)", "ce plat n'est plus au stock (mangé ou fini depuis)", null]);
+      expect(l[0]!.quoi).toBe(nom);
+    });
+
+    test("le plan compte le lot pour ce repas, et le cockpit demande de le sortir la veille", () => {
+      const m = monde({ stock: [bolo({ id: 42 })] });
+      const [l] = planDuMenu(m.jeu, m.cuisines, [pret("2026-10-20", "diner", "lot-42", nomDuType("sauce-bolognaise"))], "2026-10-19", m.rejeu);
+      m.jeu.choix[m.jeu.creneaux.findIndex((c) => c.jour === 1 && c.repas === "diner")] = l!.cas.recette!;
+      expect(gesteDuJour(m.jeu, calculer(m.jeu))).toMatchObject({ type: "sauce-bolognaise", ref: "42" });
+
+      const r = monde({ stock: [lot({ id: 5, espace: "congelo", location: "congelo" })] });
+      const [rr] = planDuMenu(r.jeu, r.cuisines, [pret("2026-10-20", "dejeuner", "lot-5", nom)], "2026-10-19", r.rejeu);
+      r.jeu.choix[r.jeu.creneaux.findIndex((c) => c.jour === 1 && c.repas === "dejeuner")] = rr!.cas.recette!;
+      expect(gesteDuJour(r.jeu, calculer(r.jeu))).toMatchObject({ type: "dahl", ref: "5" });
+    });
   });
 
   test("pas ce midi : le plat posé s'enlève, un midi déjà cuisiné ne bouge pas", () => {

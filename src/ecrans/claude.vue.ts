@@ -14,12 +14,13 @@ import type { Cuisson } from "../db/journal";
 import { cleDuCreneau, indexDuCreneau } from "../db/semaine";
 import { cleCreneau, jourISO, type LotStock } from "../db/schema";
 import type { ArticleResolu } from "../db/boite";
-import { caseDite, quantiteDite, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
+import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
 import { facteurAffiche, type Calcul } from "../model/calcul";
+import { ceQuiEstIci, suffitAuStock } from "../model/ici";
 import { estUneRation, faitUnRepas, joue, SAUTE, type Jeu } from "../model/jeu";
 import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type Rejeu } from "../model/journal";
 import { correctionDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Correction, type Denree } from "../model/mesure";
-import type { CarteDuSoir } from "../model/pause";
+import { finitUnReste, platQuiPrend, type CarteDuSoir } from "../model/pause";
 import { estUneFournee, lotsEnBoites, platDuSoir, RESTE_DE_LA_VEILLE } from "../model/repas";
 import { nomCourt } from "../model/remplacants";
 import type { Catalogue, Plat } from "../model/types";
@@ -46,7 +47,7 @@ const repasPrincipal = (r: string): r is "dejeuner" | "diner" => r === "dejeuner
 const cuissonsDe = (evts: readonly Evenement[]): EvtCuisine[] =>
   evts.filter((e): e is EvtCuisine => e.sorte === "cuisine" && !e.routine);
 
-export const refDuLot = (id: number | string): string => `lot-${id}`;
+export { refDuLot };
 
 export function cuisineAEnvoyer({
   jeu,
@@ -272,9 +273,12 @@ export function planDuPlusDe(
 /* ═══════════════════════════════════════════════════════════ le menu */
 
 export interface LigneDeMenu {
+  /** Ce que « Mettre au menu » écrira : pour un plat prêt, `recette` est le plat
+   *  de l'app qui prend le lot (`pret` garde la ref, pour revérifier au doigt). */
   cas: CaseProposee;
   quand: string;
-  /** « Lasagnes, 4 parts », « rien de prévu », « personne à la maison ». */
+  /** « Lasagnes, 4 parts », « lasagnes, la boîte du congélo », « rien de
+   *  prévu », « personne à la maison ». */
   quoi: string;
   /** Le plat qui était là, s'il s'en va. */
   remplace: string | null;
@@ -282,28 +286,72 @@ export interface LigneDeMenu {
   refus: string | null;
 }
 
-export function planDuMenu(jeu: Jeu, cuisines: ReadonlySet<string>, repas: readonly CaseProposee[], aujourdhui: string): LigneDeMenu[] {
+/** Où dort le plat prêt, comme on le dirait à table. */
+const OU_DU_PRET: Partial<Record<string, string>> = { congelo: "la boîte du congélo", frigo: "le reste du frigo" };
+
+/**
+ * Le lot que Claude a lu dans l'instantané, retrouvé dans le stock d'AUJOURD'HUI
+ * (même règle que `lotsFinis` : la ref ET le nom). Mangé ou fini depuis, il n'y
+ * est plus.
+ */
+const lotDuPret = (jeu: Jeu, ref: string, nom: string | undefined): Jeu["stock"][number] | undefined =>
+  jeu.stock.find((l) => l.ref != null && refDuLot(l.ref) === ref && (nom === undefined || nomDuType(l.type) === nom));
+
+/**
+ * Le plat de l'app qui mange ce lot à ce repas : celui qui le prend
+ * expressément et demande le moins d'achats (`platQuiPrend`, la règle de la
+ * carte du soir), sinon « Reste réchauffé » — au midi comme au soir.
+ */
+function platDuPret(jeu: Jeu, rejeu: Rejeu, lot: Jeu["stock"][number], repas: "dejeuner" | "diner", aujourdhui: string): Plat | null {
+  const { catalogue } = jeu;
+  const ici = ceQuiEstIci(catalogue, jeu.gardeManger, rejeu, aujourdhui);
+  const dedie = platQuiPrend(catalogue, lot.type, repas, ici, suffitAuStock(catalogue, rejeu));
+  if (dedie) return dedie;
+  // « Reste réchauffé » ne finit qu'un plat entier : une base (sauce, lentilles
+  // cuites) n'est pas un repas qu'on réchauffe.
+  const reste = jeu.plats[RESTE_DE_LA_VEILLE];
+  return reste && finitUnReste(reste) && lot.kind === "reste-plat" ? reste : null;
+}
+
+export function planDuMenu(
+  jeu: Jeu,
+  cuisines: ReadonlySet<string>,
+  repas: readonly CaseProposee[],
+  aujourdhui: string,
+  rejeu: Rejeu,
+): LigneDeMenu[] {
   return repas.map((cas) => {
     const i = indexDuCreneau(jeu, cas.jour, cas.repas);
-    const plat = cas.recette ? jeu.plats[cas.recette] : undefined;
     const avant = i >= 0 ? (jeu.choix[i] ?? null) : null;
-    const nouveau = cas.geste === "poser" ? (plat?.id ?? null) : cas.geste === "dehors" ? SAUTE : null;
+    const pose = cas.geste === "poser";
+    const lot = pose && cas.pret ? lotDuPret(jeu, cas.pret, cas.plat) : undefined;
+    const preneur = lot ? platDuPret(jeu, rejeu, lot, cas.repas, aujourdhui) : null;
+    const plat = pose && cas.pret ? (preneur ?? undefined) : cas.recette ? jeu.plats[cas.recette] : undefined;
+    const nouveau = pose ? (plat?.id ?? null) : cas.geste === "dehors" ? SAUTE : null;
     const quoi =
       cas.geste === "retirer"
         ? "rien de prévu"
         : cas.geste === "dehors"
           ? "personne à la maison"
-          : `${plat?.titre ?? cas.plat ?? cas.recette}${cas.parts ? `, ${cas.parts} parts` : ""}`;
+          : cas.pret
+            ? `${cas.plat ?? cas.pret}${lot && OU_DU_PRET[lot.location] ? `, ${OU_DU_PRET[lot.location]}` : ""}`
+            : `${plat?.titre ?? cas.plat ?? cas.recette}${cas.parts ? `, ${cas.parts} parts` : ""}`;
     const refus =
       i < 0
         ? "hors de la semaine"
         : cuisines.has(cleCreneau(cas.jour, cas.repas))
           ? "déjà cuisiné"
-          : cas.geste === "poser" && (!plat || !faitUnRepas(plat))
-            ? "recette inconnue ici"
-            : null;
+          : pose && cas.pret
+            ? !lot
+              ? "ce plat n'est plus au stock (mangé ou fini depuis)"
+              : !preneur
+                ? "aucun plat de l'app ne le prend"
+                : null
+            : pose && (!plat || !faitUnRepas(plat))
+              ? "recette inconnue ici"
+              : null;
     return {
-      cas,
+      cas: !refus && pose && cas.pret && plat ? { ...cas, recette: plat.id } : cas,
       quand: caseDite(cas.jour, cas.repas, aujourdhui),
       quoi,
       remplace: !refus && joue(avant) && avant !== nouveau ? (jeu.plats[avant]?.titre ?? avant) : null,

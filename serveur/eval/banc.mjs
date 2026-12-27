@@ -322,6 +322,7 @@ function jugerUn(a, du, verifier) {
     const trouve = cases.find((y) => y.jour === jour && y.repas === x.repas);
     verifier(trouve?.geste === x.geste, `${jour} ${x.repas} : ${trouve?.geste ?? "∅"} au lieu de ${x.geste}`);
     if (x.recette !== undefined) verifier(trouve?.recette === x.recette, `${jour} ${x.repas} : ${trouve?.recette ?? "∅"} au lieu de ${x.recette}`);
+    if (x.pret !== undefined) verifier(trouve?.pret === x.pret && !trouve?.recette, `${jour} ${x.repas} : plat prêt ${trouve?.pret ?? "∅"} (recette ${trouve?.recette ?? "∅"}) au lieu de ${x.pret}`);
   }
   if (a.dinersPoses !== undefined) {
     const poses = cases.filter((y) => y.geste === "poser" && y.repas === "diner");

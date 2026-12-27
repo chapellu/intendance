@@ -46,7 +46,7 @@
 import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
 import { marque, SEUIL_A_MANGER } from "./axe";
 import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
-import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, ceSurQuoiCompte, suffitAuStock, type Article } from "./ici";
+import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, ceSurQuoiCompte, suffitAuStock, type Article, type Suffit } from "./ici";
 import { HEURE, heureDe } from "./heures";
 import type { Jeu } from "./jeu";
 import { deSaison, saisonDuPlat } from "./saisons";
@@ -508,6 +508,27 @@ export const soirDe = (jeu: Jeu, repas: RepasVise = "diner"): number =>
 export const finitUnReste = (p: Plat): boolean =>
   p.accepts.length > 0 && p.accepts.every((a) => a.kind === "reste-plat" && a.type === null);
 
+/**
+ * Le plat qui prend EXPRESSÉMENT un lot de ce type à ce repas — celui qui
+ * demande le moins d'achats, puis l'ordre alphabétique. `null` : aucun ne le
+ * nomme, et le reste se réchauffe tel quel (« Reste réchauffé », que
+ * `finitUnReste` reconnaît). Une seule règle pour la carte du soir et pour le
+ * menu que Claude propose.
+ */
+export function platQuiPrend(
+  catalogue: Catalogue,
+  type: string,
+  repas: "dejeuner" | "diner",
+  ici: ReadonlySet<string>,
+  suffit?: Suffit,
+): Plat | null {
+  const preneurs = catalogue.plats
+    .filter((p) => p.creneaux.includes(repas) && p.accepts.some((a) => a.type === type))
+    .map((p) => ({ p, n: ceQuiManque(catalogue, p, ici, false, suffit).ingredients.length }))
+    .sort((a, b) => a.n - b.n || a.p.titre.localeCompare(b.p.titre, "fr"));
+  return preneurs[0]?.p ?? null;
+}
+
 function lotMange(depot: Depot, l: LigneDepot, date: Date): LotMange {
   const v = depot.vie(l, date);
   return {
@@ -675,11 +696,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   for (const x of [...attend].sort((a, b) => Number(sortiCeSoir(b)) - Number(sortiCeSoir(a)))) {
     if (!bloque(x) || vusASortir.has(x.type) || routine.has(x.type)) continue;
     vusASortir.add(x.type);
-    const preneurs = catalogue.plats
-      .filter((p) => p.creneaux.includes("diner") && p.accepts.some((a) => a.type === x.type))
-      .map((p) => ({ p, n: ceQuiManque(catalogue, p, ici, false, suffit).ingredients.length }))
-      .sort((a, b) => a.n - b.n || a.p.titre.localeCompare(b.p.titre, "fr"));
-    aSortir.push({ lot: x, plat: preneurs[0]?.p ?? null, sorti: sortiCeSoir(x) });
+    aSortir.push({ lot: x, plat: platQuiPrend(catalogue, x.type, "diner", ici, suffit), sorti: sortiCeSoir(x) });
   }
 
   const central = sansLuiPasDePlat(catalogue);
