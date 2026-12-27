@@ -5,55 +5,75 @@
 // titre : c'est elle qui permet de juger une proposition mal comprise — « des
 // pattes » devenu « pâtes » se voit, « pattes » aussi.
 //
-// ACCEPTER APPELLE LES GESTES QUI EXISTENT. « À la liste » pose des lignes
-// à la main signées « Claude » (T215) ; « Acheté » entre au stock comme un
-// ticket. Une cuisson s'ouvre dans la recette, où l'on dit ce qui reste ; et
-// « pas ce midi », « plus de » attendent leurs gestes (T206, T207) : la carte
-// le dit, et « C'est noté » la range quand c'est fait à la main.
+// TOUTE LA CUISINE, PAS SEULEMENT LES COURSES (T228). Le stock, le menu, une
+// cuisson, un reste fini : chaque carte dit ce qu'elle changera et l'écrit d'un
+// doigt, par les gestes qui existent déjà ailleurs dans l'app
+// (`CartesDeClaude.tsx`, `claude.vue.ts`).
 
 import { useMemo, useState } from "react";
 import { jourISO } from "../db";
 import {
-  accepterALaListe,
-  accepterAchats,
   activerClaude,
   allumerAvecCle,
   deconnecterClaude,
   eteindreClaude,
-  noterFait,
-  refuser,
   relever,
   useClaude,
-  type ArticleResolu,
   type EtatClaude,
   type IssueBoite,
 } from "../db/boite";
-import { useCatalogue, useJournal } from "../db/hooks";
-import {
-  compteAutrement,
-  heureDe,
-  quantiteDite,
-  resoudre,
-  titreDe,
-  unitesDe,
-  type ArticlePropose,
-  type Proposition,
-} from "../model/boite";
-import type { Evenement } from "../model/journal";
-import type { Catalogue } from "../model/types";
-import { chemin } from "../nav/routes";
+import { useCatalogue, useJournal, usePlacard, useSemaine, useStock } from "../db/hooks";
+import { heureDe, resoudre } from "../model/boite";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
-import { Bouton, Depliant, LienBouton, Note, Pile, Rangee, Titre, Vide } from "../ui/kit";
+import { Bouton, Depliant, Note, Pile, Rangee, Titre, Vide } from "../ui/kit";
 import { nomLisible } from "../ui/noms";
-import { chercherIngredient, idDuNom, ingredientsConnus, pluriel } from "./stock.vue";
+import { Carte, type Cuisine } from "./CartesDeClaude";
+import { sorteDite } from "./claude.vue";
+import { chercherIngredient, idDuNom, ingredientsConnus, pluriel, sortesDe } from "./stock.vue";
 
 export function Claude() {
   const { catalogue } = useCatalogue();
   const etat = useClaude();
-  const journal = useJournal();
-  if (!catalogue || !etat || !journal) return null;
-  return <Contenu catalogue={catalogue} etat={etat} journal={journal} />;
+  const evts = useJournal();
+  const { jeu, calc, cuisines } = useSemaine(catalogue);
+  const rejeu = usePlacard(catalogue);
+  const stock = useStock();
+  // Ce que l'app sait nommer, plus ce que le journal a déjà vu rentrer — la
+  // même liste que « + Ajouter » (T181).
+  const connus = useMemo(() => {
+    if (!catalogue || !evts) return [];
+    const ids = new Set(ingredientsConnus(catalogue).map((c) => c.id));
+    for (const e of evts) if (e.sorte === "entree") for (const l of e.lignes) ids.add(l.ingredient);
+    return [...ids].map((id) => ({ id, nom: nomLisible(catalogue, id) }));
+  }, [catalogue, evts]);
+  // « Spaghetti » trouve les pâtes, comme au stock (T224).
+  const sortes = useMemo(
+    () =>
+      catalogue && evts
+        ? connus.flatMap((c) => sortesDe(catalogue, evts, c.id).map((v) => ({ id: c.id, nom: `${c.nom} ${v}` })))
+        : [],
+    [catalogue, evts, connus],
+  );
+  if (!catalogue || !etat || !evts || !jeu || !calc || !cuisines || !rejeu || !stock) return null;
+  return (
+    <Contenu
+      etat={etat}
+      cuisine={{
+        jeu,
+        calc,
+        rejeu,
+        evts,
+        cuisines,
+        stock,
+        aujourdhui: jourISO(new Date()),
+        resolu: (a) => {
+          const r = resoudre(a, connus, (q) => chercherIngredient([...connus, ...sortes], q), catalogue.rayons.aliases, idDuNom);
+          return { ...r, nom: a.nom, variete: r.nouveau ? undefined : sorteDite(sortesDe(catalogue, evts, r.ingredient), a.nom) };
+        },
+      }}
+    />
+  );
 }
 
 /** Ce que l'écran dit d'une issue, en une phrase. */
@@ -77,21 +97,7 @@ export function phraseDeLaBoite(i: IssueBoite): string {
   }
 }
 
-function Contenu({ catalogue, etat, journal }: { catalogue: Catalogue; etat: EtatClaude; journal: Evenement[] }) {
-  const aujourdhui = jourISO(new Date());
-  // Ce que l'app sait nommer, plus ce que le journal a déjà vu rentrer — la
-  // même liste que « + Ajouter » (T181).
-  const connus = useMemo(() => {
-    const ids = new Set(ingredientsConnus(catalogue).map((c) => c.id));
-    for (const e of journal) if (e.sorte === "entree") for (const l of e.lignes) ids.add(l.ingredient);
-    return [...ids].map((id) => ({ id, nom: nomLisible(catalogue, id) }));
-  }, [catalogue, journal]);
-  const resolu = (a: ArticlePropose): ArticleResolu & { nouveau: boolean } => {
-    const r = resoudre(a, connus, (q) => chercherIngredient(connus, q), catalogue.rayons.aliases, idDuNom);
-    return { ...r, nom: a.nom, unites: unitesDe(a) };
-  };
-  const nomDuPlat = (id: string) => catalogue.plats.find((p) => p.id === id)?.titre ?? null;
-
+function Contenu({ etat, cuisine }: { etat: EtatClaude; cuisine: Cuisine }) {
   return (
     <Corps plat>
       <Pile>
@@ -101,12 +107,11 @@ function Contenu({ catalogue, etat, journal }: { catalogue: Catalogue; etat: Eta
             <Releve etat={etat} />
             {etat.enAttente.length === 0 ? (
               <Vide>
-                Rien en attente. Dites à Claude « ajoute du lait à la liste » ou « ce midi on a fait une omelette ».
+                Rien en attente. Dites à Claude « il reste trois œufs », « qu’est-ce qu’on mange demain soir ? » ou « ce midi
+                on a fait une omelette ».
               </Vide>
             ) : (
-              etat.enAttente.map((p) => (
-                <Carte key={p.id} p={p} aujourdhui={aujourdhui} resolu={resolu} nomDuPlat={nomDuPlat} />
-              ))
+              etat.enAttente.map((p) => <Carte key={p.id} p={p} c={cuisine} />)
             )}
             <Reglages />
           </>
@@ -162,12 +167,17 @@ function Allumer({ aUneCle }: { aUneCle: boolean }) {
   return (
     <Pile espace="s">
       <Note>
-        Claude lit la liste de courses et propose ce qu’il entend, « ajoute des pâtes », « on a fait une omelette », dans
-        une boîte aux lettres que l’app relève. Rien n’entre sans votre doigt.
+        Claude lit votre liste de courses, votre stock et votre menu, et propose ce qu’il entend : « ajoute des pâtes »,
+        « il reste trois œufs », « on a fait une omelette ». Rien ne change sans votre doigt.
       </Note>
       <Note>
-        <b>Une seule boîte pour le foyer :</b> toute conversation connectée voit la liste et les propositions des autres.
-        Allumez Claude sur un seul appareil, celui où vous tenez la cuisine.
+        <b>Ce qui quitte ce téléphone :</b> la liste, le stock, les plats prêts, le menu de la semaine et ce qu’il permet
+        de cuisiner. Ils vont sur votre serveur, et de là dans les conversations qui les demandent. Jamais les prix, ni
+        les parts de chacun.
+      </Note>
+      <Note>
+        <b>Une seule boîte pour le foyer :</b> toute conversation connectée voit tout cela, et les propositions des
+        autres. Allumez Claude sur un seul appareil, celui où vous tenez la cuisine.
       </Note>
       {dansSafari() ? (
         <Note>
@@ -184,6 +194,12 @@ function Allumer({ aUneCle }: { aUneCle: boolean }) {
       )}
     </Pile>
   );
+}
+
+function phraseDesEnvois({ envoi, envoiCuisine }: EtatClaude): string {
+  if (!envoi && !envoiCuisine) return "rien d’envoyé encore";
+  const quand = (e: EtatClaude["envoi"]) => (e ? `envoyée à ${heureDe(e.le)}` : "pas encore envoyée");
+  return `liste ${quand(envoi)}, cuisine ${quand(envoiCuisine)}`;
 }
 
 function Releve({ etat }: { etat: EtatClaude }) {
@@ -206,7 +222,7 @@ function Releve({ etat }: { etat: EtatClaude }) {
         <Note>
           {etat.releve ? `Relevé à ${heureDe(etat.releve.le)}` : "Pas encore relevé"}
           {" · "}
-          {etat.envoi ? `liste envoyée à ${heureDe(etat.envoi.le)}` : "liste pas encore envoyée"}
+          {phraseDesEnvois(etat)}
           {derniere && !sansCle ? ` · ${derniere}` : ""}
           {etat.releve?.ecartees ? ` · ${pluriel(etat.releve.ecartees, "proposition illisible")} écartée(s)` : ""}
         </Note>
@@ -251,142 +267,5 @@ function Reglages() {
         {accroc}
       </Pile>
     </Depliant>
-  );
-}
-
-function Carte({
-  p,
-  aujourdhui,
-  resolu,
-  nomDuPlat,
-}: {
-  p: Proposition;
-  aujourdhui: string;
-  resolu: (a: ArticlePropose) => ArticleResolu & { nouveau: boolean };
-  nomDuPlat: (id: string) => string | null;
-}) {
-  const [occupe, setOccupe] = useState(false);
-  // L'accusé part de `db/boite` — et seulement si CE geste a été écrit. La
-  // carte disparaît d'elle-même : la marque « traitée » la retire de la liste.
-  const agir = (geste: () => Promise<boolean>) => {
-    if (occupe) return;
-    setOccupe(true);
-    void geste().finally(() => setOccupe(false));
-  };
-  const non = (
-    <Bouton variante="discret" inactif={occupe} onClick={() => agir(() => refuser(p.id))}>
-      Non
-    </Bouton>
-  );
-  const fait = (libelle = "C’est noté") => (
-    <Bouton inactif={occupe} onClick={() => agir(() => noterFait(p.id))}>
-      {libelle}
-    </Bouton>
-  );
-
-  let corps: React.ReactNode = null;
-  let gestes: React.ReactNode;
-  switch (p.type) {
-    case "a-la-liste":
-    case "achats": {
-      const articles = p.articles.map((a) => ({ a, r: resolu(a) }));
-      corps = (
-        <ul className="cl-articles">
-          {articles.map(({ a, r }, i) => (
-            <li key={i}>
-              {a.nom}
-              {quantiteDite(a) ? ` — ${quantiteDite(a)}` : ""}
-              {/* Ce qui sera ÉCRIT, quand ce n'est pas ce qui a été dit :
-                  « 500 g » devient un paquet, « 1000 » est plafonné. */}
-              {compteAutrement(a) ? (
-                <span className="cl-nouveau"> · compté {r.unites}</span>
-              ) : null}
-              {r.nouveau ? <span className="cl-nouveau"> · nouveau produit</span> : null}
-            </li>
-          ))}
-        </ul>
-      );
-      const liste = articles.map(({ r }) => r);
-      gestes =
-        p.type === "a-la-liste" ? (
-          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterALaListe(p.id, liste))}>
-            Ajouter à la liste
-          </Bouton>
-        ) : (
-          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterAchats(p.id, liste))}>
-            Noter au stock
-          </Bouton>
-        );
-      break;
-    }
-    case "plus-de": {
-      const liste = p.ingredients.map((a) => resolu(a));
-      corps = <Note>Le stock se corrige dans Stock ; ici, on peut les remettre sur la liste.</Note>;
-      gestes = (
-        <>
-          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterALaListe(p.id, liste))}>
-            Mettre sur la liste
-          </Bouton>
-          {fait()}
-        </>
-      );
-      break;
-    }
-    case "pas-ce-midi":
-      corps = <Note>À dire dans l’app sur le repas du midi ; « C’est noté » range la carte.</Note>;
-      gestes = fait();
-      break;
-    case "cuisson": {
-      const recette = p.recette && nomDuPlat(p.recette) ? p.recette : null;
-      corps = (
-        <>
-          {p.parts ? <Note>{pluriel(p.parts, "part")}</Note> : null}
-          {p.remplacements?.length ? (
-            <Note>
-              {p.remplacements.map((r) => `${r.par} au lieu de ${r.de}`).join(" · ")}
-            </Note>
-          ) : null}
-          {p.note ? <Note>{p.note}</Note> : null}
-          <Note>
-            La cuisson se note dans la recette, où l’on dit ce qui reste.
-          </Note>
-        </>
-      );
-      gestes = (
-        <>
-          {recette ? (
-            <LienBouton
-              variante="primaire"
-              href={chemin({
-                ecran: "cuisiner",
-                creneau: { jour: p.jour >= aujourdhui ? p.jour : aujourdhui, repas: p.repas ?? "diner" },
-                plat: recette,
-              })}
-            >
-              Ouvrir la recette
-            </LienBouton>
-          ) : null}
-          {fait()}
-        </>
-      );
-      break;
-    }
-  }
-
-  return (
-    <div className="cl-carte" data-testid="claude-carte">
-      <div className="cl-titre">{titreDe(p, aujourdhui, nomDuPlat)}</div>
-      {p.dit ? <div className="cl-dit">« {p.dit} »</div> : null}
-      {corps}
-      <div className="cl-pied">
-        <span className="co-note">
-          {p.par} · {heureDe(p.creeeLe)}
-        </span>
-        <Rangee>
-          {gestes}
-          {non}
-        </Rangee>
-      </div>
-    </div>
   );
 }

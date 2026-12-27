@@ -5,13 +5,14 @@
 // la revérifie ici. Sans ce second contrôle, n'importe quel pod du cluster
 // parlerait à la boîte sans clé (revue Codex de la CONCEPTION).
 //
-// Ce que l'app y fait : déposer la liste, relever les propositions, dire ce
+// Ce que l'app y fait : déposer la liste et la cuisine, relever les propositions, dire ce
 // qu'elle en a fait, couper Claude, tout effacer.
 
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import * as z from "zod";
 import type { Boite } from "./boite.js";
 import type { Cles } from "./cles.js";
+import { Cuisine } from "./cuisine.js";
 import { journaliser } from "./journal.js";
 import type { Limiteur } from "./limites.js";
 import type { Fournisseur } from "./oauth.js";
@@ -69,12 +70,16 @@ export function routeurApi({
     req.appareil = a.appareil;
     next();
   });
+  // Un stock plein et deux cents plats faisables font trente kilo-octets ; la
+  // borne laisse de l'air, et seule cette route l'a.
+  r.use("/cuisine", express.json({ limit: "256kb" }));
   r.use(express.json({ limit: "64kb" }));
 
   r.get("/etat", (_req, res) => {
     const e = boite.lu;
     res.json({
       liste: e.liste ? { version: e.liste.version, envoyeeLe: e.liste.envoyeeLe } : null,
+      cuisine: e.cuisine ? { version: e.cuisine.version, envoyeeLe: e.cuisine.envoyeeLe } : null,
       enAttente: e.propositions.filter((p) => p.statut === "en-attente").length,
       connexions: fournisseur.connexionsVivantes(),
     });
@@ -95,6 +100,24 @@ export function routeurApi({
       return t;
     });
     res.json({ version: l.data.version, envoyeeLe });
+  });
+
+  r.put("/cuisine", async (req, res) => {
+    const c = Cuisine.safeParse(req.body);
+    if (!c.success) {
+      res.status(400).json({ erreur: "cuisine illisible", detail: c.error.issues.slice(0, 3).map((i) => i.path.join(".")) });
+      return;
+    }
+    const avant = boite.lu.cuisine;
+    if (avant?.version === c.data.version) {
+      res.json({ version: c.data.version, envoyeeLe: avant.envoyeeLe, inchangee: true });
+      return;
+    }
+    const envoyeeLe = await boite.muter((e, t) => {
+      e.cuisine = { ...c.data, envoyeeLe: t };
+      return t;
+    });
+    res.json({ version: c.data.version, envoyeeLe });
   });
 
   r.get("/propositions", (_req, res) => {
@@ -134,11 +157,12 @@ export function routeurApi({
     res.json({ revoquees });
   });
 
-  /** Éteindre « Claude » : la boîte se vide — liste, propositions, connexions. */
+  /** Éteindre « Claude » : la boîte se vide — liste, cuisine, propositions, connexions. */
   r.delete("/", async (req: AvecAppareil, res) => {
     await fournisseur.toutRevoquer();
     await boite.muter((e) => {
       e.liste = null;
+      e.cuisine = null;
       e.propositions = [];
       e.clients = {};
       e.jetons = {};

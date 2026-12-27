@@ -422,6 +422,31 @@ export async function corrigerPieces(
 }
 
 /**
+ * « Il reste trois œufs », « il reste 500 g de farine » — T228. Le même constat
+ * que le poids d'un fond (T167), avec son unité : dit de loin, à Claude, il peut
+ * viser une ligne que l'app croit vide, où aucun lot ne la donne.
+ */
+export async function observerReste(
+  base: Base,
+  ingredient: string,
+  reste: { amount: number; unit: string },
+  variete?: string,
+  aujourdhui = new Date(),
+): Promise<number> {
+  const jour = jourISO(aujourdhui);
+  const evt: Evenement = {
+    sorte: "observation",
+    portee: "ingredient",
+    zone: null,
+    jour,
+    saisi: jour,
+    constats: [{ ingredient, unites: null, grammes: reste.amount, unite: reste.unit, ...(variete === undefined ? {} : { variete }) }],
+    maj: Date.now(),
+  };
+  return (await base.evenements.add(evt as never)) as number;
+}
+
+/**
  * La correction d'UNE ligne du garde-manger — T139.
  *
  * « J'en ai trois, pas cinq », « je n'en ai plus » : ce qu'un doigt fait en
