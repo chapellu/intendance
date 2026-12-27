@@ -129685,7 +129685,13 @@
   },
   "midi_sans_reste": {
    "depuis": "2026-12-21",
-   "recette": "midi-omelette-tartines"
+   "recette": "midi-omelette-tartines",
+   "du_depot": {
+    "types": [
+     "pain-de-mie-maison"
+    ],
+    "parts": 1
+   }
   }
  },
  "rayons": {

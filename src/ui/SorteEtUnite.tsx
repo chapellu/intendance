@@ -35,16 +35,25 @@ export interface Compte {
   parUnite: Quantite | null;
 }
 
+/** L'unité et la sorte d'où l'on part : celles d'une ligne déjà là. */
+interface Depart {
+  variete?: string;
+  mot?: string | undefined;
+  parUnite?: Quantite | null;
+}
+
 /**
  * L'unité habituelle. LE POT ET LA TRANCHE D'ABORD : un pack de seize yaourts
  * comptait pour 1, et le jambon par paquets, quand on les mange un par un.
  *
  * Ce que l'app compte d'office pour cet ingrédient. */
-function habitude(catalogue: Catalogue, journal: readonly Evenement[], id: string) {
+function habitude(catalogue: Catalogue, journal: readonly Evenement[], id: string, liste: boolean) {
   const alias = catalogue.rayons.aliases[id] ?? id;
   const achat = poidsConnu(catalogue, journal, id) ?? contexte(catalogue).contenu(id);
   const piece = catalogue.rayons.pieces?.[alias];
-  if (piece) {
+  // T225 — SUR LA LISTE, ON ACHÈTE : le jambon pesé reste une barquette, le
+  // pack de yaourts se dit en pots.
+  if (piece && !(liste && achat?.unit === "g")) {
     const parAchat = achat?.unit === "g" ? Math.round(achat.amount / piece.grammes) : (achat?.amount ?? 1);
     return { mot: piece.mot, parUnite: UN, parAchat: Math.max(1, parAchat) };
   }
@@ -55,19 +64,21 @@ export function useSaisie(
   catalogue: Catalogue | null,
   journal: readonly Evenement[] | null | undefined,
   id: string | null,
-  depart: { variete?: string; mot?: string | undefined; parUnite?: Quantite | null } = {},
+  depart: Depart = {},
+  /** T225 — pour la liste de courses : l'unité habituelle est celle d'achat. */
+  liste = false,
 ) {
   const usuel = useMemo(
-    () => (id && catalogue && journal ? habitude(catalogue, journal, id) : { mot: undefined, parUnite: null, parAchat: 1 }),
-    [catalogue, journal, id],
+    () => (id && catalogue && journal ? habitude(catalogue, journal, id, liste) : { mot: undefined, parUnite: null, parAchat: 1 }),
+    [catalogue, journal, id, liste],
   );
-  const neuve = (variete: string): Saisie => ({
+  const neuve = (variete: string, depart: Depart): Saisie => ({
     variete,
     autre: false,
     mot: depart.mot,
     contenu: depart.mot === undefined ? "" : contenuDit(depart.parUnite ?? null),
   });
-  const [saisie, setSaisie] = useState<Saisie>(() => neuve(depart.variete ?? ""));
+  const [saisie, setSaisie] = useState<Saisie>(() => neuve(depart.variete ?? "", depart));
 
   const lu = lireContenu(saisie.contenu);
   const poids = saisie.mot === "";
@@ -92,7 +103,7 @@ export function useSaisie(
     alUnite,
     pret,
     compte,
-    recommencer: (variete = "") => setSaisie(neuve(variete)),
+    recommencer: (variete = "", avec: Depart = depart) => setSaisie(neuve(variete, avec)),
   };
 }
 
@@ -103,6 +114,7 @@ export function SorteEtUnite({
   s,
   n,
   contenuDepart = null,
+  sansMot = "Sans unité",
 }: {
   catalogue: Catalogue;
   journal: readonly Evenement[];
@@ -112,28 +124,21 @@ export function SorteEtUnite({
   n: number;
   /** Ce que contient l'emballage d'aujourd'hui, repris dans le nouveau. */
   contenuDepart?: Quantite | null;
+  /** Le nom de l'habitude sans emballage : « 2 kg », « paquets, boîtes ou pièces ». */
+  sansMot?: string;
 }) {
   const { saisie, setSaisie, usuel } = s;
   const connues = useMemo(() => sortesDe(catalogue, journal, id), [catalogue, journal, id]);
-  const sortes = saisie.variete && !saisie.autre && !connues.includes(saisie.variete) ? [saisie.variete, ...connues] : connues;
   const mot = saisie.mot ?? usuel.mot;
   const habituel = saisie.mot === undefined;
   const contenu = habituel && !saisie.contenu ? contenuDit(usuel.parUnite) : saisie.contenu;
   const unite = s.poids
     ? "En vrac"
     : !mot
-      ? "Sans unité"
+      ? sansMot
       : `${pluriel(mot, n)}${!s.alUnite && contenu ? ` de ${contenu}` : ""}`;
   const motsProposes = [...new Set<string>([...(usuel.mot ? [usuel.mot] : []), POIDS, ...EMBALLAGES])];
 
-  const laquelle = (
-    <Champ
-      nom="la sorte ou la marque"
-      invite="complètes, une marque…"
-      valeur={saisie.variete}
-      onChange={(variete) => setSaisie({ ...saisie, variete, autre: true })}
-    />
-  );
   return (
     <Pile espace="m">
       <Depliant titre={unite} detail="Changer d’unité" force={s.poids}>
@@ -158,26 +163,53 @@ export function SorteEtUnite({
         )}
       </Depliant>
 
-      {sortes.length ? (
-        <Section titre="Quelle sorte ?">
-          <Choix
-            nom="Quelle sorte ?"
-            valeur={saisie.autre ? AUTRE : saisie.variete || SANS}
-            choix={[
-              { valeur: SANS, nom: "Peu importe" },
-              ...sortes.map((v) => ({ valeur: v, nom: v })),
-              { valeur: AUTRE, nom: AUTRE },
-            ]}
-            onChange={(v) => setSaisie({ ...saisie, variete: v === SANS || v === AUTRE ? "" : v, autre: v === AUTRE })}
-          />
-          {saisie.autre ? laquelle : null}
-        </Section>
-      ) : (
-        <Depliant titre="Préciser la sorte ou la marque" discret>
-          {laquelle}
-        </Depliant>
-      )}
+      <QuelleSorte
+        connues={connues}
+        variete={saisie.variete}
+        autre={saisie.autre}
+        onChange={(variete, autre) => setSaisie({ ...saisie, variete, autre })}
+      />
     </Pile>
+  );
+}
+
+/** « Quelle sorte ? » — au stock, sur la liste, et devant un ticket (T226). */
+export function QuelleSorte({
+  connues,
+  variete,
+  autre,
+  onChange,
+}: {
+  connues: readonly string[];
+  variete: string;
+  /** « autre… » est choisi : la sorte s'écrit. */
+  autre: boolean;
+  onChange: (variete: string, autre: boolean) => void;
+}) {
+  const sortes = variete && !autre && !connues.includes(variete) ? [variete, ...connues] : connues;
+  const laquelle = (
+    <Champ nom="la sorte ou la marque" invite="complètes, une marque…" valeur={variete} onChange={(v) => onChange(v, true)} />
+  );
+  if (!sortes.length)
+    return (
+      <Depliant titre="Préciser la sorte ou la marque" discret>
+        {laquelle}
+      </Depliant>
+    );
+  return (
+    <Section titre="Quelle sorte ?">
+      <Choix
+        nom="Quelle sorte ?"
+        valeur={autre ? AUTRE : variete || SANS}
+        choix={[
+          { valeur: SANS, nom: "Peu importe" },
+          ...sortes.map((v) => ({ valeur: v, nom: v })),
+          { valeur: AUTRE, nom: AUTRE },
+        ]}
+        onChange={(v) => onChange(v === SANS || v === AUTRE ? "" : v, v === AUTRE)}
+      />
+      {autre ? laquelle : null}
+    </Section>
   );
 }
 

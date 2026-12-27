@@ -1,6 +1,7 @@
 // Les lignes voulues à la main — T215. Le pourquoi est dans `model/aAcheter.ts`.
 //
-// UNE CLÉ PAR INGRÉDIENT, COMME LES PLANCHERS. Deux « ajoute des pâtes » ne
+// UNE CLÉ PAR INGRÉDIENT ET PAR SORTE (T225 : spaghetti et penne font deux
+// lignes ; sans sorte, la clé est celle d'avant). Deux « ajoute des pâtes » ne
 // font pas deux lignes : le second remplace le premier, et c'est ce que dit le
 // panneau, qui s'ouvre sur la quantité déjà demandée. Une clé par ligne évite
 // aussi le lire-modifier-écrire d'un tableau, que deux onglets — ou l'app et
@@ -11,11 +12,11 @@
 // prochain ajout du même ingrédient qui la remplace — au plus une par
 // ingrédient jamais demandé à la main.
 
-import type { LigneAAcheter } from "../model/aAcheter";
+import { cleDeLaLigne, type LigneAAcheter } from "../model/aAcheter";
 import type { Base } from "./schema";
 
 const PREFIXE = "a-acheter|";
-export const cleAAcheter = (ingredient: string): string => `${PREFIXE}${ingredient}`;
+export const cleAAcheter = (l: Pick<LigneAAcheter, "ingredient" | "variete">): string => `${PREFIXE}${cleDeLaLigne(l)}`;
 
 const estLigne = (v: unknown): v is LigneAAcheter => {
   const l = v as Partial<LigneAAcheter> | null;
@@ -41,7 +42,7 @@ export async function lireAAcheter(base: Base): Promise<LigneAAcheter[]> {
  */
 export async function ajouterALaListe(
   base: Base,
-  quoi: { ingredient: string; nom: string; unites: number; par?: string },
+  quoi: Omit<LigneAAcheter, "ajouteLe">,
   maintenant = Date.now(),
 ): Promise<LigneAAcheter | null> {
   const unites = Math.max(1, Math.round(quoi.unites));
@@ -50,9 +51,11 @@ export async function ajouterALaListe(
     nom: quoi.nom.trim() || quoi.ingredient,
     unites,
     ajouteLe: maintenant,
+    ...(quoi.variete ? { variete: quoi.variete } : {}),
+    ...(quoi.mot !== undefined ? { mot: quoi.mot, parUnite: quoi.parUnite ?? null } : {}),
     ...(quoi.par ? { par: quoi.par } : {}),
   };
-  const cle = cleAAcheter(quoi.ingredient);
+  const cle = cleAAcheter(ligne);
   return base.transaction("rw", base.reglages, async () => {
     const avant = await base.reglages.get(cle);
     await base.reglages.put({ cle, valeur: ligne, maj: maintenant });
@@ -78,18 +81,22 @@ export async function redemander(
 ): Promise<void> {
   await base.transaction("rw", base.courses, base.reglages, async () => {
     await base.courses.put({ cle, coche: false, rentre: false, maj: maintenant });
-    await base.reglages.put({ cle: cleAAcheter(ligne.ingredient), valeur: { ...ligne, ajouteLe: maintenant }, maj: maintenant });
+    await base.reglages.put({ cle: cleAAcheter(ligne), valeur: { ...ligne, ajouteLe: maintenant }, maj: maintenant });
   });
 }
 
 /** L'enlever — « finalement non ». */
-export async function retirerDeLaListe(base: Base, ingredient: string): Promise<void> {
-  await base.reglages.delete(cleAAcheter(ingredient));
+export async function retirerDeLaListe(base: Base, quoi: Pick<LigneAAcheter, "ingredient" | "variete">): Promise<void> {
+  await base.reglages.delete(cleAAcheter(quoi));
 }
 
 /** Remettre exactement ce qu'il y avait — l'« Annuler » d'un ajout ou d'un
  *  retrait. `null` : il n'y avait rien. */
-export async function remettreALaListe(base: Base, ingredient: string, avant: LigneAAcheter | null): Promise<void> {
-  if (avant) await base.reglages.put({ cle: cleAAcheter(ingredient), valeur: avant, maj: Date.now() });
-  else await retirerDeLaListe(base, ingredient);
+export async function remettreALaListe(
+  base: Base,
+  quoi: Pick<LigneAAcheter, "ingredient" | "variete">,
+  avant: LigneAAcheter | null,
+): Promise<void> {
+  if (avant) await base.reglages.put({ cle: cleAAcheter(quoi), valeur: avant, maj: Date.now() });
+  else await retirerDeLaListe(base, quoi);
 }

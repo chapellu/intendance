@@ -7099,7 +7099,7 @@ Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : 
 - [x] Cockpit : la ligne « Midi » l'annonce le matin (« omelette et tartines — 4 œufs, comptés après le déjeuner », ou « sinon, omelette et tartines » sous un midi du stock), la dit comptée l'après-midi ; « pas ce midi » l'efface (avant : rien ne se comptera ; après : l'événement part, ses parts sont gardées) et « remettre » la rallume
 
 Reste ouvert :
-- [ ] les tartines : le pain maison n'est pas débité au midi (le dépôt le débite au petit-déjeuner seulement)
+- [x] les tartines prennent leur pain : la ration retire une part du lot de pain maison le plus ancien (`midi_sans_reste.du_depot`), retenue comme les lots du midi — « pas ce midi » après la rend, « remettre » la reprend, une cuisson tardive la rend avec la ration
 - [ ] « pas ce midi » dit APRÈS le déjeuner ne rend pas le reste du frigo que T146 a pris ce jour-là (le cockpit n'offre le geste sur un reste qu'avant)
 - [ ] le foyer simulé : mesurer l'écart sur les œufs avant/après (T204, banc chaos)
 
@@ -7353,8 +7353,32 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « + Ajouter ici » sous l'étagère ouverte ; le bouton du haut suit aussi, une fois un meuble touché
 - [x] « Tout recompter » compte par sorte, et seulement cette étagère
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
-- [ ] La liste de courses et les tickets ne disent pas encore la sorte
+- [x] La liste de courses dit la sorte (T225)
+- [x] Les tickets disent la sorte (T226)
 - [x] L'année simulée relancée (T230)
+
+## T225 — La liste de courses dit la sorte et l'unité
+
+La suite de T224 : ce qu'on veut acheter se dit comme ce qu'on a.
+
+- [x] « + À acheter » demande la sorte et l'unité, avec le même panneau que le stock. « spaghetti » trouve les pâtes
+- [x] Une ligne par sorte : ranger les penne laisse les spaghetti sur la liste. Une entrée qui ne dit pas sa sorte répond à toutes
+- [x] Une sorte voulue répond au plancher : « il manque 2 pâtes » et « 2 spaghetti » font deux paquets, pas quatre ; ce qui manque encore garde sa ligne sans sorte
+- [x] Les yaourts du fond se lisent en pots (« 24 pots »). Le jambon s'achète en barquette et rentre en tranches
+- [x] Ranger garde la sorte et l'unité au stock ; redemander repart de la dernière unité choisie
+- [x] « Copier pour Carrefour » : si le relevé connaît une autre sorte, la ligne passe dans « à chercher » au lieu d'emporter le mauvais produit
+- [x] Au stock, deux kilos de pommes se lisaient « 2 1s » : ce qui s'achète en vrac n'a pas d'emballage
+- [x] Des pots rentrés par la liste ne valent pas un compte : la ration du jour se mange quand même (trouvé par l'année simulée)
+- [ ] Une ligne que la semaine porte garde sa quantité : la main l'annote, elle ne l'augmente pas
+
+## T226 — Le ticket et la facture disent la sorte, et comptent les pots
+
+- [x] « SPAGHETTI N5 500G » propose les pâtes, sorte spaghetti ; « FARINE T65 », « THON HUILE OLIVE » aussi. Un libellé muet reste sans sorte : on ne devine pas
+- [x] La sorte se corrige sur la ligne, et se retient avec le libellé
+- [x] « X16 », « 16X125G », « 4 TR » rentrent en pots et en tranches ; un poids se divise. Sans rien de lisible, le pack du fond, ou le nombre corrigé la dernière fois
+- [x] « 3X80G » fait trois boîtes ; il en comptait une
+- [x] Des penne au ticket ne cochent pas les spaghetti de la liste
+- [x] `PORT_E2E` : deux copies du dépôt peuvent tester en même temps
 
 ## T227 — La clé se colle là où l'on allume Claude
 
@@ -7384,6 +7408,16 @@ Reste ouvert :
 - [ ] La liste : passer la sorte et l'unité à « Ajouter à la liste » quand T225 (#131) sera fusionnée
 - [ ] Poser un reste ou un plat du congélo au menu depuis Claude : seul un plat à cuisiner se pose
 - [ ] Une recette hors catalogue ne décompte rien ; la carte le dit
+
+## T229 — Un placard plein nourrit toujours quelqu'un
+
+Vu le 27/12, un jour sans courses : « Aucun dîner ne se fait ce soir » devant une cuisine fournie. Il manquait un oignon, et aucune recette n'emploie la sauce en bocal, la ratatouille en boîte ni les légumes surgelés.
+
+- [x] Sans plat faisable, « Il ne manque qu'une chose » : trois plats au plus, à un article secondaire, prêts à l'heure. La règle de T185 tient : dès qu'un plat se fait sans achat, ils repassent derrière « Voir plus »
+- [x] « Sans recette » : jusqu'à trois repas rapprochés de ce qui est là (un féculent, un légume, de quoi tenir), quand la main n'est pas pleine. Rien n'entre au catalogue (T197) : ni étapes, ni durée
+- [x] Le cockpit nomme la même chose que l'écran qu'il ouvre
+- [ ] Un repas sans recette ne se décompte pas du stock : « il en manque ? » dit ce qu'on a fini
+- [ ] Le jambon et les œufs n'y entrent pas : deux tranches ne nourrissent pas la table, et le compte n'est pas toujours en pièces
 
 ## T230 — L'année simulée, relancée
 

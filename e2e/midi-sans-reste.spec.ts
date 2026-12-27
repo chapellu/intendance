@@ -135,3 +135,29 @@ test("un reste au frigo, « pas ce midi » dit le matin : le lendemain, il est t
   await expect(ligneDuMidi(page)).toContainText("Midi : le reste au frigo", { timeout: 30_000 });
   expect(await lesRestesAuFrigo(page)).toEqual(avant);
 });
+
+/* ── T228 — « pas ce midi », dit après le déjeuner, rend le reste au frigo. ─ */
+
+test("le midi déjà compté a pris le reste : « pas ce midi » le rend au frigo, « remettre » le reprend", async ({ page }) => {
+  await cockpit(page, "10:00:00");
+  await semerUnReste(page, decale(JOUR(), -1));
+  const lasagnes = { type: "lasagnes", band: "3-repas" };
+  expect(await lesRestesAuFrigo(page)).toContainEqual(lasagnes);
+
+  // Le déjeuner passe : au démarrage, le midi est compté et prend le reste.
+  await page.clock.setFixedTime(new Date(`${JOUR()}T15:00:00`));
+  await page.reload();
+  await attendreLApp(page);
+  const midi = ligneDuMidi(page);
+  await expect(midi).toContainText(/Midi : le reste de .*, compté/, { timeout: 30_000 });
+  await expect(midi).not.toContainText("le reste au frigo");
+  expect(await lesRestesAuFrigo(page)).not.toContainEqual(lasagnes);
+
+  await midi.getByRole("button", { name: "pas ce midi" }).click();
+  await expect(midi).toContainText("Midi : pas à la maison — rien de compté");
+  await expect.poll(() => lesRestesAuFrigo(page)).toContainEqual(lasagnes);
+
+  await midi.getByRole("button", { name: "remettre" }).click();
+  await expect(midi).toContainText(/Midi : le reste de .*, compté/);
+  await expect.poll(() => lesRestesAuFrigo(page)).not.toContainEqual(lasagnes);
+});

@@ -1355,7 +1355,11 @@ export function rejouer(
       for (const ligne of e.lignes) {
         const id = ctx.alias(ligne.ingredient);
         if (ligne.zone === "congelo") congeleLe.set(id, e.jour);
-        if (ligne.mot !== undefined) compter(id, e.jour);
+        // T225 — DEVANT L'ÉTAGÈRE SEULEMENT. Les pots de la liste ou du ticket
+        // rentrent sans zone : ce sont des courses, pas un compte. Les prendre
+        // pour tel sautait la ration de chaque jour de courses, et l'app
+        // croyait des yaourts déjà mangés (année simulée du 27/12).
+        if (ligne.mot !== undefined && ligne.zone) compter(id, e.jour);
         const l = lots.get(id) ?? [];
         l.push({
           ingredient: id,

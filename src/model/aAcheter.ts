@@ -14,6 +14,7 @@
 // disparaît : la ligne revient d'elle-même, sans un mot de code de plus.
 
 import type { Evenement } from "./journal";
+import type { Quantite } from "./types";
 
 export interface LigneAAcheter {
   /** L'id d'achat : celui du catalogue, ou tiré du nom (`idDuNom`). */
@@ -22,6 +23,12 @@ export interface LigneAAcheter {
   nom: string;
   /** Paquets, boîtes ou pièces : l'unité d'achat, comme un plancher. */
   unites: number;
+  /** T225 — la sorte voulue : « spaghetti ». Une ligne par sorte. */
+  variete?: string;
+  /** T225 — l'unité choisie, comme au stock (T224) : « pot », « bocal », vide
+   *  pour un poids. Absente : l'unité d'achat habituelle. */
+  mot?: string;
+  parUnite?: Quantite | null;
   /** Quand, en ms. C'est la borne : seule une entrée d'après la satisfait. */
   ajouteLe: number;
   /** Qui l'a mise là, quand ce n'est pas le doigt : « Claude » (T214). */
@@ -34,6 +41,15 @@ const jourDe = (ms: number): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/** Ce qui rentre répond-il à ce qu'on voulait ? Sans sorte d'un côté ou de
+ *  l'autre, oui : on ne sait pas dire le contraire. */
+export const memeSorte = (voulue: string | undefined, rentree: string | undefined): boolean =>
+  !voulue || !rentree || voulue === rentree;
+
+/** Ce qui distingue deux lignes à la main : l'ingrédient et la sorte. */
+export const cleDeLaLigne = (l: Pick<LigneAAcheter, "ingredient" | "variete">): string =>
+  l.variete ? `${l.ingredient}|${l.variete}` : l.ingredient;
+
 /**
  * Les lignes encore à acheter.
  *
@@ -44,6 +60,10 @@ const jourDe = (ms: number): string => {
  *
  * LES ALIAS COMPTENT. `oeuf` demandé, `oeufs-plein-air` rentré : c'est le même
  * achat si le catalogue le dit.
+ *
+ * LA SORTE AUSSI (T225) : des penne rentrées ne répondent pas à « spaghetti ».
+ * Mais une entrée qui ne dit pas sa sorte répond à toutes — un ticket muet ne
+ * doit pas laisser sur la liste ce qu'on vient d'acheter.
  */
 export function encoreAAcheter(
   lignes: readonly LigneAAcheter[],
@@ -51,19 +71,21 @@ export function encoreAAcheter(
   aliases: Readonly<Record<string, string>> = {},
 ): LigneAAcheter[] {
   const canon = (id: string): string => aliases[id] ?? id;
-  const rentrees = new Map<string, { maj: number; jour: string }[]>();
+  const rentrees = new Map<string, { maj: number; jour: string; variete: string | undefined }[]>();
   for (const e of journal) {
     if (e.sorte !== "entree") continue;
     for (const l of e.lignes) {
       if (!(l.unites > 0)) continue;
       const id = canon(l.ingredient);
       const vues = rentrees.get(id) ?? [];
-      vues.push({ maj: e.maj, jour: e.jour });
+      vues.push({ maj: e.maj, jour: e.jour, variete: l.variete });
       rentrees.set(id, vues);
     }
   }
   return lignes.filter((l) => {
     const depuis = jourDe(l.ajouteLe);
-    return !(rentrees.get(canon(l.ingredient)) ?? []).some((r) => r.maj > l.ajouteLe && r.jour >= depuis);
+    return !(rentrees.get(canon(l.ingredient)) ?? []).some(
+      (r) => r.maj > l.ajouteLe && r.jour >= depuis && memeSorte(l.variete, r.variete),
+    );
   });
 }
