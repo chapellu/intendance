@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { base } from "../db";
-import { lireAppris, rentrerUnTicket } from "../db/tickets";
+import { lireAppris, rentrerUnTicket, type ArticleAttendu } from "../db/tickets";
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
 import { candidatsDu, type Candidat } from "../model/ticketCorrespondance";
@@ -87,7 +87,7 @@ export function RevueDuTicket({
 }: {
   image: File;
   catalogue: Catalogue;
-  liste: ReadonlyMap<string, readonly string[]>;
+  liste: ReadonlyMap<string, readonly ArticleAttendu[]>;
   onFermer: () => void;
   onReprendre: (f: File) => void;
 }) {

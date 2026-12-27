@@ -35,16 +35,25 @@ export interface Compte {
   parUnite: Quantite | null;
 }
 
+/** L'unité et la sorte d'où l'on part : celles d'une ligne déjà là. */
+interface Depart {
+  variete?: string;
+  mot?: string | undefined;
+  parUnite?: Quantite | null;
+}
+
 /**
  * L'unité habituelle. LE POT ET LA TRANCHE D'ABORD : un pack de seize yaourts
  * comptait pour 1, et le jambon par paquets, quand on les mange un par un.
  *
  * Ce que l'app compte d'office pour cet ingrédient. */
-function habitude(catalogue: Catalogue, journal: readonly Evenement[], id: string) {
+function habitude(catalogue: Catalogue, journal: readonly Evenement[], id: string, liste: boolean) {
   const alias = catalogue.rayons.aliases[id] ?? id;
   const achat = poidsConnu(catalogue, journal, id) ?? contexte(catalogue).contenu(id);
   const piece = catalogue.rayons.pieces?.[alias];
-  if (piece) {
+  // T225 — SUR LA LISTE, ON ACHÈTE : le jambon pesé reste une barquette, le
+  // pack de yaourts se dit en pots.
+  if (piece && !(liste && achat?.unit === "g")) {
     const parAchat = achat?.unit === "g" ? Math.round(achat.amount / piece.grammes) : (achat?.amount ?? 1);
     return { mot: piece.mot, parUnite: UN, parAchat: Math.max(1, parAchat) };
   }
@@ -55,19 +64,21 @@ export function useSaisie(
   catalogue: Catalogue | null,
   journal: readonly Evenement[] | null | undefined,
   id: string | null,
-  depart: { variete?: string; mot?: string | undefined; parUnite?: Quantite | null } = {},
+  depart: Depart = {},
+  /** T225 — pour la liste de courses : l'unité habituelle est celle d'achat. */
+  liste = false,
 ) {
   const usuel = useMemo(
-    () => (id && catalogue && journal ? habitude(catalogue, journal, id) : { mot: undefined, parUnite: null, parAchat: 1 }),
-    [catalogue, journal, id],
+    () => (id && catalogue && journal ? habitude(catalogue, journal, id, liste) : { mot: undefined, parUnite: null, parAchat: 1 }),
+    [catalogue, journal, id, liste],
   );
-  const neuve = (variete: string): Saisie => ({
+  const neuve = (variete: string, depart: Depart): Saisie => ({
     variete,
     autre: false,
     mot: depart.mot,
     contenu: depart.mot === undefined ? "" : contenuDit(depart.parUnite ?? null),
   });
-  const [saisie, setSaisie] = useState<Saisie>(() => neuve(depart.variete ?? ""));
+  const [saisie, setSaisie] = useState<Saisie>(() => neuve(depart.variete ?? "", depart));
 
   const lu = lireContenu(saisie.contenu);
   const poids = saisie.mot === "";
@@ -92,7 +103,7 @@ export function useSaisie(
     alUnite,
     pret,
     compte,
-    recommencer: (variete = "") => setSaisie(neuve(variete)),
+    recommencer: (variete = "", avec: Depart = depart) => setSaisie(neuve(variete, avec)),
   };
 }
 
@@ -103,6 +114,7 @@ export function SorteEtUnite({
   s,
   n,
   contenuDepart = null,
+  sansMot = "Sans unité",
 }: {
   catalogue: Catalogue;
   journal: readonly Evenement[];
@@ -112,6 +124,8 @@ export function SorteEtUnite({
   n: number;
   /** Ce que contient l'emballage d'aujourd'hui, repris dans le nouveau. */
   contenuDepart?: Quantite | null;
+  /** Le nom de l'habitude sans emballage : « 2 kg », « paquets, boîtes ou pièces ». */
+  sansMot?: string;
 }) {
   const { saisie, setSaisie, usuel } = s;
   const connues = useMemo(() => sortesDe(catalogue, journal, id), [catalogue, journal, id]);
@@ -122,7 +136,7 @@ export function SorteEtUnite({
   const unite = s.poids
     ? "En vrac"
     : !mot
-      ? "Sans unité"
+      ? sansMot
       : `${pluriel(mot, n)}${!s.alUnite && contenu ? ` de ${contenu}` : ""}`;
   const motsProposes = [...new Set<string>([...(usuel.mot ? [usuel.mot] : []), POIDS, ...EMBALLAGES])];
 

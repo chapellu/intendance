@@ -18,7 +18,7 @@ import { dateDe, dejaLaPour, joue, type Jeu } from "./jeu";
 import { boitesDeLaLigne, boitesDuCatalogue, phraseBoites, type Boite } from "./paquet";
 import { platDuSoir } from "./restes";
 import type {
-  Accept, Accompagnement, Catalogue, CauseLimite, Espace, Ingredient, Plat, Provenance,
+  Accept, Accompagnement, Catalogue, CauseLimite, Espace, Ingredient, Plat, Provenance, Quantite,
 } from "./types";
 
 /* ────────────────────────────────────────────────────────────── provenance */
@@ -251,6 +251,29 @@ export interface LignePanier {
   /** T184 : pour une ligne du fond, ce qu'est une unité d'achat (« 1 kg en
    *  vrac »), pour que la liste dise « 3 kg » et non « 3 unités ». */
   achat?: string;
+  /** T225 : la sorte voulue (« spaghetti »). Le nom la dit déjà. */
+  variete?: string;
+  /** T225 : l'unité choisie à la main — `qty` compte alors celle-là. */
+  compte?: UniteChoisie;
+  /** T225 : ce qui se mange un par un (`rayons.pieces`), pour dire des pots et
+   *  rentrer des tranches. */
+  pieces?: PiecesDAchat;
+}
+
+/** Un emballage et son contenu, dans les mots de T224 : `mot` vide = au poids. */
+export interface UniteChoisie {
+  mot: string;
+  parUnite: Quantite | null;
+}
+
+/** Le pot, la tranche : son poids, et combien une unité d'achat en contient. */
+export interface PiecesDAchat {
+  mot: string;
+  grammes: number;
+  parAchat: number;
+  /** Acheté à la pièce (« pack de 4 ») : la liste compte des pots. Au poids
+   *  (« barquette de 90 g »), elle garde la barquette, le stock les tranches. */
+  aLaPiece: boolean;
 }
 
 /** Le bilan d'un espace : ce qu'il portait, ce que la semaine y met, ce qu'elle

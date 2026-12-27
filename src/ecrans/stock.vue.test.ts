@@ -1321,7 +1321,7 @@ describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
     sorte: "observation", portee: "ingredient", zone: basse, ...base(),
     constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
   });
-  const entrer = (l: { ingredient?: string; unites?: number; parUnite?: { amount: number; unit: string } | null; variete?: string; mot?: string; zone?: string }): Evenement => ({
+  const entrer = (l: { ingredient?: string; unites?: number; parUnite?: { amount: number; unit: string } | null; variete?: string; mot?: string; zone?: string | null }): Evenement => ({
     sorte: "entree", ...base(), lignes: [{ ingredient: "pates", unites: 1, parUnite: null, zone: basse, etat: "sec", ...l }],
   });
   const rejeu = (evts: Evenement[]) => rejouer(catalogue, evts, contexte(catalogue), jour);
@@ -1404,6 +1404,11 @@ describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
     const a = (j: string) => rejouer(catalogue, [pots], contexte(catalogue), j).parIngredient.get("yaourt-nature")!.unites;
     expect(a(jour)).toBe(16);
     expect(a("2026-12-28")).toBeLessThan(16);
+  });
+
+  test("seize pots rentrés des courses ne sont pas un compte : la ration du jour part quand même", () => {
+    const pots = entrer({ ingredient: "yaourt-nature", unites: 16, mot: "pot", parUnite: { amount: 1, unit: "pièce" }, zone: null });
+    expect(rejeu([pots]).parIngredient.get("yaourt-nature")!.unites).toBeLessThan(16);
   });
 
   test("un pack qui devient des pots se recompte ; un paquet ouvert garde son reste", () => {
