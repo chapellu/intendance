@@ -30,6 +30,7 @@ import { Poser } from "./ecrans/Poser";
 import { Prevoir } from "./ecrans/Prevoir";
 import { Poses } from "./ecrans/Poses";
 import { Repertoire } from "./ecrans/Repertoire";
+import { SavoirFaire } from "./ecrans/SavoirFaire";
 import { Semaine } from "./ecrans/Semaine";
 import { Stock } from "./ecrans/Stock";
 import { Claude } from "./ecrans/Claude";
@@ -70,12 +71,17 @@ function Monte({ route, jeu, calc }: { route: Route; jeu: Jeu; calc: Calcul }) {
   // pas d'un compte refait ici. Une pastille qui annonce un autre nombre que la
   // liste qu'elle ouvre est pire que pas de pastille.
   const cockpit = useCockpit(jeu, calc);
-  const pastilles: Pastilles = {
-    cuisine: vueAPrevoir(jeu, calc).enAttente,
-    // `null` tant que la base n'a pas répondu : la pastille apparaît alors,
-    // au lieu d'afficher un zéro qu'elle corrige aussitôt.
-    cockpit: cockpit?.taches.length ?? 0,
-  };
+  // « Ce qu'on sait faire » ne compte rien, pas même ce qui attend ailleurs :
+  // l'écran promet de n'afficher ni compteur ni badge, la barre du bas comprise.
+  const sansPastille = route.ecran === "savoir-faire";
+  const pastilles: Pastilles = sansPastille
+    ? { cuisine: 0, cockpit: 0 }
+    : {
+        cuisine: vueAPrevoir(jeu, calc).enAttente,
+        // `null` tant que la base n'a pas répondu : la pastille apparaît alors,
+        // au lieu d'afficher un zéro qu'elle corrige aussitôt.
+        cockpit: cockpit?.taches.length ?? 0,
+      };
 
   const j0 = jeu.jours[0]!;
   const jN = jeu.jours[jeu.jours.length - 1]!;
@@ -119,6 +125,7 @@ function rendre(route: Route, jeu: Jeu) {
     case "courses": return <Courses />;
     case "stock": return <Stock />;
     case "repertoire": return <Repertoire />;
+    case "savoir-faire": return <SavoirFaire />;
     case "ce-soir": return <CeSoir />;
     case "claude": return <Claude />;
     // Le fil sans créneau est son ouverture : il n'y a rien à valider, et il
