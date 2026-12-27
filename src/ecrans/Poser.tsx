@@ -29,6 +29,7 @@ import { aller } from "../nav/useRoute";
 import { Demande, Jouable } from "../ui/Cartes";
 import { Corps } from "../ui/Coquille";
 import { fmt } from "../ui/format";
+import { Bouton, LienBouton, Note, Pile, Rangee, Recherche, Vide } from "../ui/kit";
 import { chercher, normaliser, REQUETE_MIN } from "./poser.vue";
 import { chiffresDeLaSemaine } from "./semaine.vue";
 
@@ -138,7 +139,7 @@ function Contenu({
             <a key={x.cle} href={chemin(x.vers)}>
               <span className="k">
                 <span className="co-kicker">{x.cle}</span>
-                <span style={{ color: "var(--color-accent-700)", fontWeight: 700 }}>›</span>
+                <span className="co-chevron">›</span>
               </span>
               <span className="v">{x.valeur}</span>
             </a>
@@ -152,65 +153,56 @@ function Contenu({
       </div>
 
       <Corps>
-        <div className="co-note" style={{ marginBottom: "var(--space-2)" }}>
-          {jour.nom} {c.label}
-          {c.emporte ? " · doit voyager" : ""} — les trois chiffres du haut bougent à mesure que
-          vous choisissez.
-        </div>
+        <Pile espace="s">
+          <Note>
+            {jour.nom} {c.label}
+            {c.emporte ? " · doit voyager" : ""} — les trois chiffres du haut bougent à mesure que
+            vous choisissez.
+          </Note>
 
-        <div style={{ display: "flex", gap: "var(--space-2)", marginBottom: "var(--space-3)" }}>
-          <a className="btn btn-secondary" href={chemin({ ecran: "parts", creneau })}>
-            {fmt(jeu.parts[i] ?? jeu.catalogue.foyer.parts)} parts
-          </a>
-          <button
-            className="btn btn-secondary"
-            onClick={() => void poserPlat(i, saute ? null : SAUTE)}
-          >
-            {saute ? "On remange ici" : "Sauter ce repas"}
-          </button>
-          {/* Repiocher sur un repas sauté ne tirerait rien : le bouton
-              disparaît plutôt que de ne rien faire. */}
+          <Rangee>
+            <LienBouton href={chemin({ ecran: "parts", creneau })}>
+              {fmt(jeu.parts[i] ?? jeu.catalogue.foyer.parts)} parts
+            </LienBouton>
+            <Bouton onClick={() => void poserPlat(i, saute ? null : SAUTE)}>
+              {saute ? "On remange ici" : "Sauter ce repas"}
+            </Bouton>
+            {/* Repiocher sur un repas sauté ne tirerait rien : le bouton
+                disparaît plutôt que de ne rien faire. */}
+            {saute ? null : (
+              <Bouton
+                variante="discret"
+                onClick={() =>
+                  void poserReglage(cleRepioche(creneau.jour, creneau.repas), repioches + 1)
+                }
+              >
+                Repiocher ⟳
+              </Bouton>
+            )}
+          </Rangee>
+
+          {/* LE CHAMP EST TOUJOURS LÀ, ET IL PASSE DEVANT LA QUESTION. Le
+              réserver aux créneaux sans question l'aurait retiré exactement quand
+              on en a le plus besoin : quelqu'un qui sait déjà ce qu'il veut faire
+              n'a aucune raison de payer trois relevés de placard d'abord. La
+              question revient dès que le champ est vide — elle n'est pas
+              annulée, elle attend. */}
           {saute ? null : (
-            <button
-              className="btn btn-ghost"
-              onClick={() =>
-                void poserReglage(cleRepioche(creneau.jour, creneau.repas), repioches + 1)
-              }
-            >
-              Repiocher ⟳
-            </button>
-          )}
-        </div>
-
-        {/* LE CHAMP EST TOUJOURS LÀ, ET IL PASSE DEVANT LA QUESTION. Le
-            réserver aux créneaux sans question l'aurait retiré exactement quand
-            on en a le plus besoin : quelqu'un qui sait déjà ce qu'il veut faire
-            n'a aucune raison de payer trois relevés de placard d'abord. La
-            question revient dès que le champ est vide — elle n'est pas
-            annulée, elle attend. */}
-        {saute ? null : (
-          <div className="co-chercher">
-            <input
-              type="search"
-              value={requete}
-              onChange={(e) => setRequete(e.target.value)}
-              placeholder="Chercher un plat…"
-              aria-label="chercher un plat par son nom"
+            <Recherche
+              nom="chercher un plat par son nom"
+              invite="Chercher un plat…"
+              valeur={requete}
+              onChange={setRequete}
             />
-            {requete ? (
-              <button className="btn btn-ghost" onClick={() => setRequete("")}>
-                Effacer
-              </button>
-            ) : null}
-          </div>
-        )}
+          )}
+        </Pile>
 
         {/* LA QUESTION PASSE DEVANT LES CARTES, ET SEULE. Répondre change la
             main qui suit : montrer les deux ensemble, c'est montrer une main
             qu'on sait fausse — l'erreur qui a coûté les variantes B et C du
             rail (Workspace#45). */}
         {saute ? (
-          <div className="co-vide">Repas sauté — rien à cuisiner, rien à acheter.</div>
+          <Vide>Repas sauté — rien à cuisiner, rien à acheter.</Vide>
         ) : recherche ? (
           recherche.trouvailles.length ? (
             <>
@@ -226,14 +218,14 @@ function Contenu({
               {/* ON DIT CE QU'ON N'A PAS MONTRÉ. Une liste coupée en silence
                   fait chercher deux fois le plat qui n'y était pas. */}
               {recherche.total > recherche.trouvailles.length ? (
-                <div className="co-note">
+                <Note>
                   {recherche.total - recherche.trouvailles.length} autres plats portent ce nom —
                   précisez.
-                </div>
+                </Note>
               ) : null}
             </>
           ) : (
-            <div className="co-vide">Aucun plat ne porte ce nom.</div>
+            <Vide>Aucun plat ne porte ce nom.</Vide>
           )
         ) : aDemander[0] ? (
           <Demande question={aDemander[0]} reste={aDemander.length - 1} />
@@ -242,7 +234,7 @@ function Contenu({
             <Jouable key={carte.plat.id} carte={carte} creneau={creneau} jouer={jouer} />
           ))
         ) : (
-          <div className="co-vide">Plus de cartes pour ce repas.</div>
+          <Vide>Plus de cartes pour ce repas.</Vide>
         )}
       </Corps>
     </>

@@ -42,11 +42,6 @@
     "style": 10,
     "btn": 1
   },
-  "src/ecrans/Poser.tsx": {
-    "brut": 4,
-    "style": 3,
-    "btn": 4
-  },
   "src/ecrans/Prevoir.tsx": {
     "brut": 2,
     "style": 4,
