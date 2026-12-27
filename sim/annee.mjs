@@ -739,7 +739,7 @@ async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = 
     await tap(page.locator(".co-lot").first().getByRole("link", { name: "Voir la recette" }));
     await attendre(".co-fiche-tete", 20_000);
   }
-  const ouvrir = page.getByRole("button", { name: /Ouvrir le guide|Cuisiner ce plat/ });
+  const ouvrir = page.getByRole("button", { name: /Cuisiner ce plat|Reprendre à l’étape/ });
   if (await ouvrir.count()) await tap(ouvrir);
   await page.waitForTimeout(400);
   // T112 : la mise en place passe avant l'étape 1.

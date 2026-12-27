@@ -94,18 +94,17 @@ export async function ouvrirLeGuide(page: Page, plat: string): Promise<void> {
   // disparaît sous le doigt — c'est tout son effet — et un clic retenté
   // chercherait un élément que le rendu suivant n'a plus.
   await page
-    .getByRole("button", { name: /Ouvrir le guide|Cuisiner ce plat/ })
+    .getByRole("button", { name: "Cuisiner ce plat" })
     .dispatchEvent("click");
-  await passerLaMiseEnPlace(page);
   await expect(page.locator(".co-etape")).toBeVisible({ timeout: 30_000 });
 }
 
 /**
  * La mise en place, traversée — T112.
  *
- * TOUTE CUISSON S'OUVRE DESSUS DEPUIS T112, donc tout parcours qui cuisine la
- * traverse : le guide par lien profond, et la fiche du créneau dans
- * `stock-descend`. Un seul endroit pour le geste, comme `ouvrirLeGuide`.
+ * LA CUISSON D'UN PLAT PRÉVU S'OUVRE DESSUS (T112) : la fiche du créneau, dans
+ * `stock-descend`. Par lien profond, `ouvrirLeGuide` suffit depuis T221 : la
+ * même page se lit avant, et son bouton mène à l'étape 1.
  *
  * ON ATTEND QU'ELLE SOIT LÀ AVANT DE TOUCHER, puis qu'elle soit PARTIE. « C'est
  * parti » écrit un réglage, la requête vive repart, et le guide remplace

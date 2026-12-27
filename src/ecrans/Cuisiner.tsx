@@ -40,6 +40,7 @@ import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
+import { Bouton, Pied, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -62,7 +63,6 @@ import {
   resteCourt,
   quantitesDeLEtape,
   sansRecette,
-  tempsDuPlat,
   type EtatMinuteur,
   type Recipient,
 } from "./cuisiner.vue";
@@ -173,7 +173,6 @@ function Fiche({
   const steps = p.steps;
   const etape = Math.min(range, Math.max(0, steps.length - 1));
 
-  const temps = tempsDuPlat(steps);
   const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
   const f = (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts);
   // T142 — le midi de demain, mis de côté ce soir : compris dans `parts`, et
@@ -265,19 +264,11 @@ function Fiche({
 
   const tete = (
     <>
-      <div className="co-fiche-tete">
-        <button className="co-retour" onClick={sortir}>
-          ‹ Sortir
-        </button>
-        <span className="t">{p.titre}</span>
-        <button
-          className={`btn ${ingr ? "btn-primary" : "btn-secondary"}`}
-          style={{ fontSize: 12.5, padding: "7px 13px" }}
-          onClick={() => setIngr(!ingr)}
-        >
+      <Tete retour="Sortir" titre={p.titre}>
+        <Bouton variante={ingr ? "primaire" : "secondaire"} onClick={() => setIngr(!ingr)}>
           Ingrédients
-        </button>
-      </div>
+        </Bouton>
+      </Tete>
       <div className="co-segments">
         {steps.map((s, n) => (
           <i key={s.id} className={n < etape ? "faite" : n === etape ? "ici" : ""} />
@@ -285,20 +276,6 @@ function Fiche({
       </div>
     </>
   );
-
-  // Un plat sans étapes n'a pas de mode guidé — il n'a qu'une liste. La fiche
-  // s'ouvre alors dessus, plutôt que sur un écran vide ; depuis T112, cette
-  // liste est sa mise en place, qui porte son « Terminer ».
-  //
-  // ⚠ ET IL POUVAIT ALORS N'ÊTRE JAMAIS TERMINÉ, ce qui est un trou dans la
-  // promesse centrale de l'app. « Terminer » est le SEUL endroit où le stock
-  // descend, et il ne vivait que dans le mode guidé : les 15 plats du corpus
-  // sans `steps` — la bolognaise, le poulet rôti, la quiche aux poireaux —
-  // pouvaient être cuisinés sans que rien ne soit jamais journalisé. Le parcours
-  // e2e ne l'a pas vu pendant des mois parce qu'il tirait toujours une carte qui,
-  // elle, avait des étapes ; c'est un simple changement de classement qui a fini
-  // par lui en tirer une autre. Trouvé et bouché en marge de Workspace#50.
-  const muet = sansRecette(p);
 
   // LA SORTIE PASSE AVANT TOUT LE RESTE — T99. C'est le dernier écran de la
   // cuisson, et il n'a ni ingrédients, ni étapes, ni minuteur : la casserole
@@ -319,64 +296,73 @@ function Fiche({
       />
     );
 
-  // LE RÉSUMÉ, QUAND ON EST VENU LIRE — T91. Il passe AVANT la bascule
-  // « Ingrédients » et avant le guide, parce que ce n'est pas une troisième
-  // vue du même écran mais l'autre moitié de son métier : décider. Il n'a ni
-  // segments d'avancement (rien n'est commencé), ni minuteur, ni « Terminer ».
-  if (lecture && !guide)
+  // UNE SEULE PAGE AVANT LE GUIDE — T221. Lire pour décider (T91) et sortir ce
+  // qu'il faut (T112) étaient deux écrans, l'un après l'autre, qui montraient la
+  // même liste. Ce qui les distingue tient dans le bouton : une lecture ne
+  // cuisine que si on le demande, et n'offre jamais « Terminer » d'elle-même.
+  //
+  // Une cuisson déjà commencée reprend où elle en était : `commencer` ouvre le
+  // guide, et l'avancement persisté dit l'étape.
+  if (lecture && !guide) {
+    const commencer = () => {
+      setGuide(true);
+      if (steps.length) void poserReglage(cleP, true);
+    };
     return (
-      <>
-        <div className="co-fiche-tete">
-          {/* « REVENIR » ET PAS « SORTIR ». On n'est entré nulle part : on est
-              allé voir, et le mot doit ramener là où la décision se prend —
-              c'est `sortir()` qui sait où, par l'histoire de navigation. */}
-          <button className="co-retour" onClick={sortir}>
-            ‹ Revenir
-          </button>
-          <span className="t">{p.titre}</span>
-          <span className="d">{duree(temps.total)}</span>
-        </div>
-        {muet ? (
-          <div className="co-sansrecette">
-            <Icone nom="info" />
-            <span>{muet.long}</span>
-          </div>
-        ) : null}
-        <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir}>
-          <Deroule steps={steps} temps={temps} />
-        </Ingredients>
-        {/* LE GUIDE RESTE ATTEIGNABLE, ET C'EST UNE PORTE, PLUS UN COULOIR.
-            On peut décider de faire ce plat SANS l'avoir posé — c'était déjà
-            vrai avant ce ticket, et la cuisine ne demande pas la permission du
-            planning. Ce qui change est l'ordre : le pas-à-pas s'ouvre parce
-            qu'on l'a demandé, au lieu d'accueillir quelqu'un qui venait lire.
-            Secondaire, et en bas : la sortie de cet écran est « Revenir », en
-            haut, parce que neuf fois sur dix on repart choisir. */}
-        <div style={{ padding: "0 var(--space-4) var(--space-4)" }}>
-          <button className="btn btn-secondary btn-block" onClick={() => setGuide(true)}>
-            {steps.length ? "Ouvrir le guide" : "Cuisiner ce plat"}
-          </button>
-        </div>
-      </>
-    );
-
-  // LA MISE EN PLACE, AVANT L'ÉTAPE 1 — T112. Après la lecture (une lecture ne
-  // cuisine pas : elle y arrive par « Ouvrir le guide ») et avant la bascule
-  // « Ingrédients », qui est un regard en cours de route. Un plat sans étapes
-  // n'a qu'elle, et elle porte alors son « Terminer » — voir
-  // `montrerMiseEnPlace`.
-  if (!ingr && montrerMiseEnPlace(steps, range, passee))
-    return (
-      <MiseEnPlace
+      <Preparer
+        retour="Revenir"
         i={i}
         p={p}
         parts={parts}
         f={f}
         jeu={jeu}
-        commencer={() => void poserReglage(cleP, true)}
-        terminer={() => setSortie(true)}
         choix={choix}
         choisir={choisir}
+        geste={
+          <Bouton large onClick={commencer}>
+            {etape > 0 ? `Reprendre à l’étape ${etape + 1}` : "Cuisiner ce plat"}
+          </Bouton>
+        }
+      />
+    );
+  }
+
+  // Le plat prévu, avant l'étape 1 (`montrerMiseEnPlace`).
+  //
+  // Un plat sans étapes n'a pas de mode guidé — il n'a qu'une liste. La fiche
+  // s'ouvre alors dessus, plutôt que sur un écran vide ; depuis T112, cette
+  // liste est sa mise en place, qui porte son « Terminer ».
+  //
+  // ⚠ ET IL POUVAIT ALORS N'ÊTRE JAMAIS TERMINÉ, ce qui est un trou dans la
+  // promesse centrale de l'app. « Terminer » est le SEUL endroit où le stock
+  // descend, et il ne vivait que dans le mode guidé : les 15 plats du corpus
+  // sans `steps` — la bolognaise, le poulet rôti, la quiche aux poireaux —
+  // pouvaient être cuisinés sans que rien ne soit jamais journalisé. Le parcours
+  // e2e ne l'a pas vu pendant des mois parce qu'il tirait toujours une carte qui,
+  // elle, avait des étapes ; c'est un simple changement de classement qui a fini
+  // par lui en tirer une autre. Trouvé et bouché en marge de Workspace#50.
+  if (!ingr && montrerMiseEnPlace(steps, range, passee))
+    return (
+      <Preparer
+        retour="Sortir"
+        i={i}
+        p={p}
+        parts={parts}
+        f={f}
+        jeu={jeu}
+        choix={choix}
+        choisir={choisir}
+        geste={
+          steps.length ? (
+            <Bouton variante="primaire" large onClick={() => void poserReglage(cleP, true)}>
+              C’est parti
+            </Bouton>
+          ) : (
+            <Bouton variante="primaire" large onClick={() => setSortie(true)}>
+              Terminer
+            </Bouton>
+          )
+        }
       />
     );
 
@@ -388,11 +374,11 @@ function Fiche({
       <>
         {tete}
         <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} />
-        <div style={{ padding: "0 var(--space-4) var(--space-4)" }}>
-          <button className="btn btn-secondary btn-block" onClick={() => setIngr(false)}>
+        <Pied>
+          <Bouton large onClick={() => setIngr(false)}>
             Revenir à l’étape {etape + 1}
-          </button>
-        </div>
+          </Bouton>
+        </Pied>
       </>
     );
 
@@ -416,69 +402,65 @@ function Fiche({
   );
 }
 
-/* ───────────────────────────────────────────────────────── la mise en place */
+/** La tête d'une fiche : d'où l'on vient, le plat, et un mot ou un geste. */
+const Tete = ({ retour, titre, children }: { retour: "Revenir" | "Sortir"; titre: string; children?: ReactNode }) => (
+  <div className="co-fiche-tete">
+    <button className="co-retour" onClick={sortir}>
+      ‹ {retour}
+    </button>
+    <span className="t">{titre}</span>
+    {children}
+  </div>
+);
+
+/* ─────────────────────────────────────────────────────────── avant de cuisiner */
 
 /**
- * LE PREMIER ÉCRAN D'UNE CUISSON — T112, demandé le 2026-10-16 : « un écran
- * résumé au début d'une séance de cuisine ».
+ * CE QU'ON LIT AVANT D'ALLUMER LE FEU — T221, qui réunit le résumé de T91 et la
+ * mise en place de T112. Dans l'ordre où la main s'en sert : les parts, le
+ * récipient et s'il suffit, les quantités, les boîtes à prévoir, le déroulé.
  *
- * CE N'EST PAS LE RÉSUMÉ DE T91, ET IL N'EN REPREND PAS LA FORME. Le résumé
- * répond à « est-ce que je le pose ? » : il a le déroulé, et rend la main. La
- * mise en place répond à « qu'est-ce que je sors avant d'allumer le feu ? » :
- * les quantités aux parts du créneau, le récipient et s'il suffit, les boîtes
- * qu'il faudra au bout, et le temps qu'on y passera devant. Pas de déroulé — le
- * guide le donne une étape à la fois, et c'est le bouton d'en bas.
+ * LES BOÎTES AVANT LE DÉROULÉ, PARCE QUE C'EST LÀ QU'ON PEUT ENCORE LES
+ * CHERCHER : la sortie de T99 les nomme quand la casserole est pleine et les
+ * mains occupées (« pas assez de boîtes », le pot-au-feu). Rien à ranger, rien
+ * d'écrit.
  *
- * LES BOÎTES SONT ANNONCÉES AVANT, PARCE QUE C'EST LÀ QU'ON PEUT ENCORE LES
- * CHERCHER. La sortie de T99 les nomme quand la casserole est pleine et les
- * mains occupées ; les découvrir sales au fond de l'évier à ce moment-là est
- * exactement le retour d'usage du pot-au-feu (« pas assez de boîtes »).
- *
- * UN PLAT SANS ÉTAPES N'A QUE CET ÉCRAN, et il y garde son « Terminer » : le
- * même geste que la dernière étape du guide, qui mène à la même sortie.
+ * LE TEMPS SE DIT UNE FOIS, en tête du déroulé, avec ce qui se passe sans
+ * surveiller.
  */
-function MiseEnPlace({
+function Preparer({
+  retour,
   i,
   p,
   parts,
   f,
   jeu,
-  commencer,
-  terminer,
   choix,
   choisir,
+  geste,
 }: {
-  choix: Readonly<Record<string, string>>;
-  choisir: (ref: string, id: string) => void;
+  /** « Revenir » quand on est allé voir ; « Sortir » quand on cuisine. */
+  retour: "Revenir" | "Sortir";
   /** Le créneau de la fiche — pour ce que la carte de 15 h disait là. */
   i: number;
   p: Plat;
   parts: number;
   f: number;
   jeu: Jeu;
-  /** « C'est parti » — passe la mise en place, ouvre l'étape 1. */
-  commencer: () => void;
-  /** Le plat sans étapes : directement la sortie. */
-  terminer: () => void;
+  choix: Readonly<Record<string, string>>;
+  choisir: (ref: string, id: string) => void;
+  geste: ReactNode;
 }) {
   const m = miseEnPlace(p, parts, f, jeu.catalogue.foyer);
   const muet = sansRecette(p);
-  const avecEtapes = p.steps.length > 0;
   return (
     <>
-      <div className="co-fiche-tete">
-        <button className="co-retour" onClick={sortir}>
-          ‹ Sortir
-        </button>
-        <span className="t">{p.titre}</span>
-      </div>
+      <Tete retour={retour} titre={p.titre}>
+        <span className="d">{p.steps.length ? duree(m.total) : ""}</span>
+      </Tete>
       {/* LA FICHE LE DIT AVANT LA LISTE, PAS APRÈS — la plainte du 14/09, « tu
           m'as encore fourni une recette sans étapes ». Un écran qui se tait sur
-          ce qui lui manque se lit comme un écran cassé ; la phrase se pose là
-          où l'œil arrive, entre le titre et les quantités, et pas près du
-          bouton où elle ressemblerait à un avertissement de dernière minute.
-          (Venue de l'ancienne liste des plats sans étapes, que cet écran
-          remplace.) */}
+          ce qui lui manque se lit comme un écran cassé. */}
       {muet ? (
         <div className="co-sansrecette">
           <Icone nom="info" />
@@ -486,68 +468,31 @@ function MiseEnPlace({
         </div>
       ) : null}
       <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir}>
-        {/* LE TEMPS, PUIS LA SORTIE — sous la liste, parce que la liste est ce
-            qu'on sort en premier et que l'œil y arrive directement. */}
-        <div className="co-mep">
-          {avecEtapes ? (
-            <div className="temps">
-              <div>
-                <span className="co-kicker">En tout</span>
-                <div className="v">{duree(m.total)}</div>
-              </div>
-              <div>
-                {/* « DEVANT LE FEU », pas « actif » : c'est la question qu'on
-                    se pose — combien de temps je ne peux pas quitter la
-                    cuisine. Le reste se dit dessous, avec le même mot que le
-                    guide. */}
-                <span className="co-kicker">Devant le feu</span>
-                <div className="v">{duree(m.actif)}</div>
-              </div>
-            </div>
-          ) : null}
-          {avecEtapes && m.libre ? (
-            <div className="co-note">dont {duree(m.libre)} sans surveiller, à côté.</div>
-          ) : null}
-          <div className="co-kicker accent" style={{ margin: "var(--space-4) 0 var(--space-2)" }}>
-            Pour ranger à la fin
+        {m.rien ? null : (
+          <div className="co-mep">
+            <Section titre="Pour ranger à la fin">
+              {/* DEUX SACHETS PAREILS FONT UNE LIGNE « 2 × », pas deux cartes
+                  identiques qu'on prend pour un doublon. */}
+              {regrouper(m.ranger).map(({ l, n: combien }, n) => (
+                <div key={`${l.location}-${n}`} className="co-lot">
+                  <Icone nom={iconeEspace(l.location)} />
+                  <span className="corps">
+                    <div className="nom">
+                      {nomEspace(l.location)} · {combien > 1 ? `${combien} × ` : ""}
+                      {l.quantite}
+                    </div>
+                    {/* Muet quand le foyer n'a déclaré aucun contenant pour cet
+                        espace — même silence que la sortie. */}
+                    {l.boites ? <div className="ou">{l.boites}</div> : null}
+                  </span>
+                </div>
+              ))}
+            </Section>
           </div>
-          {m.rien ? (
-            <div className="co-note">Rien à mettre de côté : tout part dans les assiettes.</div>
-          ) : (
-            // DEUX SACHETS PAREILS FONT UNE LIGNE « 2 × », pas deux cartes
-            // identiques qu'on prend pour un doublon.
-            regrouper(m.ranger).map(({ l, n: combien }, n) => (
-              <div key={`${l.location}-${n}`} className="co-lot">
-                <Icone nom={iconeEspace(l.location)} />
-                <span style={{ flex: 1 }}>
-                  <div className="nom">
-                    {nomEspace(l.location)} · {combien > 1 ? `${combien} × ` : ""}
-                    {l.quantite}
-                  </div>
-                  {/* Muet quand le foyer n'a déclaré aucun contenant pour cet
-                      espace — même silence que la sortie. */}
-                  {l.boites ? <div className="ou">{l.boites}</div> : null}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      </Ingredients>
-      <div style={{ padding: "0 var(--space-4) var(--space-4)" }}>
-        {avecEtapes ? (
-          <button className="btn btn-primary btn-block" onClick={commencer}>
-            C’est parti
-          </button>
-        ) : (
-          // Le même geste et le même mot que la dernière étape du guide, parce
-          // que c'est le même événement : ce plat n'a qu'une étape, la faire.
-          // Et depuis T99 la même suite : un plat sans étapes laisse les mêmes
-          // bocaux sur le plan de travail qu'un plat qui en a douze.
-          <button className="btn btn-primary btn-block" onClick={terminer}>
-            Terminer
-          </button>
         )}
-      </div>
+        <Deroule steps={p.steps} temps={m} />
+      </Ingredients>
+      <Pied>{geste}</Pied>
     </>
   );
 }
@@ -920,14 +865,16 @@ function Ingredients({
    *  fiche : posé après le déroulé, il resterait dernier ; posé avant, il
    *  couperait la lecture en deux. */
   children?: ReactNode;
-  /** L'ustensile ET s'il tient — T112, sur la mise en place seulement. Absent,
-   *  la ligne « À sortir » reste neutre, comme T74 l'a voulue pour la fiche et
-   *  le résumé (voir `aSortir`). */
+  /** L'ustensile ET s'il tient — T112, avant de cuisiner. Absent (la liste
+   *  rouverte en cours de route), la ligne « À sortir » reste neutre. */
   tient?: Recipient | null;
 }) {
   const produit = +(p.portions * f).toFixed(1);
   const [jEnAi, setJEnAi] = useState<{ id: string; nom: string } | null>(null);
   const [pese, setPese] = useState<string | null>(null);
+  // « LE RESTE SE GARDE » SEULEMENT QUAND LA RECETTE DIT QUOI GARDER (T221) :
+  // la même page annonçait un reste, puis « rien à mettre de côté ».
+  const garde = !miseEnPlace(p, parts, f, jeu.catalogue.foyer).rien;
   const ustensile = aSortir(p);
   const cr = credit(p);
   // CE QUI EST LÀ, ACHATS RANGÉS COMPRIS : c'est ce que « j'en ai » écrit.
@@ -941,7 +888,7 @@ function Ingredients({
         <span>
           {produit > parts + 0.05 ? (
             <>
-              <b>Recette entière : {fmt(produit)} parts</b> pour {fmt(parts)} ce soir — le reste se garde.{" "}
+              <b>Recette entière : {fmt(produit)} parts</b> pour {fmt(parts)} ce soir{garde ? " — le reste se garde" : ""}.{" "}
             </>
           ) : (
             <>
