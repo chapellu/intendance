@@ -60,6 +60,9 @@ export type Route =
   // vise aucun créneau, c'est même tout ce qui le distingue. La fiche qu'il
   // ouvre, elle, en a un — voir `creneauDeLecture`.
   | { ecran: "repertoire" }
+  // CE QU'ON SAIT FAIRE — outils et savoir-faire du foyer, ce que chacun ouvre.
+  // Sans paramètre ; il s'ouvre depuis le répertoire.
+  | { ecran: "savoir-faire" }
   // CE SOIR, À LA PAUSE — T128. Sans paramètre : il ne vise pas un créneau
   // qu'on choisit, il vise LE dîner de ce soir, que le modèle retrouve seul
   // (premier jour de la fenêtre glissante). Un jour dans l'URL serait une date
@@ -117,7 +120,7 @@ export const eteint = (r: Route): boolean => !JOURS_VISIBLES && ECRANS_DES_JOURS
  *  l'en-tête et la sous-navigation. */
 const DANS_CUISINE: ReadonlySet<Ecran> = new Set<Ecran>([
   "aujourdhui", "semaine", "poses", "prevoir", "courses", "stock", "poser", "parts", "fil", "repertoire",
-  "ce-soir", "claude",
+  "savoir-faire", "ce-soir", "claude",
 ]);
 
 export const dansCuisine = (r: Route): boolean => DANS_CUISINE.has(r.ecran);
@@ -158,6 +161,7 @@ const SANS_PARAM: Record<string, Ecran> = {
   "cuisine/stock": "stock",
   "cuisine/fil": "fil",
   "cuisine/repertoire": "repertoire",
+  "cuisine/savoir-faire": "savoir-faire",
   "cuisine/ce-soir": "ce-soir",
   "cuisine/claude": "claude",
 };
@@ -187,6 +191,7 @@ export function chemin(r: Route): string {
     case "courses": return "#/cuisine/courses";
     case "stock": return "#/cuisine/stock";
     case "repertoire": return "#/cuisine/repertoire";
+    case "savoir-faire": return "#/cuisine/savoir-faire";
     case "ce-soir": return "#/cuisine/ce-soir";
     case "claude": return "#/cuisine/claude";
     case "fil":

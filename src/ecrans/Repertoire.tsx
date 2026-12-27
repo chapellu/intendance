@@ -13,7 +13,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { chemin } from "../nav/routes";
 import { duree, fmt } from "../ui/format";
-import { Bouton, Recherche, Segments, Vide } from "../ui/kit";
+import { Bouton, LienBouton, Recherche, Segments, Vide } from "../ui/kit";
 import {
   creneauDeLecture,
   lexiqueDesIngredients,
@@ -97,6 +97,10 @@ export function Repertoire() {
       ref={corps}
       onScroll={(e) => (regard.defilement = e.currentTarget.scrollTop)}
     >
+      <LienBouton variante="discret" large href={chemin({ ecran: "savoir-faire" })}>
+        Ce qu’on sait faire
+      </LienBouton>
+
       <div className="co-kicker">
         {vue.montres === vue.total ? `${vue.total} plats` : `${vue.montres} sur ${vue.total} plats`}
       </div>
