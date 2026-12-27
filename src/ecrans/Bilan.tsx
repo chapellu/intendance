@@ -1,5 +1,5 @@
-// Écran « Le mois » — lecture seule : ce qui a été jeté et les repas qu'un
-// reste a servis, contre les 30 jours d'avant. Voir `bilan.vue.ts`.
+// Écran « Le mois » — lecture seule : ce qui a été jeté, les repas qu'un
+// reste a servis, la part de légumes et de saison, contre les 30 jours d'avant. Voir `bilan.vue.ts`.
 //
 // Rien n'est demandé et rien n'est écrit : des phrases, ni graphique, ni score.
 
@@ -29,6 +29,8 @@ export function Bilan() {
           <>
             {vue.jete ? <Stat s={vue.jete} /> : null}
             {vue.restes ? <Stat s={vue.restes} /> : null}
+            {vue.legumes ? <Stat s={vue.legumes} /> : null}
+            {vue.saison ? <Stat s={vue.saison} /> : null}
             {vue.suggestions.length ? (
               <Section titre="À essayer">
                 <Pile espace="s">
