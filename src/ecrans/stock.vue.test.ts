@@ -1406,6 +1406,11 @@ describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
     expect(a("2026-12-28")).toBeLessThan(16);
   });
 
+  test("seize pots rentrés des courses ne sont pas un compte : la ration du jour part quand même", () => {
+    const pots = entrer({ ingredient: "yaourt-nature", unites: 16, mot: "pot", parUnite: { amount: 1, unit: "pièce" }, zone: null });
+    expect(rejeu([pots]).parIngredient.get("yaourt-nature")!.unites).toBeLessThan(16);
+  });
+
   test("un pack qui devient des pots se recompte ; un paquet ouvert garde son reste", () => {
     const pack = entrer({ ingredient: "yaourt-nature", zone: "frigo" });
     const enPots: Evenement = {

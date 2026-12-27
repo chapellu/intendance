@@ -7370,4 +7370,5 @@ La suite de T224 : ce qu'on veut acheter se dit comme ce qu'on a.
 - [x] Ranger garde la sorte et l'unité au stock ; redemander repart de la dernière unité choisie
 - [x] « Copier pour Carrefour » : si le relevé connaît une autre sorte, la ligne passe dans « à chercher » au lieu d'emporter le mauvais produit
 - [x] Au stock, deux kilos de pommes se lisaient « 2 1s » : ce qui s'achète en vrac n'a pas d'emballage
+- [x] Des pots rentrés par la liste ne valent pas un compte : la ration du jour se mange quand même (trouvé par l'année simulée)
 - [ ] Une ligne que la semaine porte garde sa quantité : la main l'annote, elle ne l'augmente pas
