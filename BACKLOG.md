@@ -7279,7 +7279,7 @@ Demandé le 22/12 : l'interface est lourde à manier ; aller vers une bibliothè
 - [x] `.co-crans` nommait deux choses : les points des parts s'appellent `.co-crans-parts`
 
 Reste, dans l'ordre :
-- [ ] Cuisiner et le budget (Courses : T220, Stock : T222), écran par écran, à mesure que les branches ouvertes rentrent
+- [ ] Le budget (Courses : T220, Stock : T222, Cuisiner : T221 et T223), écran par écran, à mesure que les branches ouvertes rentrent
 - [x] Cuisiner : la fiche et la mise en place montrent presque la même chose, l'une après l'autre (T221)
 - [ ] Le même plat proposé à midi et le soir
 - [ ] Une échelle de textes : 27 tailles aujourd'hui
@@ -7318,7 +7318,7 @@ La fiche (T91) et la mise en place (T112) montraient la même liste l'une après
 - [x] Une cuisson commencée le dit : « Reprendre à l'étape 3 »
 - [x] « Le reste se garde » ne s'écrit que si la recette dit quoi garder ; la même page annonçait un reste, puis « rien à mettre de côté »
 - [x] Les pastilles d'ingrédient se touchent sur 44 px
-- [ ] La sortie et le guide, encore hors du catalogue
+- [x] La sortie et le guide (T223)
 
 ## T222 — Stock, une ligne par denrée
 
@@ -7330,3 +7330,14 @@ La fiche (T91) et la mise en place (T112) montraient la même liste l'une après
 - [x] Les réglages : les − et + font 44 px
 - [x] Au catalogue : `Compteur` ; `Depliant` a un détail, `Section` un geste
 - [ ] Le plan et les pastilles de signal restent hors du catalogue : aucun autre écran n'en a
+
+## T223 — Les minuteurs suivent la cuisson
+
+Lancer l'eau, passer à la sauce : le minuteur de l'eau disparaissait avec son étape. On ne voyait plus ce qu'il restait, et « Arrêter » n'était que sur l'étape quittée.
+
+- [x] Un minuteur qui tourne se lit en tête de chaque étape ; le toucher ramène à la sienne
+- [x] Fini, il se dit et s'arrête d'où l'on est. Passer à la suite l'éteint
+- [x] L'app rouverte réarme tous les minuteurs, plus seulement celui de l'étape lue
+- [x] Le plat terminé, ses minuteurs s'arrêtent
+- [x] La fin de recette : les réponses restent sous le pouce, et l'écran est au catalogue, avec `Choix`
+- [ ] Au réveil de l'app, le son ne se réarme pas sans un doigt (limite du navigateur) : seul le bandeau revient

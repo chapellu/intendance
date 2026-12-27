@@ -85,6 +85,14 @@ export function useObjet<T>(cle: string | null): T | null | undefined {
   return (r?.valeur as T | undefined) ?? null;
 }
 
+/** Plusieurs réglages d'un coup, dans l'ordre des clés ; `null` là où il n'y a rien. */
+export function useObjets<T>(cles: readonly string[]): (T | null)[] | undefined {
+  return useLiveQuery(
+    async () => (await base.reglages.bulkGet([...cles])).map((r) => (r?.valeur as T | undefined) ?? null),
+    [cles.join("\n")],
+  );
+}
+
 /** `undefined` tant que la base n'a pas répondu — distinct de « pas coché ». */
 export function useDrapeau(cle: string | null): boolean | undefined {
   const r = useLiveQuery(async () => (cle ? ((await base.reglages.get(cle)) ?? null) : null), [cle]);

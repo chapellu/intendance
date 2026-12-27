@@ -19,8 +19,11 @@ import { placesDuReleve } from "../model/journal";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
-import { Annulable, Bouton, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
+import { Annulable, Bouton, Choix, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
 import { nomLisible, pourChercher } from "./noms";
+
+/** Le choix « Pas encore rangé » : aucune zone, donc un nom qu'aucune ne porte. */
+const PAS_RANGE = "-";
 
 export interface Suggestion {
   id: string;
@@ -287,21 +290,12 @@ function Feuille({
                 <div className="co-kicker" style={{ margin: "var(--space-3) 0 var(--space-1)" }}>
                   Rangé où ?
                 </div>
-                <div className="aj-puces" role="radiogroup" aria-label="Rangé où ?">
-                  {[...zones.map((z) => ({ id: z.id as string | null, label: z.label })), { id: null, label: "Pas encore rangé" }].map(
-                    (z) => (
-                      <button
-                        key={z.id ?? "-"}
-                        role="radio"
-                        aria-checked={zone === z.id}
-                        className={`aj-puce${zone === z.id ? " on" : ""}`}
-                        onClick={() => setZone(z.id)}
-                      >
-                        {z.label}
-                      </button>
-                    ),
-                  )}
-                </div>
+                <Choix
+                  nom="Rangé où ?"
+                  valeur={zone ?? PAS_RANGE}
+                  choix={[...zones.map((z) => ({ valeur: z.id, nom: z.label })), { valeur: PAS_RANGE, nom: "Pas encore rangé" }]}
+                  onChange={(v) => setZone(v === PAS_RANGE ? null : v)}
+                />
               </>
             ) : null}
             <button className="btn btn-primary btn-block aj-go" onClick={() => void ajouter()}>

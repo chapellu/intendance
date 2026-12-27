@@ -24,7 +24,7 @@ import {
   poserReglage,
   useDrapeau,
   useNombre,
-  useObjet,
+  useObjets,
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
 import { facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
@@ -40,7 +40,7 @@ import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
-import { Bouton, Pied, Section } from "../ui/kit";
+import { Bouton, Choix, Note, Pied, Pile, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -53,6 +53,7 @@ import {
   minuteur,
   minuteurUtile,
   miseEnPlace,
+  minuteursAilleurs,
   ligneAvecRemplacant,
   montrerMiseEnPlace,
   outilDe,
@@ -171,6 +172,7 @@ function Fiche({
 
   if (range === undefined || passee === undefined) return null;
   const steps = p.steps;
+  const clesM = steps.map((s) => cleMinuteur(creneau.jour, creneau.repas, p.id, s.id));
   const etape = Math.min(range, Math.max(0, steps.length - 1));
 
   const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
@@ -257,7 +259,16 @@ function Fiche({
       // même plat sur le même créneau — une seconde fournée — repart du début.
       // `rester` : la sortie montre d'abord ce qu'elle a noté, et c'est son
       // « Terminer » qui fermera.
-      Promise.all([poserReglage(cle, null), poserReglage(cleP, null)]).finally(() => {
+      // LES MINUTEURS AUSSI (T223) : le plat est fait, et une alarme oubliée
+      // sonnerait dans le salon.
+      Promise.all([
+        poserReglage(cle, null),
+        poserReglage(cleP, null),
+        ...clesM.map((k) => {
+          desarmer(k);
+          return poserReglage(k, null);
+        }),
+      ]).finally(() => {
         if (!rester) sortir();
       }),
     );
@@ -393,7 +404,7 @@ function Fiche({
         etape={etape}
         repas={creneau.repas}
         cle={cle}
-        cleM={cleMinuteur(creneau.jour, creneau.repas, p.id, steps[etape]!.id)}
+        clesM={clesM}
         fin={() => setSortie(true)}
         avant={() => void poserReglage(cleP, null)}
         f={f}
@@ -403,11 +414,24 @@ function Fiche({
 }
 
 /** La tête d'une fiche : d'où l'on vient, le plat, et un mot ou un geste. */
-const Tete = ({ retour, titre, children }: { retour: "Revenir" | "Sortir"; titre: string; children?: ReactNode }) => (
+const Tete = ({
+  retour,
+  onRetour = sortir,
+  titre,
+  children,
+}: {
+  /** Absent : il n'y a pas à revenir, la réponse est donnée. */
+  retour?: string;
+  onRetour?: () => void;
+  titre: string;
+  children?: ReactNode;
+}) => (
   <div className="co-fiche-tete">
-    <button className="co-retour" onClick={sortir}>
-      ‹ {retour}
-    </button>
+    {retour ? (
+      <button className="co-retour" onClick={onRetour}>
+        ‹ {retour}
+      </button>
+    ) : null}
     <span className="t">{titre}</span>
     {children}
   </div>
@@ -597,13 +621,9 @@ function Sortie({
     );
   return (
     <>
-      <div className="co-fiche-tete">
-        <button className="co-retour" onClick={revenir}>
-          ‹ Le guide
-        </button>
-        <span className="t">{p.titre}</span>
-      </div>
+      <Tete retour="Le guide" onRetour={revenir} titre={p.titre} />
       <div className="co-corps">
+        <Pile>
         <div className="co-encart">
           <Icone nom="info" />
           <span>
@@ -618,18 +638,13 @@ function Sortie({
           /* 23 plats du corpus sur 138 ne déclarent aucun `emit`. Se taire ici
              laisserait croire à un écran qui n'a pas fini de charger ; la
              phrase dit que le vide est une réponse. */
-          <div className="co-note" style={{ margin: "var(--space-3) var(--space-1)" }}>
-            Rien à mettre de côté pour cette recette&nbsp;: tout part dans les assiettes.
-          </div>
+          <Note>Rien à mettre de côté pour cette recette&nbsp;: tout part dans les assiettes.</Note>
         ) : (
-          <>
-            <div className="co-kicker accent" style={{ margin: "var(--space-4) 0 var(--space-2)" }}>
-              Et le reste se range
-            </div>
+          <Section titre="Et le reste se range">
             {v.lots.map((l, n) => (
               <div key={`${l.emit}-${l.location}-${n}`} className="co-lot">
                 <Icone nom={iconeEspace(l.location)} />
-                <span style={{ flex: 1 }}>
+                <span className="corps">
                   <div className="nom">
                     {nomEspace(l.location)} · {quantiteDuLot(l)}
                   </div>
@@ -653,46 +668,35 @@ function Sortie({
                 ) : null}
               </div>
             ))}
-          </>
+          </Section>
         )}
-
-        <div style={{ marginTop: "var(--space-6)" }}>
+        </Pile>
+      </div>
+      {/* LES DEUX RÉPONSES RESTENT SOUS LE POUCE, comme le bouton du guide qui
+          mène ici : sous trois restes à ranger, il fallait défiler pour finir. */}
+      <Pied>
+        <Pile espace="s">
+          {/* CE QUE LE BOUTON FAIT VRAIMENT, ÉCRIT AVEC LUI (24/09) : ces effets
+              partaient sans que personne ne les annonce. */}
+          <Note>Les ingrédients sortent du stock, et le plat quitte la liste des prévus.</Note>
           {v.rien ? (
-            <button className="btn btn-primary btn-block" onClick={() => void repondre(null)}>
+            <Bouton variante="primaire" large onClick={() => void repondre(null)}>
               C’est fait
-            </button>
+            </Bouton>
           ) : (
             <>
-              <button
-                className="btn btn-primary btn-block"
-                onClick={() => void repondre(v.lots, "suivie")}
-              >
+              <Bouton variante="primaire" large onClick={() => void repondre(v.lots, "suivie")}>
                 C’est rangé comme ça
-              </button>
-              {/* MÊME POIDS DE DOIGT, MOINS DE POIDS À L'ŒIL. Les deux réponses
-                  ferment la recette ; celle-ci dit seulement qu'on ne sait pas
-                  où les boîtes sont parties, donc la base retombe sur sa
-                  prudence au lieu d'inscrire un congélateur qu'elle n'a pas vu. */}
-              <button
-                className="btn btn-secondary btn-block"
-                style={{ marginTop: "var(--space-2)" }}
-                onClick={() => setAutrement(true)}
-              >
+              </Bouton>
+              {/* Les deux réponses ferment la recette ; celle-ci dit seulement
+                  qu'on ne sait pas encore où les boîtes sont parties. */}
+              <Bouton large onClick={() => setAutrement(true)}>
                 J’ai fait autrement
-              </button>
+              </Bouton>
             </>
           )}
-          {/* CE QUE LE BOUTON FAIT VRAIMENT, ÉCRIT SOUS LE BOUTON. C'est la
-              deuxième moitié de la demande du 24/09 — « valider la réalisation
-              de la recette, déduire les ingrédients des stocks et enlever la
-              recette de la liste des choses à faire » — et ces trois effets
-              partaient jusqu'ici sans que personne ne les annonce. */}
-          <div className="co-note" style={{ margin: "var(--space-2) var(--space-1) 0" }}>
-            Le plat est compté comme cuisiné&nbsp;: ses ingrédients sortent du stock, et il quitte
-            la liste des plats prévus.
-          </div>
-        </div>
-      </div>
+        </Pile>
+      </Pied>
     </>
   );
 }
@@ -730,9 +734,7 @@ function Autrement({
   if (note)
     return (
       <>
-        <div className="co-fiche-tete">
-          <span className="t">{p.titre}</span>
-        </div>
+        <Tete titre={p.titre} />
         <div className="co-corps">
           <div className="co-encart">
             <Icone nom="info" />
@@ -759,7 +761,7 @@ function Autrement({
             return (
               <div key={r.emit} className={`co-lot${ou === null ? " mange" : ""}`}>
                 <Icone nom={ou ? iconeEspace(ou) : "info"} />
-                <span style={{ flex: 1 }}>
+                <span className="corps">
                   <div className="nom">
                     {r.nom} · {quantiteDuReste(r)}
                   </div>
@@ -768,61 +770,46 @@ function Autrement({
               </div>
             );
           })}
-          <div style={{ marginTop: "var(--space-6)" }}>
-            <button className="btn btn-primary btn-block" onClick={fermer}>
-              Terminer
-            </button>
-            {note === "note" && restes.some((r) => reponses.get(r.emit)) ? (
-              <button
-                className="btn btn-secondary btn-block"
-                style={{ marginTop: "var(--space-2)" }}
-                onClick={() => aller({ ecran: "stock" }, true)}
-              >
-                Voir dans le stock
-              </button>
-            ) : null}
-          </div>
         </div>
+        <Pied>
+          <Pile espace="s">
+            <Bouton variante="primaire" large onClick={fermer}>
+              Terminer
+            </Bouton>
+            {note === "note" && restes.some((r) => reponses.get(r.emit)) ? (
+              <Bouton large onClick={() => aller({ ecran: "stock" }, true)}>
+                Voir dans le stock
+              </Bouton>
+            ) : null}
+          </Pile>
+        </Pied>
       </>
     );
   return (
     <>
-      <div className="co-fiche-tete">
-        <button className="co-retour" onClick={revenir}>
-          ‹ La proposition
-        </button>
-        <span className="t">{p.titre}</span>
-      </div>
+      <Tete retour="La proposition" onRetour={revenir} titre={p.titre} />
       <div className="co-corps">
-        <div className="co-kicker accent" style={{ margin: "var(--space-2) 0 var(--space-2)" }}>
-          Où est parti le reste&nbsp;?
-        </div>
-        {restes.map((r) => (
-          <div key={r.emit} className="co-lot co-ou">
-            <div className="nom">
-              {r.nom} · {quantiteDuReste(r)}
+        <Section titre="Où est parti le reste ?">
+          {restes.map((r) => (
+            <div key={r.emit} className="co-lot co-ou">
+              <div className="nom">
+                {r.nom} · {quantiteDuReste(r)}
+              </div>
+              <Choix
+                nom={`Où est parti : ${r.nom}`}
+                valeur={reponses.has(r.emit) ? (DESTINATIONS.find((d) => d.ou === reponses.get(r.emit))?.label ?? null) : null}
+                choix={DESTINATIONS.map((d) => ({ valeur: d.label, nom: d.label }))}
+                onChange={(label) => choisir(r.emit, DESTINATIONS.find((d) => d.label === label)!.ou)}
+              />
             </div>
-            <div className="co-ou-choix" role="radiogroup" aria-label={`Où est parti : ${r.nom}`}>
-              {DESTINATIONS.map((d) => (
-                <button
-                  key={d.label}
-                  role="radio"
-                  aria-checked={reponses.has(r.emit) && reponses.get(r.emit) === d.ou}
-                  className={`co-ou-puce${reponses.has(r.emit) && reponses.get(r.emit) === d.ou ? " choisi" : ""}`}
-                  onClick={() => choisir(r.emit, d.ou)}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div style={{ marginTop: "var(--space-6)" }}>
-          <button className="btn btn-primary btn-block" disabled={!complet} onClick={valider}>
-            Noter
-          </button>
-        </div>
+          ))}
+        </Section>
       </div>
+      <Pied>
+        <Bouton variante="primaire" large inactif={!complet} onClick={valider}>
+          Noter
+        </Bouton>
+      </Pied>
     </>
   );
 }
@@ -1172,7 +1159,7 @@ function Guide({
   etape,
   repas,
   cle,
-  cleM,
+  clesM,
   fin,
   avant,
   f,
@@ -1185,7 +1172,8 @@ function Guide({
   etape: number;
   repas: string;
   cle: string;
-  cleM: string;
+  /** La clé du minuteur de chaque étape, dans leur ordre. */
+  clesM: readonly string[];
   /** La dernière étape est faite — T99. Le guide ne journalise plus rien
    *  lui-même : il passe la main à la sortie, qui pose la question. */
   fin: () => void;
@@ -1195,8 +1183,11 @@ function Guide({
   f: number;
 }) {
   const e = steps[etape]!;
-  const etat = useObjet<EtatMinuteur>(cleM);
-  const maintenant = useHorloge(!!etat && etat !== null && "fin" in etat);
+  const etats = useObjets<EtatMinuteur>(clesM);
+  const cleM = clesM[etape]!;
+  const etat = etats?.[etape] ?? null;
+  const maintenant = useHorloge(!!etats?.some((x) => x && "fin" in x));
+  const ailleurs = minuteursAilleurs(etats ?? [], etape, maintenant);
 
   // T82 — l'app rouverte sur un minuteur qui courait déjà. `armer` est
   // idempotente sur l'échéance, donc cet effet ne défait pas ce que le doigt
@@ -1209,9 +1200,13 @@ function Guide({
   // l'alarme exactement quand elle sert ; ce qui la retire, c'est la pause, le
   // relancement, ou l'échéance atteinte.
   useEffect(() => {
-    const fin = aArmer(etat ?? null, Date.now());
-    if (fin !== null) armer(cleM, fin, false);
-  }, [cleM, etat]);
+    // TOUTES LES ÉTAPES, PAS LA SEULE QU'ON LIT (T223) : rouverte à l'étape 3,
+    // l'app oubliait la casserole de l'étape 1.
+    etats?.forEach((x, n) => {
+      const fin = aArmer(x, Date.now());
+      if (fin !== null) armer(clesM[n]!, fin, false);
+    });
+  }, [clesM.join("\n"), etats]);
 
   const { reste, total } = avancement(steps, etape);
   const chauffe = chauffeDe(e);
@@ -1247,7 +1242,15 @@ function Guide({
       avant();
       return;
     }
+    // PASSER À LA SUITE, C'EST AVOIR ENTENDU : un minuteur fini ne suit pas.
+    if (d > 0 && m.sonne) faireTaire(etape);
     void poserReglage(cle, Math.max(0, Math.min(steps.length - 1, etape + d)));
+  };
+
+  /** Le bruit s'arrête, et le minuteur de cette étape revient à zéro. */
+  const faireTaire = (n: number) => {
+    arreter();
+    void poserReglage(clesM[n]!, null);
   };
 
   return (
@@ -1258,6 +1261,32 @@ function Guide({
           reste {duree(reste)} sur {duree(total)}
         </em>
       </div>
+      {/* T223 — CE QUI TOURNE AILLEURS, EN TÊTE DE CHAQUE ÉTAPE. Toucher ramène à
+          l'étape ; quand c'est fini, on l'arrête d'ici. */}
+      {ailleurs.map((a) =>
+        a.sonne ? (
+          <div key={a.etape} className="co-encart enfant co-sonne" role="alert">
+            <Icone nom="cloche" />
+            <span>
+              <b>Étape {a.etape + 1} : minuteur terminé.</b> {steps[a.etape]!.action}
+            </span>
+            <Bouton onClick={() => faireTaire(a.etape)}>Arrêter</Bouton>
+          </div>
+        ) : (
+          <button
+            key={a.etape}
+            className="co-ailleurs"
+            aria-label={`Minuteur de l’étape ${a.etape + 1}, y revenir`}
+            onClick={() => void poserReglage(cle, a.etape)}
+          >
+            <Icone nom="minuteur" />
+            <span className="a">
+              Étape {a.etape + 1} · {steps[a.etape]!.action}
+            </span>
+            <b>{mmss(a.reste)}</b>
+          </button>
+        ),
+      )}
       <div className="co-kicker accent">
         Étape {etape + 1} sur {steps.length}
       </div>
@@ -1300,7 +1329,7 @@ function Guide({
         <div className="co-encart enfant">
           <Icone nom="enfant" />
           <span>
-            <span className="co-kicker" style={{ color: "inherit" }}>
+            <span className="co-kicker">
               Avec l’enfant{e.enfantDes ? ` · dès ${e.enfantDes} mois` : ""}
             </span>
             <br />
@@ -1318,7 +1347,7 @@ function Guide({
         </div>
       ) : null}
 
-      <div style={{ flex: 1 }} />
+      <div className="vide" />
 
       {/* L'OUTIL SE LIT AU-DESSUS DES RÉGLAGES, PAS DANS LA LIGNE DU GESTE.
           Les deux derniers blocs de l'écran sont ceux sur lesquels la main
@@ -1369,19 +1398,9 @@ function Guide({
                 void poserReglage(cleM, suivant);
               }}
             >
-              <span
-                className="k"
-                style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
-              >
+              <span className="k">
                 <span className="co-kicker">Minuteur</span>
-                <span
-                  style={{
-                    color: m.actif ? "var(--color-accent-800)" : "var(--color-neutral-600)",
-                    display: "flex",
-                  }}
-                >
-                  <Icone nom="minuteur" />
-                </span>
+                <Icone nom="minuteur" />
               </span>
               <div className="n">{mmss(m.reste)}</div>
               <div className="aide">
@@ -1406,7 +1425,7 @@ function Guide({
       {m.actif ? <Aveu /> : null}
 
       {m.sonne ? (
-        <div className="co-encart enfant co-sonne" style={{ marginTop: "var(--space-2)" }}>
+        <div className="co-encart enfant co-sonne">
           <Icone nom="cloche" />
           <span>
             <b>Minuteur terminé.</b>
@@ -1416,9 +1435,7 @@ function Guide({
               avancer n'y a pas sa place. Il ne touche pas au minuteur — celui-ci
               reste « terminé », et se relance par son propre bouton, comme
               avant. Faire taire n'est pas remettre à zéro. */}
-          <button className="btn btn-secondary" onClick={() => arreter()}>
-            Arrêter
-          </button>
+          <Bouton onClick={() => arreter()}>Arrêter</Bouton>
         </div>
       ) : null}
 

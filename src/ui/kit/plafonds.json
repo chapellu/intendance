@@ -26,9 +26,7 @@
     "style": 1
   },
   "src/ecrans/Cuisiner.tsx": {
-    "brut": 20,
-    "style": 16,
-    "btn": 7
+    "brut": 11
   },
   "src/ecrans/Epargne.tsx": {
     "brut": 8,
@@ -90,13 +88,13 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 196
+    "corps": 195
   },
   "src/ui/AVenir.tsx": {
     "style": 1
   },
   "src/ui/Ajouter.tsx": {
-    "brut": 10,
+    "brut": 9,
     "style": 5,
     "btn": 2
   },

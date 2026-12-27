@@ -10,6 +10,7 @@ import {
   aTable,
   phraseDuRole,
   aSortir,
+  minuteursAilleurs,
   avancement,
   basculerMinuteur,
   chauffeDe,
@@ -845,5 +846,20 @@ describe("T167 — resteCourt", () => {
   });
   test("un sac ouvert sans poids : entamé, à vérifier", () => {
     expect(resteCourt({ grammes: null, lots: [{ etat: "entame" }] }, { qty: 380, unit: "g" })).toBe("entamé · à vérifier");
+  });
+});
+
+describe("les minuteurs des autres étapes (T223)", () => {
+  const T = 1_000_000_000;
+  test("celui qui finit le premier d'abord, sans l'étape qu'on lit ni les pauses", () => {
+    const etats = [{ fin: T + 90_000 }, { fin: T + 5_000 }, { reste: 30 }, null, { fin: T + 60_000 }];
+    expect(minuteursAilleurs(etats, 1, T)).toEqual([
+      { etape: 4, reste: 60, sonne: false },
+      { etape: 0, reste: 90, sonne: false },
+    ]);
+  });
+  test("fini, il le dit pendant une heure, puis se tait", () => {
+    expect(minuteursAilleurs([{ fin: T }, null], 1, T + 1000)).toEqual([{ etape: 0, reste: 0, sonne: true }]);
+    expect(minuteursAilleurs([{ fin: T }, null], 1, T + 3_600_000)).toEqual([]);
   });
 });
