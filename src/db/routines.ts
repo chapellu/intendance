@@ -11,7 +11,7 @@
 // retirent pas deux goûters.
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { base as baseDeLApp, cleCreneau, jourISO, type Base } from "./schema";
+import { base as baseDeLApp, cleCreneau, jourISO, type Base, type LotStock } from "./schema";
 import {
   couvertureDesMidis,
   dernierMidiPasse,
@@ -32,6 +32,57 @@ export const CLE_MIDIS = "routines|midis";
 /** T206 — « pas ce midi » : la ration du midi sans reste ne se compte pas ce
  *  jour-là. La valeur garde les parts qu'elle avait retirées, pour « remettre ». */
 export const clePasCeMidi = (jour: string): string => `midi|sans-reste|${jour}`;
+
+/**
+ * T228 — CE QUE LE MIDI A PRIS AU FRIGO, jour par jour. Écrit dans la
+ * transaction qui avance `CLE_MIDIS` : « pas ce midi », dit après le déjeuner,
+ * rend aux lots exactement ce que ce midi leur avait pris.
+ */
+export const clePrisAuMidi = (jour: string): string => `midi|pris|${jour}`;
+
+/** Un lot que le midi a touché : son état d'avant (entier — un lot supprimé
+ *  se recrée), et l'état que le comptage lui a laissé (`null` : supprimé). */
+export interface LotPris {
+  id: number;
+  avant: LotStock;
+  apres: { band: string; qty: number | null; maj: number } | null;
+}
+
+const lesPris = async (base: Base, jour: string): Promise<LotPris[]> =>
+  ((await base.reglages.get(clePrisAuMidi(jour)))?.valeur as { lots?: LotPris[] } | undefined)?.lots ?? [];
+
+const retenir = (base: Base, jour: string, lots: LotPris[], maj: number) =>
+  lots.length ? base.reglages.put({ cle: clePrisAuMidi(jour), valeur: { lots }, maj }) : Promise.resolve();
+
+/** Le lot est tel que ce comptage l'a laissé (ou tel qu'il l'avait avant). */
+const dansEtat = (l: LotStock | undefined, e: { band: string; qty: number | null; maj: number } | null, marque: boolean): boolean =>
+  e === null ? l === undefined : !!l && l.band === e.band && l.qty === e.qty && l.maj === e.maj && (l.midiLe != null) === marque;
+
+/** Rend aux lots ce que le midi leur avait pris — ceux qui sont encore dans
+ *  l'état que le comptage leur a laissé. Rend le nombre de lots rendus. */
+async function rendreLesPris(base: Base, lots: LotPris[]): Promise<number> {
+  let n = 0;
+  for (const p of lots) {
+    const l = await base.stock.get(p.id);
+    if (!dansEtat(l, p.apres, false)) continue;
+    await base.stock.put(p.avant);
+    n += 1;
+  }
+  return n;
+}
+
+/** L'inverse : reprend, pour ce midi, les lots que « pas ce midi » avait rendus. */
+async function reprendreLesPris(base: Base, lots: LotPris[]): Promise<void> {
+  for (const p of lots) {
+    const l = await base.stock.get(p.id);
+    if (!l || !dansEtat(l, p.avant, p.avant.midiLe != null)) continue;
+    if (p.apres === null) await base.stock.delete(p.id);
+    else {
+      const { midiLe: _m, midi: _p, ...reste } = l;
+      await base.stock.put({ ...reste, band: p.apres.band, qty: p.apres.qty, maj: p.apres.maj });
+    }
+  }
+}
 
 /** En deçà, le midi est couvert : un quart de part, c'est une tartine. */
 const PARTS_MIN = 0.25;
@@ -95,11 +146,16 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       return dehors.get(j)!;
     };
     const avant = new Map((await base.stock.toArray()).map((l) => [l.id, l]));
+    // T228 — ce que ce passage prend, retenu par jour de midi.
+    const pris = new Map<string, LotPris[]>();
+    const retient = (j: string, l: LotPris) => pris.set(j, [...(pris.get(j) ?? []), l]);
     for (const p of midisPasses([...avant.values()], aujourdhui)) {
       n += 1;
       // La part prévue d'un midi pris dehors reste dans sa boîte : elle perd
       // sa marque, pas ses parts.
-      const garde = await estDehors(avant.get(p.id)?.midiLe ?? "");
+      const lot = avant.get(p.id);
+      const garde = await estDehors(lot?.midiLe ?? "");
+      if (lot?.midiLe && !garde) retient(lot.midiLe, { id: p.id, avant: lot, apres: p.band === null ? null : { band: p.band, qty: null, maj: maj0 } });
       if (p.band === null && !garde) await base.stock.delete(p.id);
       else
         await base.stock.update(p.id, (l) => {
@@ -125,11 +181,30 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       // Un midi dehors ne prend rien au frigo : il compte comme cuisiné ailleurs.
       for (const j of jours) if (await estDehors(j)) cuits.add(j);
       const majM = Date.now();
-      const { prises, sansReste } = couvertureDesMidis(catalogue, await base.stock.toArray(), jours, cuits, prevus);
+      const avantMidis = await base.stock.toArray();
+      const { prises, sansReste } = couvertureDesMidis(catalogue, avantMidis, jours, cuits, prevus);
       for (const p of prises) {
         n += 1;
         if (p.band === null) await base.stock.delete(p.id);
         else await base.stock.update(p.id, { band: p.band, qty: null, maj: majM });
+      }
+      // T228 — jour par jour, ce que chaque midi a pris : la couverture
+      // cumulée, dont on garde la différence d'un jour au suivant.
+      let prec = new Map(avantMidis.map((l) => [l.id!, { band: l.band as string | null, qty: l.qty, maj: l.maj }]));
+      for (let k = 1; k <= jours.length; k++) {
+        const suite = new Map(prec);
+        for (const p of couvertureDesMidis(catalogue, avantMidis, jours.slice(0, k), cuits, prevus).prises)
+          suite.set(p.id, { band: p.band, qty: null, maj: majM });
+        for (const [id, e] of suite) {
+          const d = prec.get(id)!;
+          if (e.band === d.band) continue;
+          retient(jours[k - 1]!, {
+            id,
+            avant: { ...avantMidis.find((l) => l.id === id)!, band: d.band!, qty: d.qty, maj: d.maj },
+            apres: e.band === null ? null : { band: e.band, qty: null, maj: majM },
+          });
+        }
+        prec = suite;
       }
       // T206 — LE MIDI SANS RESTE : ce que ni un reste, ni un midi prévu, ni
       // une cuisson n'ont couvert, le foyer l'a mangé en omelette. Écrit ICI,
@@ -148,6 +223,7 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       }
       await base.reglages.put({ cle: CLE_MIDIS, valeur: dernier, maj: majM });
     }
+    for (const [j, lots] of pris) await retenir(base, j, lots, maj0);
     const fait = (await base.reglages.get(CLE_ROUTINES))?.valeur;
     const depuis = typeof fait === "string" && fait >= veille(r.depuis) ? fait : veille(r.depuis);
     if (depuis >= jour) return n;
@@ -207,7 +283,10 @@ export function routinesDuJour(base: Base, catalogue: Catalogue, maintenant = ne
  */
 export async function pasCeMidi(base: Base, catalogue: Catalogue, jour: string): Promise<void> {
   const recette = catalogue.creneaux.midiSansReste?.recette ?? null;
-  await base.transaction("rw", base.evenements, base.reglages, async () => {
+  await base.transaction("rw", base.evenements, base.reglages, base.stock, async () => {
+    // Déjà dit (un second toucher, un second onglet) : ses parts sont gardées,
+    // et les lots rendus ne se rendent pas deux fois.
+    if (await base.reglages.get(clePasCeMidi(jour))) return;
     const comptes = await base.evenements
       .where("jour")
       .equals(jour)
@@ -215,7 +294,17 @@ export async function pasCeMidi(base: Base, catalogue: Catalogue, jour: string):
       .toArray();
     const parts = comptes.reduce((s, e) => s + (e.sorte === "cuisine" ? e.parts : 0), 0);
     await base.evenements.bulkDelete(comptes.map((e) => e.id));
-    await base.reglages.put({ cle: clePasCeMidi(jour), valeur: parts > 0 ? { parts } : true, maj: Date.now() });
+    // T228 — APRÈS LE DÉJEUNER, le midi avait pris des lots : ils reviennent.
+    // `rendu` dit à « remettre » qu'il faut les reprendre ; sans lot retenu
+    // (midi compté avant T228), rien de tel, l'omelette seule s'efface.
+    const lots = await lesPris(base, jour);
+    const rendu = lots.length > 0;
+    if (rendu) await rendreLesPris(base, lots);
+    await base.reglages.put({
+      cle: clePasCeMidi(jour),
+      valeur: rendu ? { ...(parts > 0 ? { parts } : {}), rendu: true } : parts > 0 ? { parts } : true,
+      maj: Date.now(),
+    });
   });
 }
 
@@ -233,9 +322,12 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
   const msr = catalogue.creneaux.midiSansReste;
   const ration = msr ? catalogue.plats.find((p) => p.id === msr.recette) : undefined;
   await base.transaction("rw", [base.evenements, base.reglages, base.stock, base.creneaux], async () => {
-    const r = (await base.reglages.get(clePasCeMidi(jour)))?.valeur as { parts?: number } | true | undefined;
+    const r = (await base.reglages.get(clePasCeMidi(jour)))?.valeur as { parts?: number; rendu?: true } | true | undefined;
     await base.reglages.delete(clePasCeMidi(jour));
     const parts = typeof r === "object" ? r.parts : undefined;
+    // T228 — dit après le déjeuner : les mêmes lots, ceux qui sont encore dans
+    // l'état rendu, puis l'omelette éventuelle. Rien n'est pris deux fois.
+    if (typeof r === "object" && r.rendu) await reprendreLesPris(base, await lesPris(base, jour));
     const traite = (await base.reglages.get(CLE_MIDIS))?.valeur;
     if (!parts) {
       // Avant `routines.depuis`, les midis ne prennent rien au frigo (revue
@@ -246,10 +338,21 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
       const auMidi = evts.filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner");
       if (auMidi.length) return;
       const maj = Date.now();
-      const { prises, sansReste } = couvertureDesMidis(catalogue, await base.stock.toArray(), [jour], new Set(), new Map());
+      const lots = await base.stock.toArray();
+      const { prises, sansReste } = couvertureDesMidis(catalogue, lots, [jour], new Set(), new Map());
       for (const p of prises)
         if (p.band === null) await base.stock.delete(p.id);
         else await base.stock.update(p.id, { band: p.band, qty: null, maj });
+      await retenir(
+        base,
+        jour,
+        prises.map((p) => ({
+          id: p.id,
+          avant: lots.find((l) => l.id === p.id)!,
+          apres: p.band === null ? null : { band: p.band, qty: null, maj },
+        })),
+        maj,
+      );
       const reste = sansReste.get(jour);
       if (ration && msr && jour >= msr.depuis && reste != null) await ajouterLaRation(base, ration, jour, reste, maj);
       return;
@@ -274,6 +377,9 @@ export interface MidiCompte {
   pasCeMidi: boolean;
   /** Ce midi est déjà compté (`CLE_MIDIS`). */
   traite: boolean;
+  /** T228 — les types des lots que le midi a pris au frigo (le plus ancien
+   *  d'abord), tant qu'il compte ; vide si rien n'est retenu. */
+  pris: string[];
 }
 
 export function useMidiCompte(catalogue: Catalogue | null, jour: string): MidiCompte | undefined {
@@ -282,9 +388,11 @@ export function useMidiCompte(catalogue: Catalogue | null, jour: string): MidiCo
     const r = await baseDeLApp.reglages.get(clePasCeMidi(jour));
     const fait = (await baseDeLApp.reglages.get(CLE_MIDIS))?.valeur;
     const traite = typeof fait === "string" && fait >= jour;
-    if (!recette) return { parts: null, pasCeMidi: r?.valeur != null, traite };
+    const lots = r ? [] : await lesPris(baseDeLApp, jour);
+    const pris = [...new Set(lots.map((p) => p.avant.type))];
+    if (!recette) return { parts: null, pasCeMidi: r?.valeur != null, traite, pris };
     const evts = await baseDeLApp.evenements.where("jour").equals(jour).toArray();
     const comptes = evts.flatMap((e) => (e.sorte === "cuisine" && e.plat === recette && e.routine ? [e.parts] : []));
-    return { parts: comptes.length ? comptes.reduce((a, b) => a + b, 0) : null, pasCeMidi: r?.valeur != null, traite };
+    return { parts: comptes.length ? comptes.reduce((a, b) => a + b, 0) : null, pasCeMidi: r?.valeur != null, traite, pris };
   }, [recette, jour]);
 }

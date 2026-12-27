@@ -208,3 +208,84 @@ describe("T206 — « pas ce midi », et le remettre", () => {
     expect(await base.reglages.get(clePasCeMidi(jour))).toBeUndefined();
   });
 });
+
+describe("T228 — « pas ce midi », dit après le déjeuner, rend le reste au frigo", () => {
+  const lots = async () => (await base.stock.toArray()).map(({ id, band, qty, midiLe, midi, maj }) => ({ id, band, qty, midiLe, midi, maj }));
+
+  // Six parts au frigo : le midi en prend PARTS, il en reste.
+  const RESTE = `${6 - PARTS}-repas`;
+  test("le reste le plus ancien : compté, rendu, repris — sans rien prendre deux fois", async () => {
+    const id = (await base.stock.add(reste("6-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect((await base.stock.get(id))?.band).toBe(RESTE);
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect(await base.stock.get(id)).toMatchObject({ band: "6-repas", qty: null, maj: 1 });
+    // Deux touchers : rien de plus ne revient.
+    await Promise.all([pasCeMidi(base, catalogue, LUNDI), pasCeMidi(base, catalogue, LUNDI)]);
+    expect(await base.stock.toArray()).toHaveLength(1);
+    expect((await base.stock.get(id))?.band).toBe("6-repas");
+    // Rouvrir l'app ne le reprend pas.
+    await consommerLesRoutines(base, catalogue, apres);
+    expect((await base.stock.get(id))?.band).toBe("6-repas");
+    await Promise.all([remettreLeMidi(base, catalogue, LUNDI), remettreLeMidi(base, catalogue, LUNDI)]);
+    expect((await base.stock.get(id))?.band).toBe(RESTE);
+    expect(await base.stock.toArray()).toHaveLength(1);
+    // Et le cycle recommence.
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect((await base.stock.get(id))?.band).toBe("6-repas");
+  });
+
+  test("un reste mangé en entier : supprimé au comptage, recréé une fois, supprimé de nouveau", async () => {
+    const id = (await base.stock.add(reste("2-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await base.stock.get(id)).toBeUndefined();
+    expect(await rations()).toHaveLength(1);
+    await Promise.all([pasCeMidi(base, catalogue, LUNDI), pasCeMidi(base, catalogue, LUNDI)]);
+    expect(await lots()).toEqual([{ id, band: "2-repas", qty: null, midiLe: undefined, midi: undefined, maj: 1 }]);
+    expect(await rations()).toEqual([]);
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await base.stock.toArray()).toEqual([]);
+    expect((await rations()).map((e) => e.parts)).toEqual([expect.closeTo(PARTS - 2, 5)]);
+  });
+
+  test("la part prévue au dîner : rendue avec sa marque, reprise sans elle", async () => {
+    const id = (await base.stock.add({ ...reste(`${PARTS}-repas`), midiLe: LUNDI, midi: PARTS })) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await base.stock.get(id)).toBeUndefined();
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect(await lots()).toEqual([{ id, band: `${PARTS}-repas`, qty: null, midiLe: LUNDI, midi: PARTS, maj: 1 }]);
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await base.stock.get(id)).toBeUndefined();
+  });
+
+  test("un lot modifié depuis le comptage ne revient pas", async () => {
+    const id = (await base.stock.add(reste("6-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    await base.stock.update(id, { band: "1-repas", maj: Date.now() + 5 });
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect((await base.stock.get(id))?.band).toBe("1-repas");
+    // Rien n'est repris non plus : le lot n'est pas dans l'état rendu.
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect((await base.stock.get(id))?.band).toBe("1-repas");
+  });
+
+  test("un midi compté avant T228, sans rien de retenu : l'omelette s'efface, aucun reste n'est inventé", async () => {
+    const id = (await base.stock.add(reste("6-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    await base.reglages.delete(`midi|pris|${LUNDI}`);
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect((await base.stock.get(id))?.band).toBe(RESTE);
+    expect(await rations()).toEqual([]);
+  });
+
+  test("deux midis d'un coup : chacun rend ce qu'il a pris", async () => {
+    await base.reglages.put({ cle: CLE_MIDIS, valeur: "2026-12-26", maj: 1 });
+    const id = (await base.stock.add({ ...reste(`${2 * PARTS + 2}-repas`), born: "2026-12-25" })) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect((await base.stock.get(id))?.band).toBe("2-repas");
+    await pasCeMidi(base, catalogue, LUNDI);
+    expect((await base.stock.get(id))?.band).toBe(`${PARTS + 2}-repas`);
+    await pasCeMidi(base, catalogue, "2026-12-27");
+    expect(await base.stock.get(id)).toMatchObject({ band: `${2 * PARTS + 2}-repas`, maj: 1 });
+  });
+});
