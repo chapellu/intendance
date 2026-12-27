@@ -4,9 +4,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
+import type { CuisineRecue } from "../src/cuisine.js";
 import { BORNES } from "../src/outils.js";
-import { aujourdhui } from "../src/jours.js";
-import { ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
+import { aujourdhui, decaler } from "../src/jours.js";
+import { cuisine, ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
 
 let fermer: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -40,8 +41,10 @@ describe("les outils", () => {
     const { tools } = await c.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "annuler_proposition", "chercher_ingredient", "chercher_recette", "lire_la_liste",
-      "proposer_a_la_liste", "proposer_achats", "proposer_cuisson", "proposer_pas_ce_midi", "proposer_plus_de",
-      "propositions_en_attente",
+      "lire_le_menu", "lire_le_stock", "lire_une_recette",
+      "proposer_a_la_liste", "proposer_achats", "proposer_cuisson", "proposer_menu", "proposer_pas_ce_midi",
+      "proposer_plus_de", "proposer_reste_fini", "proposer_stock",
+      "propositions_en_attente", "que_cuisiner",
     ]);
     expect(c.getInstructions()).toContain(aujourdhui(m.horloge.t));
     for (const t of tools.filter((t) => t.name.startsWith("chercher") || t.name.startsWith("lire"))) {
@@ -106,6 +109,122 @@ describe("les outils", () => {
     expect((await appeler(c, "proposer_plus_de", { ingredients: [{ nom: "œufs", ingredient: "oeufs-de-poule-bio" }] })).erreur).toBe(true);
     expect((await appeler(c, "proposer_plus_de", { ingredients: [{ nom: "œufs" }] })).erreur).toBe(false);
     expect((await appeler(c, "proposer_achats", { articles: [{ nom: "poireaux", quantite: 3 }], ou: "au marché" })).texte).toContain("acheté (au marché) : 3 poireaux");
+  });
+
+  describe("la cuisine", () => {
+    const avecCuisine = async () => {
+      const m = await monter({ dev: true });
+      const jour = aujourdhui(m.horloge.t);
+      await m.boite.muter((e, t) => void (e.cuisine = { ...(cuisine(jour) as never as Omit<CuisineRecue, "envoyeeLe">), envoyeeLe: t }));
+      return { m, c: await client(m), jour };
+    };
+
+    it("sans instantané, chaque lecture dit quoi faire", async () => {
+      const c = await client(await monter({ dev: true }));
+      for (const o of ["lire_le_stock", "lire_le_menu", "que_cuisiner"]) {
+        const r = await appeler(c, o);
+        expect(r.erreur).toBe(false);
+        expect(r.texte).toContain("allumer « Claude »");
+      }
+    });
+
+    it("lire_le_stock : tout, un ingrédient, un endroit, ce qui n'y est pas", async () => {
+      const { c, m } = await avecCuisine();
+      const tout = (await appeler(c, "lire_le_stock")).texte;
+      expect(tout).toContain("- soupe de courge [lot-7] : 4 portions, au congélo");
+      expect(tout).toContain("- œufs [oeufs] : 4 pièces, au frigo");
+      expect(tout).not.toContain("Attention");
+      // Au singulier, sans ligature : la dictée n'écrit pas comme le placard.
+      const oeuf = (await appeler(c, "lire_le_stock", { cherche: "oeuf" })).texte;
+      expect(oeuf).toContain("[oeufs]");
+      expect(oeuf).not.toContain("poireau");
+      const congelo = (await appeler(c, "lire_le_stock", { ou: "congelo" })).texte;
+      expect(congelo).toContain("[lot-7]");
+      expect(congelo).not.toContain("[oeufs]");
+      expect((await appeler(c, "lire_le_stock", { cherche: "champagne" })).texte).toContain("rien qui s'appelle « champagne »");
+      m.avancer(86_400_000);
+      expect((await appeler(c, "lire_le_stock")).texte).toContain("pas été ouverte aujourd'hui");
+    });
+
+    it("lire_le_menu et que_cuisiner", async () => {
+      const { c } = await avecCuisine();
+      const menu = (await appeler(c, "lire_le_menu")).texte;
+      expect(menu).toMatch(/midi : libre/);
+      expect(menu).toMatch(/soir : Lasagnes \[lasagnes\], 4 parts — déjà cuisiné/);
+      const idees = (await appeler(c, "que_cuisiner")).texte;
+      expect(idees).toContain("- Lasagnes [lasagnes], 50 min : tout est là");
+      expect(idees).toContain("il manque lait");
+      const avec = (await appeler(c, "que_cuisiner", { avec: "plaques à lasagne" })).texte;
+      expect(avec).toContain("[lasagnes]");
+      expect(avec).not.toContain("Omelette");
+      expect((await appeler(c, "que_cuisiner", { avec: "champagne" })).texte).toContain("Aucun plat faisable");
+    });
+
+    it("lire_une_recette : les quantités, pour combien, les étapes", async () => {
+      const { c } = await avecCuisine();
+      const r = (await appeler(c, "lire_une_recette", { recette: "lasagnes" })).texte;
+      expect(r).toContain("quantités pour 6 parts");
+      expect(r).toMatch(/plaques à lasagne \[pates-lasagne\] : 250 g/);
+      expect(r).toContain("1. Préchauffer le four");
+      expect((await appeler(c, "lire_une_recette", { recette: "inventee" })).erreur).toBe(true);
+    });
+
+    it("proposer_stock : ce qu'il reste ; zéro est « plus de »", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_stock", { constats: [{ nom: "œufs", ingredient: "oeufs", quantite: 3 }, { nom: "farine", quantite: 500, unite: "g" }] });
+      expect(r.texte).toContain("il reste : 3 œufs, 500 g farine");
+      const zero = await appeler(c, "proposer_stock", { constats: [{ nom: "œufs", quantite: 0 }] });
+      expect(zero.erreur).toBe(true);
+      expect(zero.texte).toContain("proposer_plus_de");
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
+    it("proposer_menu : une semaine en une proposition, et ce qui ne tient pas se refuse", async () => {
+      const { c, m, jour } = await avecCuisine();
+      const r = await appeler(c, "proposer_menu", {
+        repas: [
+          { jour: "demain", repas: "diner", geste: "poser", recette: "lasagnes", parts: 4 },
+          { jour: decaler(jour, 2), repas: "diner", geste: "retirer" },
+          { jour: decaler(jour, 3), repas: "dejeuner", geste: "dehors" },
+        ],
+        dit: "lasagnes demain, rien mercredi, jeudi midi on n'est pas là",
+      });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toMatch(/soir, Lasagnes pour 4 parts ; .* soir, rien de prévu ; .* midi, personne à la maison/);
+      expect(m.boite.lu.propositions[0]).toMatchObject({
+        type: "menu",
+        repas: [
+          { jour: decaler(jour, 1), repas: "diner", geste: "poser", recette: "lasagnes", plat: "Lasagnes", parts: 4 },
+          { jour: decaler(jour, 2), repas: "diner", geste: "retirer" },
+          { jour: decaler(jour, 3), repas: "dejeuner", geste: "dehors" },
+        ],
+      });
+      const poser = (x: object) => appeler(c, "proposer_menu", { repas: [{ jour: "demain", repas: "diner", geste: "poser", ...x }] });
+      expect((await poser({})).texte).toContain("il manque « recette »");
+      expect((await poser({ recette: "inventee" })).texte).toContain("inconnue");
+      expect((await poser({ recette: "lasagnes", jour: decaler(jour, 7) })).texte).toContain("hors de la semaine");
+      expect((await poser({ recette: "lasagnes", jour: "hier" })).texte).toContain("hors de la semaine");
+      expect((await poser({ recette: "lasagnes", jour })).texte).toContain("déjà cuisiné");
+      const base = [...m.catalogue.recettes.values()].find((x) => x.role === "base")!;
+      expect((await poser({ recette: base.id })).texte).toContain("pas un plat de repas");
+      const deuxFois = { jour: "demain", repas: "diner", geste: "retirer" };
+      expect((await appeler(c, "proposer_menu", { repas: [deuxFois, deuxFois] })).texte).toContain("deux fois");
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
+    it("proposer_reste_fini : une ref lue, jamais inventée", async () => {
+      const { c, m } = await avecCuisine();
+      expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-99"] })).texte).toContain("Ref inconnue");
+      expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-7", "lot-7"] })).texte).toContain("fini : soupe de courge");
+      expect(m.boite.lu.propositions).toMatchObject([{ type: "restes-finis", restes: [{ ref: "lot-7", nom: "soupe de courge" }] }]);
+    });
+
+    it("proposer_cuisson garde ce qui a été dit du reste", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_cuisson", { plat: "lasagnes", recette: "lasagnes", reste: "congelo" });
+      expect(r.texte).toContain("le reste au congélo");
+      expect(m.boite.lu.propositions[0]).toMatchObject({ reste: "congelo" });
+    });
   });
 
   it("les bornes : un champ trop long, 50 en attente au plus, annuler", async () => {

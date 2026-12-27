@@ -67,6 +67,27 @@ export async function ecouter(app: Montee["app"]): Promise<{ url: string; fermer
   return { url: `http://127.0.0.1:${port}`, fermer: () => new Promise((ok) => s.close(() => ok())) };
 }
 
+/** Une petite cuisine : un stock, un reste, une semaine qui part de `jour`. */
+export const cuisine = (jour: string, plus: Record<string, unknown> = {}) => ({
+  version: "c1",
+  jour,
+  stock: [
+    { id: "oeufs", nom: "œufs", reste: "4 pièces", ou: "au frigo" },
+    { id: "poireau", nom: "poireau", reste: "3 pièces", ou: "au frigo", vu: jour },
+    { id: "pates-lasagne", nom: "plaques à lasagne", reste: "1 boîte", ou: "au placard" },
+  ],
+  prets: [{ ref: "lot-7", nom: "soupe de courge", reste: "4 portions", ou: "au congélo", depuis: jour }],
+  menu: [
+    { jour, repas: "dejeuner", etat: "libre" },
+    { jour, repas: "diner", etat: "cuisine", recette: "lasagnes", titre: "Lasagnes", parts: 4 },
+  ],
+  plats: [
+    { id: "lasagnes", titre: "Lasagnes", minutes: 50, manque: [] },
+    { id: "omelette-inventee", titre: "Omelette", manque: ["lait"] },
+  ],
+  ...plus,
+});
+
 export function pkce() {
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");

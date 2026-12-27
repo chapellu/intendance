@@ -13,7 +13,7 @@ export const FENETRE_JOURS = 14;
 
 export const aujourdhui = (maintenant: number): string => ISO.format(new Date(maintenant));
 
-const decaler = (iso: string, n: number): string =>
+export const decaler = (iso: string, n: number): string =>
   new Date(Date.parse(`${iso}T12:00:00Z`) + n * JOUR_MS).toISOString().slice(0, 10);
 
 const ecart = (a: string, b: string): number => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / JOUR_MS);
