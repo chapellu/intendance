@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { base, cleDeLArticle, cocher, lireCourses, rentrer, rentrerLesCoches } from "../db";
+import { lireJournal } from "../db/journal";
 import { articles, calculer, type Calcul } from "../model/calcul";
 import { lireCatalogue } from "../model/catalogue";
 import { creerJeu, type Jeu } from "../model/jeu";
@@ -10,6 +11,9 @@ import {
   basculeDe,
   horsListe,
   marque,
+  nomDeLArticle,
+  sortesARanger,
+  texteDeLaListe,
   phraseDuPlancher,
   quantiteDeLArticle,
   vueDesCourses,
@@ -51,7 +55,7 @@ describe("la liste", () => {
 
 describe("cocher n'est pas rentrer", () => {
   test("au magasin, le doigt coche ; à la maison, il rentre", () => {
-    const a = { cle: "x", ligne: {} as never, coche: false, rentre: false, plancher: null, aLaMain: null };
+    const a = { cle: "x", ligne: {} as never, coche: false, rentre: false, plancher: null, aLaMain: null, sortes: [] };
     expect(basculeDe("magasin", a)).toEqual({ rentrer: false, valeur: true });
     expect(basculeDe("maison", a)).toEqual({ rentrer: true, valeur: true });
     // Et la puce s'allume sur l'état du mode où l'on est, pas sur l'autre.
@@ -271,5 +275,35 @@ describe("le hors-liste", () => {
     expect(horsListe(catalogue, { placard: 0, frigo: 2 })).toEqual([
       [catalogue.provenances.frigo, 2],
     ]);
+  });
+});
+
+describe("T225 — la sorte annote la ligne", () => {
+  const sortes = (id: string) => (id === calc.panier.values().next().value?.id ? ["spaghetti", "penne"] : []);
+
+  test("la ligne, le texte copié et le rangement disent la même sorte", async () => {
+    const sans = vueDesCourses(catalogue, calc.panier, await lireCourses(base));
+    const v = vueDesCourses(catalogue, calc.panier, await lireCourses(base), [], 0, [], sortes);
+    // Le calcul ne change pas : mêmes lignes, mêmes quantités.
+    expect(v.articles.map((a) => a.ligne)).toEqual(sans.articles.map((a) => a.ligne));
+    const a = v.articles.find((x) => x.sortes.length)!;
+    expect(nomDeLArticle(a)).toBe(`${a.ligne.nom} · spaghetti, penne`);
+    expect(nomDeLArticle(sans.articles[0]!)).toBe(sans.articles[0]!.ligne.nom);
+    expect(texteDeLaListe([a], null, "2026-12-27")).toContain(`${a.ligne.nom} · spaghetti, penne`);
+    // Deux sortes : on range sans sorte.
+    expect(sortesARanger([a]).size).toBe(0);
+  });
+
+  test("une seule sorte : on range sous cette sorte", async () => {
+    const v = vueDesCourses(catalogue, calc.panier, await lireCourses(base), [], 0, [], (id) =>
+      sortes(id).slice(0, 1),
+    );
+    const a = v.articles.find((x) => x.sortes.length)!;
+    expect(sortesARanger(v.articles).get(a.ligne.id)).toBe("spaghetti");
+    await base.evenements.clear();
+    await cocher(base, a.cle, true);
+    await rentrerLesCoches(base, v.panier, sortesARanger(v.articles));
+    const entree = (await lireJournal(base)).find((e) => e.sorte === "entree");
+    expect(entree?.sorte === "entree" && entree.lignes[0]?.variete).toBe("spaghetti");
   });
 });

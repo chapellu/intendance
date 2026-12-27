@@ -1101,10 +1101,11 @@ export const unParUn = (catalogue: Catalogue, id: string, mot: string | undefine
   mot === "pièce" || mot === "tranche" || (mot === "pot" && catalogue.rayons.pieces?.[id]?.mot === "pot");
 
 /**
- * Les sortes qu'on a déjà dites d'un ingrédient, puis celles du catalogue —
- * T224. Ce qui est au stock passe devant : c'est ce qu'on rachète.
+ * Les sortes que le foyer a dites d'un ingrédient (journal, puis garde-manger),
+ * la plus récente d'abord — T225. Les suggestions du catalogue n'en font pas
+ * partie : une sorte jamais dite n'est pas une sorte qu'on rachète.
  */
-export function sortesDe(catalogue: Catalogue, journal: readonly Evenement[], id: string): string[] {
+function sortesDites(catalogue: Catalogue, journal: readonly Evenement[], id: string): Set<string> {
   const alias = (x: string): string => catalogue.rayons.aliases[x] ?? x;
   const cible = alias(id);
   const vues = new Set<string>();
@@ -1114,9 +1115,23 @@ export function sortesDe(catalogue: Catalogue, journal: readonly Evenement[], id
     if (e.sorte === "precision" && alias(e.ingredient) === cible && e.devient.variete) vues.add(e.devient.variete);
   }
   for (const d of catalogue.gardeManger.denrees) if (alias(d.ingredient) === cible && d.variete) vues.add(d.variete);
-  for (const v of catalogue.rayons.sortes?.[cible] ?? []) vues.add(v);
+  return vues;
+}
+
+/**
+ * Les sortes qu'on a déjà dites d'un ingrédient, puis celles du catalogue —
+ * T224. Ce qui est au stock passe devant : c'est ce qu'on rachète.
+ */
+export function sortesDe(catalogue: Catalogue, journal: readonly Evenement[], id: string): string[] {
+  const vues = sortesDites(catalogue, journal, id);
+  for (const v of catalogue.rayons.sortes?.[catalogue.rayons.aliases[id] ?? id] ?? []) vues.add(v);
   return [...vues];
 }
+
+/** Les sortes d'une ligne de courses — T225 : deux au plus, les plus récentes,
+ *  et aucune que le foyer n'ait dite (pas les suggestions du catalogue). */
+export const sortesDeLaLigne = (catalogue: Catalogue, journal: readonly Evenement[], id: string): string[] =>
+  [...sortesDites(catalogue, journal, id)].slice(0, 2);
 
 const enPoids = (g: number): string => (g >= 1000 ? `${fmt(g / 1000)} kg` : `${fmt(g)} g`);
 

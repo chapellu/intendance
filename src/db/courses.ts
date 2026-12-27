@@ -72,13 +72,18 @@ export interface Rangement {
 }
 
 /** Rentre d'un coup tout ce qui est coché : le geste de vider le sac. */
-export async function rentrerLesCoches(base: Base, panier?: Map<string, LignePanier>): Promise<Rangement> {
+export async function rentrerLesCoches(
+  base: Base,
+  panier?: Map<string, LignePanier>,
+  /** T225 — la sorte à ranger avec chaque ingrédient, par id. */
+  varietes?: ReadonlyMap<string, string>,
+): Promise<Rangement> {
   return base.transaction("rw", base.evenements, base.courses, async () => {
     const avant = await base.courses.filter((e) => e.coche && !e.rentre).toArray();
     const maj = Date.now();
     await base.courses.bulkPut(avant.map((e) => ({ ...e, coche: false, rentre: true, maj })));
     const lignes = avant.map((e) => panier?.get(e.cle)).filter((l): l is LignePanier => !!l);
-    return { avant, maj, evenement: lignes.length ? await entrerAuStock(base, lignes) : null };
+    return { avant, maj, evenement: lignes.length ? await entrerAuStock(base, lignes, varietes) : null };
   });
 }
 
@@ -105,7 +110,11 @@ export async function annulerRangement(base: Base, r: Rangement): Promise<void> 
  * serait inventer un conditionnement que personne n'a vu — et le mode non
  * chiffré de T28 est fait exactement pour ce genre d'honnêteté.
  */
-async function entrerAuStock(base: Base, lignes: readonly LignePanier[]): Promise<number> {
+async function entrerAuStock(
+  base: Base,
+  lignes: readonly LignePanier[],
+  varietes?: ReadonlyMap<string, string>,
+): Promise<number> {
   return journaliserEntree(
     base,
     lignes.map((l) => ({
@@ -126,6 +135,7 @@ async function entrerAuStock(base: Base, lignes: readonly LignePanier[]): Promis
           }),
       zone: null,
       etat: "sec" as const,
+      ...(varietes?.has(l.id) ? { variete: varietes.get(l.id)! } : {}),
     })),
   );
 }

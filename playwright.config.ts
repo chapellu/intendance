@@ -12,9 +12,20 @@
 // chromium`). `CHROMIUM=/chemin/vers/chrome` force un binaire déjà présent —
 // utile là où le téléchargement est coupé.
 
+import { createHash } from "node:crypto";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4173;
+// UN PORT PAR DOSSIER, pas 4173 pour tous. `reuseExistingServer` reprend
+// n'importe quel serveur déjà à l'écoute : deux worktrees sur le même port, et
+// l'un teste le build de l'autre — puis tombe en `ERR_CONNECTION_REFUSED` au
+// milieu de la suite quand l'autre s'arrête. Le port se déduit du chemin du
+// dépôt : stable d'un passage à l'autre (le serveur se réutilise encore), et
+// propre à chaque copie. `PORT=…` le force.
+const PORT =
+  Number(process.env["PORT"]) ||
+  4200 + (createHash("sha1").update(dirname(fileURLToPath(import.meta.url))).digest().readUInt16BE(0) % 700);
 const executablePath = process.env["CHROMIUM"];
 
 export default defineConfig({

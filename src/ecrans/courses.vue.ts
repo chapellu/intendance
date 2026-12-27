@@ -45,6 +45,9 @@ export interface Article {
    * ou fait la ligne à elle seule.
    */
   aLaMain: LigneAAcheter | null;
+  /** T225 — les sortes que le foyer a dites de cet ingrédient (deux au plus,
+   *  la plus récente d'abord). Elles annotent la ligne, ne la coupent pas. */
+  sortes: string[];
 }
 
 export interface Rayon {
@@ -127,6 +130,8 @@ export function vueDesCourses(
   depuis = 0,
   /** T215 — les lignes voulues à la main, déjà filtrées (`aLaMainVisibles`). */
   aLaMain: readonly LigneAAcheter[] = [],
+  /** T225 — les sortes dites d'un ingrédient (`sortesDeLaLigne`). */
+  sortesDe: (id: string) => string[] = () => [],
 ): VueCourses {
   const parIngredient = new Map(planchers.map((p) => [p.ingredient, p]));
   const dejaDemandes = new Set([...panier.values()].map((l) => l.id));
@@ -198,7 +203,7 @@ export function vueDesCourses(
       // ligne ferait croire à deux manques.
       const p = annotes.has(ligne.id) ? null : (parIngredient.get(ligne.id) ?? null);
       if (p) annotes.add(ligne.id);
-      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m };
+      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m, sortes: sortesDe(ligne.id) };
     }),
   }));
 
@@ -353,11 +358,21 @@ export function aVerifierParRaison(
 export const aAcheterEncore = (vue: VueCourses): { article: Article; rayon: string }[] =>
   vue.rayons.flatMap((r) => r.articles.filter((a) => !a.rentre && !a.coche).map((article) => ({ article, rayon: r.nom })));
 
+/** T225 — « pâtes · spaghetti, penne » : le nom, puis les sortes que le foyer
+ *  a dites. Le même partout : la ligne, le texte copié, la liste envoyée. */
+export const nomDeLArticle = (a: Pick<Article, "ligne" | "sortes">): string =>
+  a.sortes.length ? `${a.ligne.nom} · ${a.sortes.join(", ")}` : a.ligne.nom;
+
+/** Les sortes à ranger avec ce qu'on rentre : celle d'une ligne qui n'en porte
+ *  qu'une, par id d'ingrédient. Deux sortes ou aucune : sans sorte. */
+export const sortesARanger = (articles: readonly Article[]): Map<string, string> =>
+  new Map(articles.filter((a) => a.sortes.length === 1).map((a) => [a.ligne.id, a.sortes[0]!]));
+
 /** Le texte « Copier pour Carrefour » d'une liste d'articles. */
 export const texteDeLaListe = (articles: readonly Article[], refs: References | null, jour: string): string =>
   texteCarrefour(
     panierCarrefour(
-      articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
+      articles.map((a) => ({ ligne: { ...a.ligne, nom: nomDeLArticle(a) }, besoin: quantiteDeLArticle(a.ligne) })),
       refs,
     ),
     jour,

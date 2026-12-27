@@ -38,7 +38,9 @@ import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
 import { listeParIngredient } from "./ticket.vue";
 import {
   aVerifierParRaison,
+  nomDeLArticle,
   quantiteDeLArticle,
+  sortesARanger,
   raisonDeLArticle,
   texteDeLaListe,
   type Article,
@@ -58,6 +60,7 @@ import {
   Partage,
   Pile,
   Rangee,
+  LigneACocher,
   Recherche,
   Section,
   TexteACopier,
@@ -140,7 +143,7 @@ function Contenu({
   // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
   // un pouce de trop faisait entrer tout le sac au stock, ou oubliait la liste.
   const ranger = async () => {
-    const fait = await rentrerLesCoches(base, vue.panier);
+    const fait = await rentrerLesCoches(base, vue.panier, sortesARanger(vue.articles));
     const n = fait.avant.length;
     setDernier({
       texte: `${pluriel(n, "article")} rangé${n > 1 ? "s" : ""} au stock`,
@@ -329,27 +332,22 @@ function Ligne({
   onClick: () => void;
   onRetirer?: () => void;
 }) {
-  const etat = a.rentre ? " rentre" : a.coche ? " coche" : "";
   const raison = raisonDeLArticle(a);
-  const bouton = (
-    <button className={`co-art${etat}`} aria-pressed={a.coche || a.rentre} onClick={onClick}>
-      <span className="puce">{a.rentre ? "↓" : a.coche ? "✓" : ""}</span>
-      <span style={{ flex: 1 }}>
-        <span className="nom">{a.ligne.nom}</span>
-        {raison ? <div className="pour">{raison}</div> : null}
-        {refs ? <PhraseDeReference refs={refs} id={a.ligne.id} /> : null}
-      </span>
-      <span className="q">{quantiteDeLArticle(a.ligne)}</span>
-    </button>
-  );
-  if (!onRetirer) return bouton;
   return (
-    <div className="co-main">
-      {bouton}
-      <button className="co-retirer" aria-label={`retirer ${a.ligne.nom} de la liste`} onClick={onRetirer}>
-        ✕
-      </button>
-    </div>
+    <LigneACocher
+      etat={a.rentre ? "range" : a.coche ? "dans-le-sac" : "a-prendre"}
+      nom={nomDeLArticle(a)}
+      detail={
+        <>
+          {raison ? <div className="pour">{raison}</div> : null}
+          {refs ? <PhraseDeReference refs={refs} id={a.ligne.id} /> : null}
+        </>
+      }
+      quantite={quantiteDeLArticle(a.ligne)}
+      nomDuRetrait={`retirer ${a.ligne.nom} de la liste`}
+      onClick={onClick}
+      {...(onRetirer ? { onRetirer } : {})}
+    />
   );
 }
 

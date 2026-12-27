@@ -11,6 +11,7 @@ import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { fruitsDeLaSemaine, sousLeurPlancher } from "../model/plancherGardeManger";
+import { sortesDeLaLigne } from "./stock.vue";
 import { aLaMainVisibles, vueDesCourses, type VueCourses } from "./courses.vue";
 
 export interface ListeVivante {
@@ -62,8 +63,10 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
     if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes) return null;
     const depuis = new Date().setHours(0, 0, 0, 0);
     const visibles = aLaMainVisibles(aLaMain, ouvertes, etats, depuis, catalogue.rayons.aliases);
-    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles);
-  }, [catalogue, calc, etats, sous, aLaMain, ouvertes]);
+    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles, (id) =>
+      sortesDeLaLigne(catalogue, journal ?? [], id),
+    );
+  }, [catalogue, calc, etats, sous, aLaMain, ouvertes, journal]);
   if (!vue || !aLaMain || !ouvertes) return null;
   return { vue, aLaMain, ouvertes };
 }

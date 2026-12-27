@@ -8,7 +8,7 @@ import { contexte, rejouer, type Evenement } from "../model/journal";
 import { nomDeLaDenree, retenirLesNoms } from "../model/plancherGardeManger";
 import {
   agressions, baisserPlancher, categories, espaces, fiabilite, gardeManger, lots,
-  enPaquets, lireContenu, sortesDe, texteDuStock, ingredientsConnus, motDuPaquet, perte, PERIME, resteAuPlacard, restesPerimes, vueDeLInventaire, vueDesPlanchers, vueDesPlanchersDenrees, zones,
+  enPaquets, lireContenu, sortesDe, sortesDeLaLigne, texteDuStock, ingredientsConnus, motDuPaquet, perte, PERIME, resteAuPlacard, restesPerimes, vueDeLInventaire, vueDesPlanchers, vueDesPlanchersDenrees, zones,
   conseilDe, eteint, horsDuReleve, vueDuPlan, type LotVue, chercherIngredient, idDuNom, piecesDe, accorder,
 } from "./stock.vue";
 
@@ -1431,6 +1431,22 @@ describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
 
   test("la sorte écrite à la main se repropose", () => {
     expect(sortesDe(catalogue, [entrer({ variete: "linguine" })], "pates").slice(0, 2)).toEqual(["linguine", "étoiles"]);
+  });
+
+  test("T225 — la sorte d'une ligne de courses : aucune, une, trois dont une ancienne, alias", () => {
+    // Sans denrée à sorte au garde-manger, les seules suggestions du catalogue ne disent rien.
+    const nu = { ...catalogue, gardeManger: { ...catalogue.gardeManger, denrees: [] } };
+    expect(sortesDe(nu, [], "pates").length).toBeGreaterThan(0);
+    expect(sortesDeLaLigne(nu, [], "pates")).toEqual([]);
+    expect(sortesDeLaLigne(nu, [entrer({ variete: "linguine" })], "pates")).toEqual(["linguine"]);
+    const trois = [entrer({ variete: "penne" }), entrer({ variete: "fusilli" }), entrer({ variete: "linguine" })];
+    expect(sortesDeLaLigne(nu, trois, "pates")).toEqual(["linguine", "fusilli"]);
+    // Une denrée du garde-manger avec sorte compte aussi.
+    expect(sortesDeLaLigne(catalogue, [], "pates")).toContain("spaghetti");
+    // Les alias comptent : « oignons » est « oignon ».
+    const e = entrer({ ingredient: "oignons", variete: "jaune" });
+    expect(sortesDeLaLigne(nu, [e], "oignon")).toEqual(["jaune"]);
+    expect(sortesDeLaLigne(nu, [entrer({ ingredient: "oignon", variete: "rouge" })], "oignons")).toEqual(["rouge"]);
   });
 
   test("le stock partagé dit l'étagère, la sorte et le compte", () => {

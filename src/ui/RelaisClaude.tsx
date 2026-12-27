@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { jourISO } from "../db";
 import { envoyerLaListe, relever, useClaude } from "../db/boite";
 import { useReferences } from "../db/references";
-import { aAcheterEncore, quantiteDeLArticle, texteDeLaListe } from "../ecrans/courses.vue";
+import { aAcheterEncore, nomDeLArticle, quantiteDeLArticle, texteDeLaListe } from "../ecrans/courses.vue";
 import { useListeDeCourses } from "../ecrans/useListe";
 import { listePourLaBoite, type ListeEnvoyee } from "../model/boite";
 import type { Calcul } from "../model/calcul";
@@ -40,7 +40,7 @@ function Relais({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
     return listePourLaBoite(
       restants.map(({ article: a, rayon }) => ({
         id: a.ligne.id,
-        nom: a.ligne.nom,
+        nom: nomDeLArticle(a),
         quantite: quantiteDeLArticle(a.ligne),
         rayon,
       })),
