@@ -3,7 +3,7 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { ENTETE_CLE } from "../src/api.js";
-import { CLE, type Montee, monter } from "./aide.js";
+import { CLE, cuisine, type Montee, monter } from "./aide.js";
 
 const api = (m: Montee) => ({
   get: (c: string) => request(m.app).get(`/api/boite${c}`).set(ENTETE_CLE, CLE),
@@ -39,6 +39,27 @@ describe("/api/boite", () => {
     const m = await monter();
     expect((await api(m).put("/liste", { ...LISTE, lignes: [{ nom: "" }] })).status).toBe(400);
     expect((await api(m).put("/liste", { ...LISTE, texte: "x".repeat(70_000) })).status).toBe(413);
+  });
+
+  it("la cuisine se dépose, même au-delà de 64 Kio ; la même version n'écrit rien", async () => {
+    const m = await monter();
+    expect((await request(m.app).put("/api/boite/cuisine").send(cuisine("2026-12-23"))).status).toBe(401);
+    const grosse = cuisine("2026-12-23", {
+      stock: Array.from({ length: 400 }, (_, i) => ({ id: `ingredient-${i}`, nom: "x".repeat(100), reste: "y".repeat(80) })),
+    });
+    expect(JSON.stringify(grosse).length).toBeGreaterThan(64 * 1024);
+    const a = await api(m).put("/cuisine", grosse);
+    expect(a.status).toBe(200);
+    m.avancer(60_000);
+    expect((await api(m).put("/cuisine", grosse)).body).toMatchObject({ inchangee: true, envoyeeLe: a.body.envoyeeLe });
+    expect((await api(m).get("/etat")).body.cuisine).toEqual({ version: "c1", envoyeeLe: a.body.envoyeeLe });
+    // Les bornes, et ce qui n'a rien à faire là.
+    expect((await api(m).put("/cuisine", cuisine("demain"))).status).toBe(400);
+    expect((await api(m).put("/cuisine", cuisine("2026-12-23", { prets: [{ nom: "sans ref" }] }))).status).toBe(400);
+    expect((await api(m).put("/cuisine", cuisine("2026-12-23", { version: "c2", stock: [{ id: "a", nom: "a", reste: "1", prix: 3 }] }))).status).toBe(200);
+    expect(m.boite.lu.cuisine!.stock[0]).toEqual({ id: "a", nom: "a", reste: "1" });
+    expect((await api(m).del("")).body).toEqual({ efface: true });
+    expect(m.boite.lu.cuisine).toBeNull();
   });
 
   it("les propositions se relèvent et se traitent une fois", async () => {

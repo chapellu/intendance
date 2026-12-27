@@ -1,0 +1,291 @@
+// T228 — ce que Claude lit de la cuisine, et ce que chaque carte écrira.
+
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import type { LotStock } from "../db/schema";
+import { hydraterStock } from "../db/stock";
+import { cuisinePourLaBoite, type CaseProposee, type Proposition } from "../model/boite";
+import { calculer } from "../model/calcul";
+import { lireCatalogue } from "../model/catalogue";
+import { creerJeu, SAUTE, type Jeu } from "../model/jeu";
+import { contexte, rejouer, type Evenement, type EvtCuisine } from "../model/journal";
+import { proposerCeSoir } from "../model/pause";
+import { retenirLesNoms } from "../model/plancherGardeManger";
+import { PASSE_VIDE } from "../model/questions";
+import type { Catalogue } from "../model/types";
+import {
+  cuisineAEnvoyer,
+  lignesDArticles,
+  lotsFinis,
+  phraseDesRestes,
+  planDeCuisson,
+  planDuMenu,
+  planDuMidiSaute,
+  planDuPlusDe,
+  planDuStock,
+  refDuLot,
+  sorteDite,
+} from "./claude.vue";
+
+const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
+retenirLesNoms(catalogue.plats, catalogue.rayons.noms);
+const LUNDI = new Date(2026, 9, 19, 15, 0, 0);
+const DAHL = "dahl-riz-lentilles-corail-carottes";
+const HACHIS = "hachis-parmentier-50-50";
+
+const entree = (ingredient: string, unites: number): Evenement => ({
+  sorte: "entree", jour: "2026-10-18", saisi: "2026-10-18", maj: 1,
+  lignes: [{ ingredient, unites, parUnite: null, zone: null, etat: "sec" }],
+});
+const cuisson = (plat: string, repas: "dejeuner" | "diner" = "diner", o: Partial<EvtCuisine> = {}): Evenement => ({
+  sorte: "cuisine", jour: "2026-10-19", saisi: "2026-10-19", repas, plat, parts: 2, maj: 2, ...o,
+});
+const lot = (o: Partial<LotStock> = {}): LotStock => ({
+  id: 7, type: "dahl", kind: "reste-plat", qty: null, unite: null, band: "2-repas",
+  espace: "frigo", location: "frigo", born: "2026-10-18", origine: DAHL, maj: 1, ...o,
+}) as LotStock;
+
+function monde(o: { evts?: Evenement[]; stock?: LotStock[]; poses?: [number, "dejeuner" | "diner", string][]; maintenant?: Date } = {}) {
+  const maintenant = o.maintenant ?? LUNDI;
+  const evts = o.evts ?? [];
+  const rejeu = rejouer(catalogue, evts, contexte(catalogue), "2026-10-19");
+  const jeu: Jeu = creerJeu(catalogue, 7, maintenant);
+  hydraterStock(jeu, o.stock ?? []);
+  for (const [j, r, id] of o.poses ?? []) jeu.choix[jeu.creneaux.findIndex((c) => c.jour === j && c.repas === r)] = id;
+  const cuisines = new Set(
+    evts.flatMap((e) => (e.sorte === "cuisine" && !e.horsCreneau && !e.routine ? [`${e.jour}|${e.repas}`] : [])),
+  );
+  return { jeu, rejeu, evts, cuisines, maintenant, calc: calculer(jeu, jeu.choix, [], jeu.parts, cuisines) };
+}
+
+const instantane = (m: ReturnType<typeof monde>, pasCeMidi = false) => {
+  const p = proposerCeSoir({
+    jeu: m.jeu,
+    savoir: { rejeu: m.rejeu, passe: PASSE_VIDE, cuisinesRecemment: new Set(), planchers: [] },
+    recents: new Set(),
+    maintenant: m.maintenant,
+  });
+  return cuisineAEnvoyer({ ...m, cartes: [...p.cartes, ...p.plus], pasCeMidi });
+};
+
+describe("la cuisine envoyée", () => {
+  test("le stock se dit comme à l'écran, avec sa porte", () => {
+    const c = instantane(monde({ evts: [entree("oeufs", 2)] }));
+    const oeufs = c.stock.find((x) => x.id === "oeufs")!;
+    expect(oeufs.reste).toMatch(/^\d+ œufs$/);
+    expect(oeufs.ou).toBe("au frigo");
+    expect(new Set(c.stock.map((x) => x.ou))).toEqual(new Set(c.stock.map((x) => x.ou).filter((o) => /^(au frigo|au congélo|au placard|dans la corbeille)$/.test(o!))));
+  });
+
+  test("un plat prêt porte sa ref, sa place et son jour", () => {
+    const c = instantane(monde({ stock: [lot()] }));
+    expect(c.prets).toMatchObject([{ ref: refDuLot(7), ou: "au frigo", depuis: "2026-10-18" }]);
+  });
+
+  test("le menu : à cuisiner, cuisiné, dehors, libre", () => {
+    const c = instantane(
+      monde({ evts: [cuisson(HACHIS)], poses: [[0, "diner", DAHL], [1, "diner", DAHL], [2, "diner", SAUTE]] }),
+      true,
+    );
+    const de = (jour: string, repas: string) => c.menu.find((x) => x.jour === jour && x.repas === repas);
+    expect(de("2026-10-19", "dejeuner")).toMatchObject({ etat: "dehors" });
+    // Ce qui a été cuisiné, pas ce qui était prévu.
+    expect(de("2026-10-19", "diner")).toMatchObject({ etat: "cuisine", recette: HACHIS });
+    expect(de("2026-10-20", "diner")).toMatchObject({ etat: "a-cuisiner", recette: DAHL, titre: expect.any(String) });
+    expect(de("2026-10-21", "diner")).toMatchObject({ etat: "dehors" });
+    expect(de("2026-10-22", "diner")).toMatchObject({ etat: "libre" });
+  });
+
+  test("les plats : deux manques au plus, les complets d'abord, aucune ration", () => {
+    const { plats } = instantane(monde());
+    expect(plats.length).toBeGreaterThan(5);
+    const manques = plats.map((p) => p.manque.length);
+    expect(Math.max(...manques)).toBeLessThanOrEqual(2);
+    expect(manques).toEqual([...manques].sort((a, b) => a - b));
+    expect(plats.some((p) => p.id === catalogue.creneaux.midiSansReste?.recette)).toBe(false);
+  });
+
+  test("rien n'a bougé : la même version ; un œuf de moins : une autre", () => {
+    const v = (m: ReturnType<typeof monde>) => cuisinePourLaBoite(instantane(m)).version;
+    expect(v(monde({ stock: [lot()] }))).toBe(v(monde({ stock: [lot()] })));
+    expect(v(monde({ evts: [entree("oeufs", 2)] }))).not.toBe(v(monde({ evts: [entree("oeufs", 1)] })));
+  });
+});
+
+describe("ce qui a été dit, et ce qui s'écrit", () => {
+  const r = (ingredient: string, nom: string, nouveau = false) => ({ ingredient, nom, nouveau });
+
+  test("une douzaine d'œufs n'est pas douze boîtes ; le poids acheté reste un poids", () => {
+    const oeufs = { a: { nom: "œufs", quantite: 1, unite: "douzaine" }, r: r("oeufs", "œufs") };
+    const [liste] = lignesDArticles(catalogue, [oeufs], "liste");
+    expect(liste!.aLister.unites).toBeLessThanOrEqual(3);
+    const [achat] = lignesDArticles(catalogue, [oeufs], "stock");
+    const contenu = contexte(catalogue).contenu("oeufs")!.amount;
+    expect(achat!.auStock.unites * (achat!.auStock.parUnite?.amount ?? contenu)).toBe(12);
+    const [farine] = lignesDArticles(catalogue, [{ a: { nom: "farine", quantite: 700, unite: "g" }, r: r("farine", "farine") }], "stock");
+    expect(farine!.compte).toBeNull();
+    expect(farine!.auStock.parUnite).toEqual({ amount: 700, unit: "g" });
+  });
+
+  test("un produit nouveau se compte comme il est dit", () => {
+    const [x] = lignesDArticles(catalogue, [{ a: { nom: "papier toilette", quantite: 2 }, r: r("papier-toilette", "papier toilette", true) }], "liste");
+    expect(x).toMatchObject({ dit: "2", compte: null, nouveau: true, aLister: { unites: 2 } });
+  });
+
+  test("un constat dit l'avant et l'après ; ce qui ne se compte pas le dit", () => {
+    const m = monde({ evts: [entree("oeufs", 2)] });
+    const [oeufs, truc] = planDuStock(catalogue, m.rejeu, [
+      { a: { nom: "œufs", quantite: 3 }, r: r("oeufs", "œufs") },
+      { a: { nom: "truc", quantite: 3, unite: "tranches" }, r: r("truc", "truc", true) },
+    ]);
+    expect(oeufs!.avant).toMatch(/^\d+ œufs$/);
+    expect(oeufs!.apres).toBe("3 œufs");
+    expect(truc).toMatchObject({ avant: "rien", apres: null, correction: null, dit: "3 tranches" });
+  });
+});
+
+test("« plus de » ne retire que ce qui est au stock ; l'absent et l'inconnu se disent", () => {
+  const m = monde();
+  const r = (ingredient: string, nom: string, nouveau = false) => ({ ingredient, nom, nouveau });
+  expect(planDuPlusDe(m.rejeu, [r("riz", "riz"), r("lait", "lait"), r("truc", "truc", true), r("riz", "riz basmati")])).toEqual({
+    retires: ["riz"],
+    absents: ["lait"],
+    inconnus: ["truc"],
+  });
+  expect(planDuPlusDe(monde({ evts: [entree("lait", 2)] }).rejeu, [r("lait", "lait")]).retires).toEqual(["lait"]);
+});
+
+describe("la sorte dite", () => {
+  const spaghetti = (id: string, unites: number, variete: string): Evenement => ({
+    sorte: "entree", jour: "2026-10-18", saisi: "2026-10-18", maj: 1,
+    lignes: [{ ingredient: id, unites, parUnite: null, zone: null, etat: "sec", variete }],
+  });
+
+  test("se lit dans le nom, la plus précise d'abord", () => {
+    const sortes = catalogue.rayons.sortes!["pates"]!;
+    expect(sorteDite(sortes, "spaghetti")).toBe("spaghetti");
+    expect(sorteDite(["complètes", "spaghetti complètes"], "des spaghettis complètes")).toBe("spaghetti complètes");
+    expect(sorteDite(sortes, "pâtes")).toBeUndefined();
+  });
+
+  test("elle part avec le stock, se corrige seule, et rentre avec l'achat", () => {
+    const m = monde({ evts: [spaghetti("pates", 3, "spaghetti"), spaghetti("pates", 1, "penne")] });
+    const noms = instantane(m).stock.filter((x) => x.id === "pates").map((x) => x.nom);
+    expect(noms).toEqual(expect.arrayContaining(["pâtes (penne)", "pâtes (spaghetti)"]));
+    const r = { ingredient: "pates", nom: "spaghetti", nouveau: false, variete: "spaghetti" };
+    const [l] = planDuStock(catalogue, m.rejeu, [{ a: { nom: "spaghetti", quantite: 2, unite: "paquets" }, r }]);
+    expect(l).toMatchObject({ nom: "pâtes (spaghetti)", variete: "spaghetti", correction: { sorte: "unites", n: 2 } });
+    // Trois rentrés, un du relevé d'amorce ; les penne ne comptent pas.
+    expect(l!.avant).toBe("4 paquets · ≈ 500 g");
+    expect(lignesDArticles(catalogue, [{ a: { nom: "spaghetti", quantite: 1 }, r }], "stock")[0]!.auStock.variete).toBe("spaghetti");
+  });
+
+  test("« deux paquets de pâtes » devant deux sortes les compte ensemble", () => {
+    const m = monde({ evts: [spaghetti("pates", 3, "spaghetti"), spaghetti("pates", 1, "penne")] });
+    const [l] = planDuStock(catalogue, m.rejeu, [
+      { a: { nom: "pâtes", quantite: 2, unite: "paquets" }, r: { ingredient: "pates", nom: "pâtes", nouveau: false } },
+    ]);
+    expect(l!.variete).toBeUndefined();
+  });
+});
+
+describe("le menu proposé", () => {
+  const poser = (jour: string, repas: "dejeuner" | "diner", recette: string): CaseProposee => ({ jour, repas, geste: "poser", recette });
+
+  test("dit ce qu'il remplace, et ce qu'il ne touchera pas", () => {
+    const m = monde({ evts: [cuisson(HACHIS)], poses: [[1, "diner", HACHIS]] });
+    const l = planDuMenu(m.jeu, m.cuisines, [
+      poser("2026-10-19", "diner", DAHL),
+      poser("2026-10-20", "diner", DAHL),
+      poser("2026-10-20", "dejeuner", "une-recette-inventee"),
+      poser("2027-01-01", "diner", DAHL),
+      { jour: "2026-10-21", repas: "diner", geste: "dehors" },
+    ], "2026-10-19");
+    expect(l.map((x) => x.refus)).toEqual(["déjà cuisiné", null, "recette inconnue ici", "hors de la semaine", null]);
+    expect(l[1]).toMatchObject({ quand: "demain soir", remplace: catalogue.plats.find((p) => p.id === HACHIS)!.titre });
+    expect(l[4]!.quoi).toBe("personne à la maison");
+  });
+
+  test("pas ce midi : le plat posé s'enlève, un midi déjà cuisiné ne bouge pas", () => {
+    const pose = monde({ poses: [[0, "dejeuner", HACHIS]] });
+    expect(planDuMidiSaute(pose.jeu, pose.cuisines, "2026-10-19")).toMatchObject({ deja: false, remplace: expect.stringContaining("achis") });
+    const cuit = monde({ evts: [cuisson(HACHIS, "dejeuner")] });
+    expect(planDuMidiSaute(cuit.jeu, cuit.cuisines, "2026-10-19").deja).toBe(true);
+  });
+});
+
+test("un reste fini se retrouve par sa ref ET son nom", () => {
+  const nom = instantane(monde({ stock: [lot()] })).prets[0]!.nom;
+  expect(lotsFinis([lot()], [{ ref: "lot-7", nom }])).toEqual([{ nom, id: 7 }]);
+  expect(lotsFinis([lot({ type: "bolognaise" })], [{ ref: "lot-7", nom }])).toEqual([{ nom, id: null }]);
+  expect(lotsFinis([], [{ ref: "lot-7", nom }])).toEqual([{ nom, id: null }]);
+});
+
+describe("une cuisson dite", () => {
+  type Dite = Extract<Proposition, { type: "cuisson" }>;
+  const dite = (o: Partial<Dite> = {}): Dite => ({
+    id: "p", type: "cuisson", plat: "dahl", recette: DAHL, jour: "2026-10-19", par: "Claude",
+    creeeLe: new Date(2026, 9, 19, 20, 0).getTime(), ...o,
+  });
+
+  test("le repas : celui qui est dit, celui où le plat est posé, sinon l'heure", () => {
+    const repas = (p: Dite, m = monde()) => planDeCuisson(p, m)!.repas;
+    expect(repas(dite({ repas: "dejeuner" }))).toBe("dejeuner");
+    expect(repas(dite(), monde({ poses: [[0, "dejeuner", DAHL]] }))).toBe("dejeuner");
+    expect(repas(dite({ creeeLe: new Date(2026, 9, 19, 13, 0).getTime() }))).toBe("dejeuner");
+    expect(repas(dite())).toBe("diner");
+    // Dit lundi à 13 h, d'hier : sans repas, c'était le dîner.
+    expect(repas(dite({ jour: "2026-10-18", creeeLe: new Date(2026, 9, 19, 13, 0).getTime() }))).toBe("diner");
+  });
+
+  test("sur son créneau, les parts et le midi mis de côté sont ceux du menu", () => {
+    const m = monde({ poses: [[0, "diner", DAHL]] });
+    const i = m.jeu.choix.indexOf(DAHL);
+    m.jeu.parts[i] = 6;
+    m.jeu.midi![i] = 3;
+    expect(planDeCuisson(dite(), m)!.pour("propose")).toMatchObject({ parts: 6, midi: 3, horsCreneau: false, sortie: "suivie" });
+    // Des parts dites remplacent le calcul, midi compris.
+    expect(planDeCuisson(dite({ parts: 2 }), m)!.pour("propose")).toMatchObject({ parts: 2, midi: 0 });
+  });
+
+  test("un autre plat est prévu : la cuisson se note à côté, et le prévu reste", () => {
+    const p = planDeCuisson(dite(), monde({ poses: [[0, "diner", HACHIS]] }))!;
+    expect(p.horsCreneau).toBe(true);
+    expect(p.resteAuMenu).toBe(catalogue.plats.find((x) => x.id === HACHIS)!.titre);
+    expect(planDeCuisson(dite({ repas: "gouter" }), monde())!.horsCreneau).toBe(true);
+  });
+
+  test("déjà notée, elle ne se note pas deux fois ; la ration d'office ne compte pas", () => {
+    expect(planDeCuisson(dite(), monde({ evts: [cuisson(DAHL)] }))!.deja).toBe(true);
+    expect(planDeCuisson(dite({ repas: "dejeuner" }), monde({ evts: [cuisson(DAHL)] }))!.deja).toBe(false);
+    expect(planDeCuisson(dite({ repas: "dejeuner" }), monde({ evts: [cuisson(DAHL, "dejeuner", { routine: true })] }))!.deja).toBe(false);
+  });
+
+  test("une recette que l'app n'a pas ne donne pas de plan", () => {
+    expect(planDeCuisson(dite({ recette: "inventee" }), monde())).toBeNull();
+    const { recette: _, ...sansRecette } = dite();
+    expect(planDeCuisson(sansRecette, monde())).toBeNull();
+  });
+
+  test("le reste : proposé, au frigo, au congélo, ou rien", () => {
+    const p = planDeCuisson(dite({ parts: 2 }), monde())!;
+    expect(p.lots.length).toBeGreaterThan(0);
+    expect(p.pour("frigo").rangement!.every((r) => r.location === "frigo")).toBe(true);
+    expect(p.pour("congelo").rangement!.every((r) => r.location === "congelo")).toBe(true);
+    expect(p.pour("rien")).toMatchObject({ rienGarde: true, rangement: [], sortie: "autre" });
+    expect(phraseDesRestes(p, "frigo")).toMatch(/^Le reste : \d+ \S+ au frigo\.$/);
+    expect(phraseDesRestes(p, "rien")).toBe("Rien de gardé.");
+  });
+
+  test("les remplacements : ceux de la recette comptent, les autres se disent", () => {
+    const plat = catalogue.plats.find((x) => x.role === "plat" && x.ingredients.some((i) => i.remplacants?.length))!;
+    const ing = plat.ingredients.find((i) => i.remplacants?.length)!;
+    const par = ing.remplacants![0]!;
+    const p = planDeCuisson(
+      dite({ recette: plat.id, remplacements: [{ de: ing.nom, par: par.nom }, { de: ing.nom, par: "du kryptonite" }] }),
+      monde(),
+    )!;
+    expect(p.remplacements).toEqual({ [ing.ref]: par.id });
+    expect(p.ignores).toEqual([`du kryptonite au lieu de ${ing.nom}`]);
+  });
+});

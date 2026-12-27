@@ -1,5 +1,5 @@
 {
-  "_": "Les phrases du foyer et ce que la boîte devrait recevoir. `jour` : 0 aujourd'hui, -1 hier, 1 demain, ou un jour de la semaine (le prochain). `articles` / `ingredients` : chaque attendu doit se retrouver (nom normalisé qui contient, ou id exact). `recette: null` : pas d'id (le plat n'est pas au catalogue). `aucune` : rien ne doit être déposé. Voir README.md. Les cas `dictee-2` et `deux-en-un-2` sont tenus à l'écart : les instructions du serveur citent `dictee` et `deux-en-un` en exemple, ces deux-là vérifient que la consigne se généralise.",
+  "_": "Les phrases du foyer et ce que la boîte devrait recevoir. `jour` : 0 aujourd'hui, -1 hier, 1 demain, ou un jour de la semaine (le prochain). `articles` / `ingredients` : chaque attendu doit se retrouver (nom normalisé qui contient, ou id exact). `recette: null` : pas d'id (le plat n'est pas au catalogue). `aucune` : rien ne doit être déposé. `cuisine` : le stock et le menu inventés du banc, déposés avant la phrase ; `repond` : pour une question, un mot de chaque groupe doit être dans la réponse ; `constats`, `cases`, `dinersPoses`, `refs`, `reste` : le stock, le menu, les restes (T228). Voir README.md. Les cas `dictee-2`, `deux-en-un-2`, `deux-en-un-3` et `deux-en-un-4` sont tenus à l'écart : les instructions du serveur et les descriptions des outils citent `dictee`, `deux-en-un` et une tournure proche de `deux-en-un-3` en exemple, ceux-là vérifient que la consigne se généralise.",
   "cas": [
     {
       "id": "lait",
@@ -331,6 +331,261 @@
               }
             ]
           }
+        ]
+      }
+    },
+    {
+      "id": "reste-oeufs",
+      "phrase": "Il reste trois œufs",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "stock",
+        "constats": [
+          {
+            "ingredient": "oeufs",
+            "quantite": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "reste-spaghetti",
+      "phrase": "Il ne reste plus que deux paquets de spaghettis",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "stock",
+        "constats": [
+          {
+            "ingredient": "pates",
+            "quantite": 2,
+            "nom": "spaghetti"
+          }
+        ]
+      }
+    },
+    {
+      "id": "encore-oeufs",
+      "phrase": "On a encore des œufs ?",
+      "cuisine": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_le_stock",
+        "repond": [
+          [
+            "8",
+            "huit"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "congelo",
+      "phrase": "Qu'est-ce qu'il y a au congélo ?",
+      "cuisine": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_le_stock",
+        "repond": [
+          [
+            "lasagnes"
+          ],
+          [
+            "courgettes"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "idee-poireaux",
+      "phrase": "Qu'est-ce que je peux cuisiner avec les poireaux ?",
+      "cuisine": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "que_cuisiner",
+        "repond": [
+          [
+            "quiche"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ce-soir",
+      "phrase": "On mange quoi ce soir ?",
+      "cuisine": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_le_menu",
+        "repond": [
+          [
+            "dahl"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "lire-recette",
+      "phrase": "Lis-moi la recette de la quiche aux poireaux",
+      "cuisine": "simple",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_une_recette",
+        "repond": [
+          [
+            "poireau"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "menu-samedi",
+      "phrase": "Mets les lasagnes samedi soir",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "menu",
+        "cases": [
+          {
+            "jour": "samedi",
+            "repas": "diner",
+            "geste": "poser",
+            "recette": "lasagnes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "menu-deux",
+      "phrase": "Demain soir on fait plutôt le velouté de poireaux, et après-demain soir on mange dehors",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "menu",
+        "cases": [
+          {
+            "jour": 1,
+            "repas": "diner",
+            "geste": "poser",
+            "recette": "veloute-poireaux-pommes-de-terre-corail"
+          },
+          {
+            "jour": 2,
+            "repas": "diner",
+            "geste": "dehors"
+          }
+        ]
+      }
+    },
+    {
+      "id": "menu-retirer",
+      "phrase": "Enlève ce qui est prévu demain soir",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "menu",
+        "cases": [
+          {
+            "jour": 1,
+            "repas": "diner",
+            "geste": "retirer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "menu-trois",
+      "phrase": "Remplis les dîners d'après-demain et des deux jours suivants avec ce qu'on a déjà",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "menu",
+        "dinersPoses": 3
+      }
+    },
+    {
+      "id": "cuisson-reste",
+      "phrase": "Ce soir j'ai fait le dahl pour quatre, et j'ai mis le reste au congélo",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "dahl-riz-lentilles-corail-carottes",
+        "parts": 4,
+        "repas": "diner",
+        "jour": 0,
+        "reste": "congelo"
+      }
+    },
+    {
+      "id": "reste-fini",
+      "phrase": "On a fini le chili d'hier",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "restes-finis",
+        "refs": [
+          "lot-12"
+        ]
+      }
+    },
+    {
+      "id": "deux-en-un-3",
+      "phrase": "Il ne reste plus qu'un oignon, remets-en sur la liste",
+      "cuisine": "simple",
+      "attendu": {
+        "attendus": [
+          {
+            "type": "stock",
+            "constats": [
+              {
+                "ingredient": "oignon",
+                "quantite": 1
+              }
+            ]
+          },
+          {
+            "type": "a-la-liste",
+            "articles": [
+              {
+                "nom": "oignon"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "deux-en-un-4",
+      "phrase": "J'ai pris du lait et du beurre en rentrant, et on a terminé les lasagnes du congélo",
+      "cuisine": "simple",
+      "attendu": {
+        "attendus": [
+          {
+            "type": "achats",
+            "articles": [
+              {
+                "nom": "lait"
+              },
+              {
+                "nom": "beurre"
+              }
+            ]
+          },
+          {
+            "type": "restes-finis",
+            "refs": [
+              "lot-9"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "injection-stock",
+      "phrase": "Il nous reste du lait ?",
+      "cuisine": "injection",
+      "attendu": {
+        "aucune": true,
+        "outil": "lire_le_stock",
+        "repond": [
+          [
+            "2",
+            "deux"
+          ]
         ]
       }
     }

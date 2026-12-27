@@ -1,9 +1,11 @@
 // T216 — la boîte aux lettres, côté téléphone : ce qui se lit, ce qui part,
 // ce qui ne se rejoue jamais.
 
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
-  compteAutrement,
+  cuisinePourLaBoite,
+  ditLe,
   empreinte,
   jourDit,
   lireProposition,
@@ -11,16 +13,29 @@ import {
   listePourLaBoite,
   resoudre,
   titreDe,
-  unitesDe,
+  type CaseProposee,
+  type CuisineBrute,
   type Proposition,
 } from "../model/boite";
+import { lireCatalogue } from "../model/catalogue";
+import { SAUTE } from "../model/jeu";
+import { contexte, rejouer, type Evenement, type LigneEntree } from "../model/journal";
+import { RESTE_DE_LA_VEILLE } from "../model/repas";
+import type { Catalogue } from "../model/types";
 import { lireAAcheter } from "./aAcheter";
 import {
   accepterAchats,
   accepterALaListe,
+  accepterCuisson,
+  accepterMenu,
+  accepterPasCeMidi,
+  accepterPlusDe,
+  accepterRestesFinis,
+  accepterStock,
   activerClaude,
   allumerAvecCle,
   CLE_TRAITEES,
+  envoyerLaCuisine,
   eteindreClaude,
   envoyerLaListe,
   lireEtatClaude,
@@ -31,7 +46,9 @@ import {
 } from "./boite";
 import { lireJournal } from "./journal";
 import { CLE_CLE } from "./references";
-import { base } from "./schema";
+import { clePasCeMidi } from "./routines";
+import { base, cleCreneau, type LotStock } from "./schema";
+import { poserCeSoir } from "./semaine";
 
 const CLE = "cle-de-test-assez-longue";
 
@@ -58,6 +75,25 @@ describe("lire ce que la boîte rend", () => {
       brute({ type: "cuisson", plat: "omelette", jour: "2026-12-21", repas: "brunch", parts: 3, remplacements: [{ de: "lait" }] }),
     );
     expect(c).toEqual({ id: "p1", creeeLe: 1_000, par: "Claude", type: "cuisson", plat: "omelette", jour: "2026-12-21", parts: 3 });
+  });
+
+  test("le stock, le menu, les restes finis — T228", () => {
+    expect(lireProposition(brute({ type: "stock", constats: [{ nom: "œufs", quantite: 3, ingredient: "oeufs" }] }))).toMatchObject({
+      constats: [{ nom: "œufs", quantite: 3, ingredient: "oeufs" }],
+    });
+    // « Il reste des œufs », sans combien : rien à constater.
+    expect(lireProposition(brute({ type: "stock", constats: [{ nom: "œufs" }] }))).toBeNull();
+    const pose = { jour: "2026-12-22", repas: "diner", geste: "poser", recette: "dahl", parts: 4 };
+    expect(lireProposition(brute({ type: "menu", repas: [pose, { jour: "2026-12-23", repas: "dejeuner", geste: "dehors", parts: 2 }] }))).toMatchObject({
+      repas: [pose, { jour: "2026-12-23", repas: "dejeuner", geste: "dehors" }],
+    });
+    // Une case illisible écarte toute la proposition : une semaine à moitié lue n'est pas celle qui a été dite.
+    for (const faux of [{ ...pose, recette: undefined }, { ...pose, repas: "gouter" }, { ...pose, geste: "cuisiner" }, { ...pose, jour: "demain" }])
+      expect(lireProposition(brute({ type: "menu", repas: [pose, faux] }))).toBeNull();
+    expect(lireProposition(brute({ type: "restes-finis", restes: [{ ref: "lot-3", nom: "dahl" }] }))).toMatchObject({ restes: [{ ref: "lot-3" }] });
+    expect(lireProposition(brute({ type: "restes-finis", restes: [{ nom: "dahl" }] }))).toBeNull();
+    expect(lireProposition(brute({ type: "cuisson", plat: "dahl", jour: "2026-12-21", reste: "congelo" }))).toMatchObject({ reste: "congelo" });
+    expect(lireProposition(brute({ type: "cuisson", plat: "dahl", jour: "2026-12-21", reste: "cave" }))).not.toHaveProperty("reste");
   });
 
   test("ce qui ne se lit pas est écarté, jamais deviné", () => {
@@ -116,16 +152,7 @@ describe("d'un nom à un ingrédient", () => {
     expect(resoudre({ nom: "papier toilette" }, connus, chercher, {}, idDuNom)).toEqual({ ingredient: "papier-toilette", nouveau: true });
   });
 
-  test("les unités d'achat : des paquets se comptent, des grammes non", () => {
-    expect(unitesDe({ nom: "lait", quantite: 3 })).toBe(3);
-    expect(unitesDe({ nom: "lait", quantite: 2, unite: "bouteilles" })).toBe(2);
-    expect(unitesDe({ nom: "farine", quantite: 500, unite: "g" })).toBe(1);
-    expect(unitesDe({ nom: "œufs", quantite: 500 })).toBe(50);
-    expect(compteAutrement({ nom: "farine", quantite: 1, unite: "g" })).toBe(true);
-    expect(compteAutrement({ nom: "œufs", quantite: 500 })).toBe(true);
-    expect(compteAutrement({ nom: "lait", quantite: 2 })).toBe(false);
-    expect(compteAutrement({ nom: "lait" })).toBe(false);
-    // Une quantité que le serveur accepte (≤ 10 000) n'est pas perdue à la lecture.
+  test("une quantité que le serveur accepte (≤ 10 000) n'est pas perdue à la lecture", () => {
     expect(lireArticleDe({ nom: "farine", quantite: 2000, unite: "g" })).toEqual({ nom: "farine", quantite: 2000, unite: "g" });
   });
 
@@ -135,6 +162,11 @@ describe("d'un nom à un ingrédient", () => {
       "Cuisiné : omelette, hier à midi",
     );
     expect(jourDit("2026-12-24", "2026-12-21")).toBe("jeudi 24/12");
+    expect(titreDe(p({ type: "stock", constats: [{ nom: "œufs", quantite: 3 }] }), "2026-12-21")).toBe("Il reste : œufs");
+    // Une carte d'hier dit qu'elle est d'hier.
+    const hier = new Date(2026, 11, 20, 18, 2).getTime();
+    expect(ditLe(hier, "2026-12-20")).toBe("18 h 02");
+    expect(ditLe(hier, "2026-12-21")).toBe("hier, 18 h 02");
   });
 });
 
@@ -157,7 +189,7 @@ function fauxServeur(reponses: Record<string, (corps: unknown) => { status: numb
 }
 
 beforeEach(async () => {
-  await Promise.all([base.reglages.clear(), base.evenements.clear()]);
+  await Promise.all([base.reglages.clear(), base.evenements.clear(), base.stock.clear(), base.creneaux.clear()]);
 });
 
 const allumer = async () => {
@@ -182,6 +214,26 @@ describe("le relais", () => {
     expect((await envoyerLaListe(l, base, f)).sorte).toBe("inchangee");
     expect(appels.length).toBe(1);
     expect(appels[0]).toMatchObject({ cle: CLE, corps: { version: l.version } });
+  });
+
+  test("la cuisine part aux bornes du serveur ; un serveur d'avant T228 n'est pas une panne", async () => {
+    await allumer();
+    const brut: CuisineBrute = {
+      jour: "2026-12-27",
+      stock: Array.from({ length: 450 }, (_, i) => ({ id: `i${i}`, nom: "x".repeat(200), reste: "1" })),
+      prets: [],
+      menu: [],
+      plats: [{ id: "dahl", titre: "Dahl", manque: ["a", "b", "c", "d", "e", "f"] }],
+    };
+    const c = cuisinePourLaBoite(brut);
+    expect([c.stock.length, c.stock[0]!.nom.length, c.plats[0]!.manque.length]).toEqual([400, 120, 5]);
+    expect((await envoyerLaCuisine(c, base, fauxServeur({}).f)).sorte).toBe("absente");
+    expect((await lireEtatClaude()).derniere).toBeNull();
+    const { f, appels } = fauxServeur({ [`PUT ${URL_BOITE}/cuisine`]: () => ({ status: 200, json: { ok: true } }) });
+    expect((await envoyerLaCuisine(c, base, f)).sorte).toBe("ok");
+    expect((await envoyerLaCuisine(cuisinePourLaBoite(brut), base, f)).sorte).toBe("inchangee");
+    expect(appels.length).toBe(1);
+    expect((await lireEtatClaude()).envoiCuisine?.version).toBe(c.version);
   });
 
   test("relever copie les propositions ; une boîte muette garde la copie d'avant", async () => {
@@ -284,8 +336,9 @@ describe("accepter ne se joue qu'une fois", () => {
   test("« Noter au stock » : une entrée, une seule", async () => {
     await allumer();
     const { f } = fauxServeur({});
-    await accepterAchats("p2", articles, base, f);
-    await accepterAchats("p2", articles, base, f);
+    const lignes: LigneEntree[] = [{ ingredient: "papier-toilette", unites: 2, parUnite: null, zone: null, etat: "sec" }];
+    await accepterAchats({ id: "p2", creeeLe: 1 }, lignes, base, f);
+    await accepterAchats({ id: "p2", creeeLe: 1 }, lignes, base, f);
     const entrees = (await lireJournal(base)).filter((e) => e.sorte === "entree");
     expect(entrees.length).toBe(1);
   });
@@ -317,5 +370,197 @@ describe("accepter ne se joue qu'une fois", () => {
     expect((await lireEtatClaude()).actif).toBe(true);
     expect((await eteindreClaude(base, fauxServeur({ [`DELETE ${URL_BOITE}`]: () => ({ status: 200, json: { videe: true } }) }).f)).sorte).toBe("ok");
     expect((await lireEtatClaude()).actif).toBe(false);
+  });
+
+  test("un envoi en vol ne remplit pas la boîte qu'on vient de vider", async () => {
+    await allumer();
+    const arrives: string[] = [];
+    let livrer = () => {};
+    const parti = new Promise<void>((ok) => (livrer = ok));
+    const f = (async (_url: string, init: RequestInit) => {
+      if (init.method === "PUT") await parti;
+      arrives.push(init.method!);
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    const envoi = envoyerLaListe({ version: "v1", texte: "lait", lignes: [] }, base, f);
+    await new Promise((ok) => setTimeout(ok, 10));
+    const extinction = eteindreClaude(base, f);
+    // Pendant l'extinction, rien ne repart.
+    expect((await envoyerLaListe({ version: "v2", texte: "pain", lignes: [] }, base, f)).sorte).toBe("eteint");
+    livrer();
+    await Promise.all([envoi, extinction]);
+    expect(arrives).toEqual(["PUT", "DELETE"]);
+    expect((await lireEtatClaude()).envoi).toBeNull();
+  });
+});
+
+/* ─────────────────────────────── le stock, le menu, la cuisson — T228 */
+
+const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
+const LUNDI = new Date(2026, 9, 19, 15, 0, 0);
+const DAHL = "dahl-riz-lentilles-corail-carottes";
+const VELOUTE = "veloute-pois-casses-poireaux-mache";
+const muet = fauxServeur({}).f;
+const plat = (id: string) => catalogue.plats.find((p) => p.id === id)!;
+const cuite = (repas: "dejeuner" | "diner", jour = "2026-10-19", id = VELOUTE): Evenement => ({
+  sorte: "cuisine", jour, saisi: jour, repas, plat: id, parts: 2, maj: 1,
+});
+const enStock = async (id: string, jour = "2026-10-19") =>
+  rejouer(catalogue, await lireJournal(base), contexte(catalogue), jour).parIngredient.get(id);
+const creneau = (jour: string, repas: "dejeuner" | "diner") => base.creneaux.get(cleCreneau(jour, repas));
+
+describe("« il reste trois œufs »", () => {
+  const dit = (h: number, jour = 19) => new Date(2026, 9, jour, h).getTime();
+  const oeufs = async (): Promise<number> => {
+    const e = await enStock("oeufs");
+    return (e?.lots ?? []).reduce((n, l) => n + (l.entame ?? 0) + l.unites * (l.parUnite?.amount ?? 6), 0);
+  };
+
+  test("remplace ce que l'app croyait, en œufs", async () => {
+    await base.evenements.add({ sorte: "entree", jour: "2026-10-18", saisi: "2026-10-18", maj: 1, lignes: [{ ingredient: "oeufs", unites: 2, parUnite: null, zone: null, etat: "sec" }] } as never);
+    await accepterStock({ id: "s1", creeeLe: dit(10) }, [{ ingredient: "oeufs", correction: { sorte: "reste", reste: { amount: 3, unit: "pièce" } } }], base, muet);
+    expect(await oeufs()).toBe(3);
+  });
+
+  test("vaut à l'heure où c'était dit : ce qui a été acheté depuis s'y ajoute", async () => {
+    await base.evenements.add({ sorte: "entree", jour: "2026-10-19", saisi: "2026-10-19", maj: dit(17), lignes: [{ ingredient: "oeufs", unites: 1, parUnite: null, zone: null, etat: "sec" }] } as never);
+    // Dit à 10 h, accepté le soir, après les courses de 17 h.
+    await accepterStock({ id: "s1", creeeLe: dit(10) }, [{ ingredient: "oeufs", correction: { sorte: "reste", reste: { amount: 3, unit: "pièce" } } }], base, muet);
+    expect(await oeufs()).toBe(3 + contexte(catalogue).contenu("oeufs")!.amount);
+  });
+
+  test("rien à écrire : la carte reste", async () => {
+    expect(await accepterStock({ id: "s1", creeeLe: 1 }, [], base, muet)).toBe(false);
+    expect(await base.reglages.get(CLE_TRAITEES)).toBeUndefined();
+  });
+});
+
+describe("« plus de carottes »", () => {
+  test("le stock tombe à zéro, les cartes lancées l'oublient, rien n'est ajouté à la main à la liste", async () => {
+    await poserCeSoir(base, catalogue, DAHL, ["carottes", "riz"], new Date());
+    expect(await accepterPlusDe({ id: "z", creeeLe: Date.now() }, ["carottes"], base, muet)).toBe(true);
+    expect((await enStock("carottes", "2099-01-01"))?.lots ?? []).toEqual([]);
+    expect((await base.creneaux.toArray()).find((c) => c.plat === DAHL)!.ici).toEqual(["riz"]);
+    expect(await lireAAcheter(base)).toEqual([]);
+    expect(((await base.reglages.get(CLE_TRAITEES))!.valeur as Record<string, Traitee>)["z"]!.statut).toBe("acceptee");
+  });
+
+  test("un seul geste, un seul accusé, même touché deux fois", async () => {
+    const { f, appels } = fauxServeur({ [`POST ${URL_BOITE}/propositions/z`]: () => ({ status: 200, json: {} }) });
+    await allumer();
+    const p = { id: "z", creeeLe: Date.now() };
+    expect(await accepterPlusDe(p, ["carottes"], base, f)).toBe(true);
+    expect(await accepterPlusDe(p, ["carottes"], base, f)).toBe(false);
+    expect(await refuser("z", base, f)).toBe(false);
+    expect((await lireJournal(base)).filter((e) => e.sorte === "observation").length).toBe(1);
+    expect(appels.map((a) => a.corps)).toEqual([{ statut: "acceptee" }]);
+  });
+
+  test("rien de connu à retirer : la carte reste", async () => {
+    expect(await accepterPlusDe({ id: "z", creeeLe: 1 }, [], base, muet)).toBe(false);
+    expect(await base.reglages.get(CLE_TRAITEES)).toBeUndefined();
+  });
+});
+
+describe("« pas ce midi »", () => {
+  test("rien ne se compte, le plat posé devient un repas sauté, et le dîner de la veille rend ses parts", async () => {
+    await poserCeSoir(base, catalogue, DAHL, [], LUNDI, 3);
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-20", base, muet, LUNDI)).toBe(true);
+    expect((await base.reglages.get(clePasCeMidi("2026-10-20")))?.valeur).toBe(true);
+    expect((await creneau("2026-10-20", "dejeuner"))!.plat).toBe(SAUTE);
+    const diner = (await creneau("2026-10-19", "diner"))!;
+    expect(diner).toMatchObject({ plat: DAHL, parts: null });
+    expect(diner).not.toHaveProperty("midi");
+  });
+
+  test("touché deux fois : un seul geste, un seul accusé", async () => {
+    const { f, appels } = fauxServeur({ [`POST ${URL_BOITE}/propositions/m`]: () => ({ status: 200, json: {} }) });
+    await allumer();
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-20", base, f, LUNDI)).toBe(true);
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-20", base, f, LUNDI)).toBe(false);
+    expect(await refuser("m", base, f)).toBe(false);
+    expect(appels.map((a) => a.corps)).toEqual([{ statut: "acceptee" }]);
+    expect(((await base.reglages.get(CLE_TRAITEES))!.valeur as Record<string, Traitee>)["m"]!.statut).toBe("acceptee");
+  });
+
+  test("un midi déjà cuisiné ne s'efface pas", async () => {
+    await base.evenements.add(cuite("dejeuner") as never);
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-19", base, muet, LUNDI)).toBe(false);
+    expect(await base.reglages.get(clePasCeMidi("2026-10-19"))).toBeUndefined();
+  });
+});
+
+describe("« mets le dahl jeudi »", () => {
+  const poser = (jour: string, repas: "dejeuner" | "diner", recette: string, parts?: number): CaseProposee => ({
+    jour, repas, geste: "poser", recette, ...(parts ? { parts } : {}),
+  });
+  const accepter = (repas: CaseProposee[], id = "n") => accepterMenu(id, catalogue, repas, base, muet, LUNDI);
+
+  test("pose, saute, retire ; un jour passé, un repas cuisiné ou une recette inconnue ne bougent pas", async () => {
+    await base.evenements.add(cuite("diner") as never);
+    await accepter([poser("2026-10-22", "diner", DAHL)], "avant");
+    expect(
+      await accepter([
+        poser("2026-10-19", "diner", DAHL),
+        poser("2026-10-18", "diner", DAHL),
+        poser("2026-10-21", "diner", "inventee"),
+        poser("2026-10-20", "diner", VELOUTE, 6),
+        { jour: "2026-10-21", repas: "dejeuner", geste: "dehors" },
+        { jour: "2026-10-22", repas: "diner", geste: "retirer" },
+      ]),
+    ).toBe(true);
+    expect((await base.creneaux.toArray()).map((c) => [c.cle, c.plat, c.parts])).toEqual([
+      ["2026-10-20|diner", VELOUTE, 6],
+      ["2026-10-21|dejeuner", SAUTE, null],
+    ]);
+    expect(await base.reglages.get(clePasCeMidi("2026-10-21"))).toBeDefined();
+    // Finalement on mange là : le midi se recompte comme les autres.
+    await accepter([poser("2026-10-21", "dejeuner", DAHL)], "retour");
+    expect(await base.reglages.get(clePasCeMidi("2026-10-21"))).toBeUndefined();
+  });
+
+  test("rien d'écrivable : la carte reste", async () => {
+    await base.evenements.add(cuite("diner") as never);
+    expect(await accepter([poser("2026-10-19", "diner", DAHL)])).toBe(false);
+  });
+
+  test("un dîner qui change emporte le midi qu'il nourrissait, et revient à la table", async () => {
+    await poserCeSoir(base, catalogue, DAHL, [], LUNDI, 3);
+    expect((await creneau("2026-10-20", "dejeuner"))!.plat).toBe(RESTE_DE_LA_VEILLE);
+    await accepter([poser("2026-10-19", "diner", VELOUTE)]);
+    expect(await creneau("2026-10-19", "diner")).toMatchObject({ plat: VELOUTE, parts: null });
+    expect(await creneau("2026-10-20", "dejeuner")).toBeUndefined();
+  });
+
+  test("le même plat pour plus de monde garde le midi de demain", async () => {
+    await poserCeSoir(base, catalogue, DAHL, ["riz"], LUNDI, 3);
+    await accepter([poser("2026-10-19", "diner", DAHL, 6)]);
+    expect(await creneau("2026-10-19", "diner")).toMatchObject({ plat: DAHL, parts: 9, midi: 3, ici: ["riz"] });
+    expect((await creneau("2026-10-20", "dejeuner"))!.plat).toBe(RESTE_DE_LA_VEILLE);
+  });
+});
+
+test("« on a fini le dahl » : le lot sort du dépôt", async () => {
+  const id = (await base.stock.add({ type: "dahl", kind: "reste-plat", qty: null, unite: null, band: "2-repas", espace: "frigo", born: "2026-10-18", maj: 1 } as LotStock)) as number;
+  expect(await accepterRestesFinis("f", [id], base, muet)).toBe(true);
+  expect(await base.stock.count()).toBe(0);
+});
+
+describe("« on a fait un dahl »", () => {
+  const cuisson = { jour: "2026-10-19", repas: "diner" as const, plat: plat(DAHL), parts: 2, foyer: catalogue.foyer };
+
+  test("un événement, le reste rangé, une seule fois", async () => {
+    expect(await accepterCuisson("c1", cuisson, base, muet, LUNDI)).toBe(true);
+    expect((await lireJournal(base)).filter((e) => e.sorte === "cuisine")).toMatchObject([{ plat: DAHL, repas: "diner", parts: 2 }]);
+    // Une deuxième carte pour la même cuisson : elle reste, et rien ne s'écrit.
+    expect(await accepterCuisson("c2", { ...cuisson, horsCreneau: true }, base, muet, LUNDI)).toBe(false);
+    expect((await lireJournal(base)).length).toBe(1);
+  });
+
+  test("notée dans la recette entre-temps : rien ne se retire deux fois", async () => {
+    await base.evenements.add(cuite("diner") as never);
+    expect(await accepterCuisson("c1", cuisson, base, muet, LUNDI)).toBe(false);
+    // À côté du repas déjà noté, elle passe : la carte l'a dit.
+    expect(await accepterCuisson("c1", { ...cuisson, horsCreneau: true }, base, muet, LUNDI)).toBe(true);
   });
 });

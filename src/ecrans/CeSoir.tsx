@@ -18,10 +18,11 @@ import { useSortisLaVeille } from "../db/reglages";
 import type { Depannage } from "../model/depannage";
 import type { Article } from "../model/ici";
 import { joue, type Jeu } from "../model/jeu";
-import { cuissonsRecentes, SACS, sacsEnReserve } from "../model/journal";
+import { cuissonsRecentes, SACS, sacsEnReserve, type Evenement } from "../model/journal";
 import { HEURE } from "../model/heures";
 import { nomDuType } from "../model/plancher";
 import { JOURS_DE_VARIETE, minuteDuJour, proposerCeSoir, type CarteDuSoir, type PropositionDuSoir, type RepasVise } from "../model/pause";
+import type { Savoir } from "../model/scoring";
 import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Corps } from "../ui/Coquille";
@@ -147,6 +148,39 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
   };
 }
 
+/** Ce que la proposition lit, une fois la base répondue. */
+export interface MatiereDuSoir {
+  jeu: Jeu;
+  savoir: Savoir;
+  evts: readonly Evenement[];
+  sortis: ReadonlySet<string>;
+}
+
+/**
+ * La matière, sans le calcul — T228. Le relais de Claude propose hors du rendu,
+ * une fois par minute au plus : noter tout le corpus coûte trop pour le refaire
+ * à chaque écriture d'un écran qui ne l'affiche pas.
+ */
+export function useMatiereDuSoir(jeu: Jeu | null): MatiereDuSoir | null {
+  const savoir = useSavoir(jeu?.catalogue ?? null, jeu);
+  const evts = useJournal();
+  // CE QUI A ÉTÉ SORTI HIER SOIR a décongelé cette nuit : le « Fait » du geste
+  // de la veille rend le lot cuisinable ce soir.
+  const sortis = useSortisLaVeille(jeu ? jourISO(jeu.jours[0]!.date) : null);
+  return useMemo(() => (jeu && savoir && evts && sortis ? { jeu, savoir, evts, sortis } : null), [jeu, savoir, evts, sortis]);
+}
+
+export function proposerDepuis({ jeu, savoir, evts, sortis }: MatiereDuSoir, repas: RepasVise, maintenant: Date): PropositionDuSoir {
+  const recents = cuissonsRecentes(evts, jourISO(maintenant), JOURS_DE_VARIETE);
+  const mange = evts.flatMap((e) => (e.sorte === "cuisine" ? [{ plat: e.plat, jour: e.jour }] : []));
+  // LES BOÎTES PROPRES, après ce que le dépôt occupe : c'est elles qui disent
+  // si demain midi se prend au dîner (T142).
+  const sacs = sacsEnReserve(savoir.rejeu, jeu.catalogue);
+  const libres = contenantsLibres(jeu.catalogue.foyer, lotsEnBoites(jeu.catalogue, jeu.stock, maintenant),
+    sacs == null ? new Map() : new Map([[SACS, sacs]]));
+  return proposerCeSoir({ jeu, savoir, recents, maintenant, sortis, mange, libres, repas });
+}
+
 /**
  * La proposition seule, pour un écran qui a déjà son `jeu` — le cockpit.
  *
@@ -157,23 +191,8 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
  * ouvre l'écran.
  */
 export function useProposition(jeu: Jeu | null, repas: RepasVise = "diner"): PropositionDuSoir | null {
-  const savoir = useSavoir(jeu?.catalogue ?? null, jeu);
-  const evts = useJournal();
-  // CE QUI A ÉTÉ SORTI HIER SOIR a décongelé cette nuit : le « Fait » du geste
-  // de la veille rend le lot cuisinable ce soir.
-  const sortis = useSortisLaVeille(jeu ? jourISO(jeu.jours[0]!.date) : null);
-  return useMemo(() => {
-    if (!jeu || !savoir || !evts || !sortis) return null;
-    const maintenant = new Date();
-    const recents = cuissonsRecentes(evts, jourISO(maintenant), JOURS_DE_VARIETE);
-    const mange = evts.flatMap((e) => (e.sorte === "cuisine" ? [{ plat: e.plat, jour: e.jour }] : []));
-    // LES BOÎTES PROPRES, après ce que le dépôt occupe : c'est elles qui disent
-    // si demain midi se prend au dîner (T142).
-    const sacs = sacsEnReserve(savoir.rejeu, jeu.catalogue);
-    const libres = contenantsLibres(jeu.catalogue.foyer, lotsEnBoites(jeu.catalogue, jeu.stock, maintenant),
-      sacs == null ? new Map() : new Map([[SACS, sacs]]));
-    return proposerCeSoir({ jeu, savoir, recents, maintenant, sortis, mange, libres, repas });
-  }, [jeu, savoir, evts, sortis, repas]);
+  const matiere = useMatiereDuSoir(jeu);
+  return useMemo(() => (matiere ? proposerDepuis(matiere, repas, new Date()) : null), [matiere, repas]);
 }
 
 /** L'écran, par sa route `#/cuisine/ce-soir`. */

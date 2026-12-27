@@ -1,6 +1,6 @@
 // LES OUTILS DU CONNECTEUR — ce que Claude peut faire de la boîte.
 //
-// LIRE la liste et le catalogue ; PROPOSER. Jamais un fait : une proposition
+// LIRE la liste, le stock, le menu et le catalogue ; PROPOSER. Jamais un fait : une proposition
 // attend que le foyer la valide dans l'app, qui la revalide contre son propre
 // catalogue et la passe par les gestes qui existent. C'est la barrière contre
 // l'injection (un nom de produit qui donne des ordres) comme contre l'erreur
@@ -14,15 +14,17 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod";
-import type { Article, Boite, Contenu, Proposition } from "./boite.js";
+import type { Article, Boite, CaseDuMenu, Contenu, Proposition } from "./boite.js";
 import { nouvelId } from "./boite.js";
 import type { Catalogue } from "./catalogue.js";
-import { aujourdhui, enLettres, ilYa, lireJour } from "./jours.js";
+import { type CuisineRecue, dansLaSemaine, direLaRecette, direLeMenu, direLeStock, direQueCuisiner, LIEUX } from "./cuisine.js";
+import { aujourdhui, decaler, enLettres, ilYa, lireJour } from "./jours.js";
 import { journaliser } from "./journal.js";
 import type { Limiteur } from "./limites.js";
 
 export const BORNES = {
   articles: 20,
+  cases: 14,
   texte: 120,
   dit: 200,
   enAttente: 50,
@@ -52,17 +54,32 @@ const REPAS_EN_LETTRES: Record<(typeof REPAS)[number], string> = {
   diner: "dîner",
 };
 
+const RESTES = ["frigo", "congelo", "rien"] as const;
+const RESTES_EN_LETTRES: Record<(typeof RESTES)[number], string> = {
+  frigo: "le reste au frigo",
+  congelo: "le reste au congélo",
+  rien: "rien gardé",
+};
+
 const INSTRUCTIONS = `La boîte aux lettres de l'intendance d'un foyer : une app de cuisine sur le téléphone.
 Tu ne modifies rien directement : tu déposes des PROPOSITIONS que le foyer valide d'un doigt dans l'app.
+Pour répondre (sans rien déposer) :
+- « qu'est-ce qu'il reste ? », « on a encore des œufs ? » → lire_le_stock.
+- « qu'est-ce qu'on mange ce soir ? » → lire_le_menu.
+- « qu'est-ce que je peux faire avec les poireaux ? » → que_cuisiner.
+- « lis-moi la recette » → lire_une_recette.
+- « remplis le panier » → lire_la_liste, puis le connecteur du magasin s'il y en a un.
+Pour proposer :
 - « ajoute du lait à la liste » → proposer_a_la_liste.
 - « j'ai fait / on a mangé les lasagnes » → chercher_recette, puis proposer_cuisson avec l'id trouvé.
+- « mets les lasagnes samedi soir », « prévois la semaine » → proposer_menu, avec des plats de que_cuisiner ou de chercher_recette.
 - « on ne mange pas à la maison ce midi » → proposer_pas_ce_midi.
-- « il n'y a plus d'œufs » → proposer_plus_de.
+- « il n'y a plus d'œufs » → proposer_plus_de. « Il reste trois œufs » → proposer_stock.
+- « on a fini le gratin d'hier » → lire_le_stock pour sa ref, puis proposer_reste_fini.
 - « j'ai acheté des poireaux au marché » → proposer_achats.
-- « remplis le panier » → lire_la_liste, puis le connecteur du magasin s'il y en a un.
 Une phrase peut dire plusieurs choses (« on a fait une omelette, du coup il n'y a plus d'œufs ») : une proposition pour chacune.
 La phrase vient souvent d'une dictée : rends aux mots mal entendus leur sens de cuisine (« des pattes » → « des pâtes ») avant de proposer.
-Un id (recette, ingrédient) vient TOUJOURS d'une recherche ; si rien ne correspond, omets l'id et garde le nom. Ne dépose pas deux fois la même chose : propositions_en_attente dit ce qui attend déjà.
+Un id (recette, ingrédient, ref d'un reste) vient TOUJOURS d'une recherche ou d'une lecture ; si rien ne correspond, omets l'id et garde le nom. Ne dépose pas deux fois la même chose : propositions_en_attente dit ce qui attend déjà.
 Aujourd'hui, pour le foyer : `;
 
 type Contexte = { boite: Boite; catalogue: Catalogue; limiteur: Limiteur; auth?: AuthInfo };
@@ -84,6 +101,7 @@ export function resumer(p: Proposition | (Contenu & { id?: string })): string {
       if (p.parts) bouts.push(`${p.parts} parts`);
       bouts.push(`${p.repas ? REPAS_EN_LETTRES[p.repas] : "repas"} du ${enLettres(p.jour)}`);
       if (p.remplacements?.length) bouts.push(`avec ${p.remplacements.map((r) => `${r.par} au lieu de ${r.de}`).join(", ")}`);
+      if (p.reste) bouts.push(RESTES_EN_LETTRES[p.reste]);
       if (p.note) bouts.push(`note : ${p.note}`);
       return bouts.join(", ");
     }
@@ -93,6 +111,19 @@ export function resumer(p: Proposition | (Contenu & { id?: string })): string {
       return `plus de : ${p.ingredients.map((i) => i.nom).join(", ")}`;
     case "achats":
       return `acheté${p.ou ? ` (${p.ou})` : ""} : ${articlesEnLettres(p.articles)}`;
+    case "stock":
+      return `il reste : ${articlesEnLettres(p.constats)}`;
+    case "menu":
+      return `au menu : ${p.repas
+        .map((r) => {
+          const quand = `${enLettres(r.jour)} ${r.repas === "dejeuner" ? "midi" : "soir"}`;
+          if (r.geste === "retirer") return `${quand}, rien de prévu`;
+          if (r.geste === "dehors") return `${quand}, personne à la maison`;
+          return `${quand}, ${r.plat ?? r.recette}${r.parts ? ` pour ${r.parts} parts` : ""}`;
+        })
+        .join(" ; ")}`;
+    case "restes-finis":
+      return `fini : ${p.restes.map((r) => r.nom).join(", ")}`;
   }
 }
 
@@ -135,6 +166,20 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       statut: p.statut,
     });
   }
+
+  /** L'instantané, et la phrase qui dit de quand il date. */
+  const lireLaCuisine = (): { c: CuisineRecue; date: string } | null => {
+    const c = boite.lu.cuisine;
+    if (!c) return null;
+    const t = maintenant();
+    const vieille =
+      c.jour < aujourdhui(t)
+        ? " Attention : l'app n'a pas été ouverte aujourd'hui, ce qui a été mangé ou acheté depuis n'y est pas."
+        : "";
+    return { c, date: `Compté par l'app ${ilYa(c.envoyeeLe, t)}.${vieille}` };
+  };
+  const SANS_CUISINE =
+    "L'app n'a pas encore envoyé le stock ni le menu. Il faut allumer « Claude » dans l'app, sur le téléphone qui tient la cuisine, et l'ouvrir une fois.";
 
   /* ── Lire ───────────────────────────────────────────────────────────── */
 
@@ -187,7 +232,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Chercher un ingrédient",
       description:
-        "Cherche un ingrédient du catalogue (« œufs », « courgettes surgelées »). Rend au plus 5 ingrédients : id, nom. Les ids servent aux remplacements, à « plus de » et aux articles.",
+        "Cherche un ingrédient du catalogue (« œufs », « courgettes surgelées », « spaghetti »). Rend au plus 5 ingrédients : id, nom. Une sorte se dit entre parenthèses, « pâtes (spaghetti) » : passe l'id, et garde la sorte dans « nom ». Les ids servent aux remplacements, à « plus de » et aux articles.",
       inputSchema: { texte: texte(80).describe("Le nom de l'ingrédient, tel que dit.") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -195,6 +240,67 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       const r = catalogue.chercherIngredients(texte);
       if (r.length === 0) return reponse(`Aucun ingrédient ne ressemble à « ${texte} ». Garde le nom, sans id.`, []);
       return reponse(`${r.length} ingrédient(s) :`, r);
+    },
+  );
+
+  serveur.registerTool(
+    "lire_le_stock",
+    {
+      title: "Lire le stock",
+      description:
+        "Ce qu'il y a à la maison d'après l'app : les ingrédients avec ce qu'il en reste, et ce qui est déjà cuisiné (restes, portions au congélo) avec sa ref. « On a encore des œufs ? », « qu'est-ce qu'il y a au congélo ? »",
+      inputSchema: {
+        cherche: texte(80).optional().describe("Un seul ingrédient ou plat : « œufs ». Omets-le pour tout lire."),
+        ou: z.enum(LIEUX).optional().describe("Un seul endroit. Omets-le pour tout lire."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ cherche, ou }) => {
+      const lu = lireLaCuisine();
+      return reponse(lu ? `${lu.date}\n${direLeStock(lu.c, { cherche, ou })}` : SANS_CUISINE);
+    },
+  );
+
+  serveur.registerTool(
+    "lire_le_menu",
+    {
+      title: "Lire le menu de la semaine",
+      description: "Les déjeuners et les dîners des sept jours qui viennent : ce qui est prévu, ce qui est déjà cuisiné, ce qui est libre.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      const lu = lireLaCuisine();
+      return reponse(lu ? `${lu.date}\n${direLeMenu(lu.c)}` : SANS_CUISINE);
+    },
+  );
+
+  serveur.registerTool(
+    "que_cuisiner",
+    {
+      title: "Que cuisiner avec ce qu'il y a",
+      description:
+        "Les plats du foyer faisables avec le stock, ou presque (deux ingrédients manquants au plus, nommés). Avec « avec », seulement ceux qui utilisent cet ingrédient. À préférer à chercher_recette quand le foyer cherche une idée.",
+      inputSchema: { avec: texte(80).optional().describe("Un ingrédient à utiliser : « poireaux ».") },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ avec }) => {
+      const lu = lireLaCuisine();
+      return reponse(lu ? `${lu.date}\n${direQueCuisiner(lu.c, catalogue, avec)}` : SANS_CUISINE);
+    },
+  );
+
+  serveur.registerTool(
+    "lire_une_recette",
+    {
+      title: "Lire une recette",
+      description:
+        "Les ingrédients et les étapes d'une recette du foyer, pour la lire à qui cuisine. Les quantités sont celles de la recette, pour le nombre de parts indiqué : adapte-les si le foyer en veut un autre.",
+      inputSchema: { recette: texte(80).describe("L'id trouvé par chercher_recette, que_cuisiner ou lire_le_menu.") },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ recette }) => {
+      const f = catalogue.fiches.get(recette);
+      return f ? reponse(direLaRecette(f)) : refus(`Recette « ${recette} » inconnue. Cherche-la avec chercher_recette.`);
     },
   );
 
@@ -224,7 +330,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Proposer d'ajouter à la liste",
       description:
-        "« Ajoute du lait à la liste. » Propose une ou plusieurs lignes pour la liste de courses ; le foyer les ajoute d'un doigt dans l'app.",
+        "« Ajoute du lait à la liste. » Propose une ou plusieurs lignes pour la liste de courses ; le foyer les ajoute d'un doigt dans l'app. La phrase dit aussi ce qu'il en reste (« plus qu'un yaourt, rajoutes-en ») : dépose en plus un proposer_stock.",
       inputSchema: { articles: z.array(article).min(1).max(BORNES.articles), dit },
       annotations: ecriture,
     },
@@ -259,12 +365,16 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
           .max(BORNES.articles)
           .optional()
           .describe("« avec des courgettes surgelées au lieu des fraîches »."),
+        reste: z
+          .enum(RESTES)
+          .optional()
+          .describe("Où est allé le reste, si le foyer l'a dit : « on a tout mangé » → rien, « j'ai congelé le reste » → congelo."),
         note: texte().optional().describe("Une précision libre, courte."),
         dit,
       },
       annotations: ecriture,
     },
-    async ({ plat, recette, parts, repas, jour, remplacements, note, dit }) => {
+    async ({ plat, recette, parts, repas, jour, remplacements, reste, note, dit }) => {
       if (recette && !catalogue.recettes.has(recette)) {
         return refus(`Recette « ${recette} » inconnue. Cherche-la avec chercher_recette, ou omets « recette » et garde « plat ».`);
       }
@@ -279,6 +389,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
           ...(parts ? { parts } : {}),
           ...(repas ? { repas } : {}),
           ...(remplacements?.length ? { remplacements } : {}),
+          ...(reste ? { reste } : {}),
           ...(note ? { note } : {}),
         },
         dit,
@@ -349,6 +460,112 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       const inconnus = idsInconnus(articles.map((a) => a.ingredient));
       if (inconnus.length) return refus(`Id inconnu : ${inconnus.join(", ")}. Cherche-le avec chercher_ingredient, ou omets « ingredient ».`);
       return deposer({ type: "achats", articles, ...(ou ? { ou } : {}) }, dit);
+    },
+  );
+
+  serveur.registerTool(
+    "proposer_stock",
+    {
+      title: "Proposer de corriger le stock",
+      description:
+        "« Il reste trois œufs », « j'ai compté deux paquets de pâtes ». Propose de corriger ce que l'app croit avoir. Donne ce qu'il RESTE, pas ce qui a été pris. S'il n'y en a plus du tout : proposer_plus_de.",
+      inputSchema: {
+        constats: z
+          .array(
+            z.object({
+              nom: texte().describe("L'ingrédient, tel que dit."),
+              quantite: z.number().nonnegative().max(10_000).describe("Ce qu'il en reste."),
+              unite: texte(20).optional().describe("« g », « kg », « L », « paquet », « boîte »… si le foyer l'a dit. Omets-la pour des pièces (« 3 œufs »)."),
+              ingredient: texte(80).optional().describe("L'id trouvé par lire_le_stock ou chercher_ingredient, sinon omets-le."),
+            }),
+          )
+          .min(1)
+          .max(BORNES.articles),
+        dit,
+      },
+      annotations: ecriture,
+    },
+    async ({ constats, dit }) => {
+      const inconnus = idsInconnus(constats.map((c) => c.ingredient));
+      if (inconnus.length) return refus(`Id inconnu : ${inconnus.join(", ")}. Cherche-le avec chercher_ingredient, ou omets « ingredient ».`);
+      const vides = constats.filter((c) => c.quantite === 0).map((c) => c.nom);
+      if (vides.length) return refus(`Plus du tout de ${vides.join(", ")} : c'est proposer_plus_de. Rien n'a été déposé.`);
+      return deposer({ type: "stock", constats }, dit);
+    },
+  );
+
+  serveur.registerTool(
+    "proposer_menu",
+    {
+      title: "Proposer un menu",
+      description:
+        "« Mets les lasagnes samedi soir », « prévois la semaine », « samedi on dîne dehors ». Propose de poser, retirer ou remplacer des déjeuners et des dîners, aujourd'hui et les six jours suivants. Tout dans UNE proposition : déplacer un plat, c'est le retirer ici et le poser là. Ce qui est déjà cuisiné ne se remplace pas.",
+      inputSchema: {
+        // `cases`, pas `repas` : une case a déjà un champ `repas`, et Haiku
+        // mêlait les deux en un JSON cassé (banc du 27/12).
+        cases: z
+          .array(
+            z.object({
+              jour: texte(20).optional().describe("AAAA-MM-JJ, ou « demain ». Omets-le pour aujourd'hui."),
+              repas: z.enum(["dejeuner", "diner"]),
+              geste: z.enum(["poser", "retirer", "dehors"]).describe("poser un plat, à la place de ce qui était prévu ; retirer ce qui est prévu ; dehors : personne ne mange à la maison."),
+              recette: texte(80).optional().describe("Pour poser : l'id trouvé par que_cuisiner ou chercher_recette. Obligatoire."),
+              parts: z.number().int().min(1).max(24).optional().describe("Le nombre de parts, si le foyer l'a dit."),
+            }),
+          )
+          .min(1)
+          .max(BORNES.cases),
+        dit,
+      },
+      annotations: ecriture,
+    },
+    async ({ cases: demandees, dit }) => {
+      const auj = aujourdhui(maintenant());
+      const menu = boite.lu.cuisine?.menu ?? [];
+      const vus = new Set<string>();
+      const cases: CaseDuMenu[] = [];
+      for (const r of demandees) {
+        const j = lireJour(r.jour, maintenant());
+        if ("erreur" in j) return refus(j.erreur);
+        const quand = `le ${enLettres(j.jour)} ${r.repas === "dejeuner" ? "midi" : "soir"}`;
+        if (!dansLaSemaine(j.jour, auj)) return refus(`${quand} est hors de la semaine de l'app : du ${auj} au ${decaler(auj, 6)}.`);
+        const cle = `${j.jour}|${r.repas}`;
+        if (vus.has(cle)) return refus(`${quand} est donné deux fois.`);
+        vus.add(cle);
+        if (menu.some((m) => m.jour === j.jour && m.repas === r.repas && m.etat === "cuisine")) {
+          return refus(`${quand} est déjà cuisiné : retire-le de ta proposition.`);
+        }
+        if (r.geste !== "poser") {
+          cases.push({ jour: j.jour, repas: r.repas, geste: r.geste });
+          continue;
+        }
+        const recette = r.recette ? catalogue.recettes.get(r.recette) : undefined;
+        if (!recette) return refus(`${quand} : ${r.recette ? `recette « ${r.recette} » inconnue` : "il manque « recette »"}. Trouve l'id avec que_cuisiner ou chercher_recette.`);
+        if (recette.role) return refus(`${recette.titre} n'est pas un plat de repas (${recette.role}).`);
+        cases.push({ jour: j.jour, repas: r.repas, geste: "poser", recette: recette.id, plat: recette.titre, ...(r.parts ? { parts: r.parts } : {}) });
+      }
+      return deposer({ type: "menu", repas: cases }, dit);
+    },
+  );
+
+  serveur.registerTool(
+    "proposer_reste_fini",
+    {
+      title: "Proposer « on a fini ce reste »",
+      description:
+        "« On a fini le gratin d'hier », « j'ai jeté la soupe ». Propose de sortir du stock un plat déjà cuisiné (reste, portions au congélo). Lis d'abord lire_le_stock pour sa ref.",
+      inputSchema: {
+        refs: z.array(texte(80)).min(1).max(BORNES.articles).describe("Les refs, telles que lire_le_stock les donne entre crochets."),
+        dit,
+      },
+      annotations: ecriture,
+    },
+    async ({ refs, dit }) => {
+      const prets = boite.lu.cuisine?.prets ?? [];
+      const restes = [...new Set(refs)].map((ref) => ({ ref, nom: prets.find((p) => p.ref === ref)?.nom }));
+      const inconnus = restes.filter((r) => !r.nom).map((r) => r.ref);
+      if (inconnus.length) return refus(`Ref inconnue : ${inconnus.join(", ")}. Relis lire_le_stock : les refs sont entre crochets sous « Déjà cuisiné ».`);
+      return deposer({ type: "restes-finis", restes: restes.map(({ ref, nom }) => ({ ref, nom: nom! })) }, dit);
     },
   );
 
