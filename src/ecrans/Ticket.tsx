@@ -11,11 +11,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { base } from "../db";
-import { lireAppris, rentrerUnTicket } from "../db/tickets";
+import { lireAppris, rentrerUnTicket, type ArticleAttendu } from "../db/tickets";
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
 import { candidatsDu, type Candidat } from "../model/ticketCorrespondance";
-import { chercherIngredient } from "./stock.vue";
+import { lireJournal } from "../db/journal";
+import { Depliant } from "../ui/kit";
+import { QuelleSorte } from "../ui/SorteEtUnite";
+import { accorder, chercherIngredient, sortesDe } from "./stock.vue";
 import type { Catalogue } from "../model/types";
 import { lireImage } from "./ocr";
 import { lirePdf } from "./pdf";
@@ -28,6 +31,7 @@ import {
   phraseDuTotal,
   rangeesDu,
   type Rangee,
+  type Sortes,
 } from "./ticket.vue";
 
 export function BoutonScanner({ onImage }: { onImage: (f: File) => void }) {
@@ -87,7 +91,7 @@ export function RevueDuTicket({
 }: {
   image: File;
   catalogue: Catalogue;
-  liste: ReadonlyMap<string, readonly string[]>;
+  liste: ReadonlyMap<string, readonly ArticleAttendu[]>;
   onFermer: () => void;
   onReprendre: (f: File) => void;
 }) {
@@ -96,10 +100,19 @@ export function RevueDuTicket({
   const [jour, setJour] = useState("");
   const candidats = useMemo(() => candidatsDu(catalogue), [catalogue]);
   const pdf = estUnPdf(image);
+  // T226 — les sortes déjà dites au stock passent devant celles du catalogue.
+  // Le journal se lit une fois : la revue ne doit pas bouger sous le doigt.
+  const [sortes, setSortes] = useState<Sortes>(() => () => []);
 
   useEffect(() => {
     let vivant = true;
     setEtape({ sorte: "lecture", progres: 0 });
+    const lesSortes = async (): Promise<Sortes> => {
+      const journal = await lireJournal(base);
+      const f: Sortes = (id) => sortesDe(catalogue, journal, id);
+      if (vivant) setSortes(() => f);
+      return f;
+    };
     (async () => {
       const suivre = (p: number) => vivant && setEtape({ sorte: "lecture", progres: p });
       if (pdf) {
@@ -111,7 +124,7 @@ export function RevueDuTicket({
           setEtape({ sorte: "echec", message: "Aucune ligne d’article lue dans ce PDF. Est-ce bien une facture Carrefour Drive ?" });
           return;
         }
-        setRangees(rangeesDu(lu, appris, candidats, catalogue));
+        setRangees(rangeesDu(lu, appris, candidats, catalogue, await lesSortes()));
         setJour(lu.date ?? lu.dateSuggeree ?? "");
         setEtape({ sorte: "revue", lu });
         return;
@@ -130,7 +143,7 @@ export function RevueDuTicket({
         setEtape({ sorte: "echec", message: "Aucune ligne d’article lue. Reprenez la photo bien à plat, ticket entier et éclairé." });
         return;
       }
-      setRangees(rangeesDu(lu, appris, candidats, catalogue));
+      setRangees(rangeesDu(lu, appris, candidats, catalogue, await lesSortes()));
       setJour(lu.date ?? lu.dateSuggeree ?? "");
       setEtape({ sorte: "revue", lu });
     })().catch((e: unknown) => {
@@ -228,7 +241,7 @@ export function RevueDuTicket({
               <span className="tag tag-accent">reconnu · {r.ingredient === null ? "pas pour la cuisine" : (candidats.find((c) => c.id === r.ingredient)?.nom ?? r.ingredient)}</span>
             ) : (
               r.suggestions.map((s) => (
-                <button key={s.id} className={`tk-puce${r.ingredient === s.id ? " on" : ""}`} aria-pressed={r.ingredient === s.id} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue))}>
+                <button key={s.id} className={`tk-puce${r.ingredient === s.id ? " on" : ""}`} aria-pressed={r.ingredient === s.id} onClick={() => maj(r.rang, (x) => choisir(x, s.id, lu, catalogue, sortes))}>
                   {s.nom}
                 </button>
               ))
@@ -243,18 +256,25 @@ export function RevueDuTicket({
               <button
                 className={`tk-puce${r.ingredient === null ? " on" : ""}`}
                 aria-pressed={r.ingredient === null}
-                onClick={() => maj(r.rang, (x) => choisir(x, null, lu, catalogue))}
+                onClick={() => maj(r.rang, (x) => choisir(x, null, lu, catalogue, sortes))}
               >
                 pas pour la cuisine
               </button>
             )}
           </div>
-          <ChercherAutre candidats={candidats} onChoisir={(id) => maj(r.rang, (x) => choisir(x, id, lu, catalogue))} />
+          <ChercherAutre candidats={candidats} onChoisir={(id) => maj(r.rang, (x) => choisir(x, id, lu, catalogue, sortes))} />
+          {typeof r.ingredient === "string" && !r.ignoree && (r.variete || sortes(r.ingredient).length) ? (
+            <Depliant discret titre={r.variete ? `Sorte : ${r.variete}` : "Préciser la sorte"}>
+              <SorteDeLaRangee r={r} connues={sortes(r.ingredient)} onChange={(variete) => maj(r.rang, (x) => ({ ...x, variete }))} />
+            </Depliant>
+          ) : null}
           <div className="tk-pied">
             {typeof r.ingredient === "string" ? (
               <span className="tk-qte">
                 <input type="number" min={1} inputMode="numeric" aria-label="Unités" value={r.unites} onChange={(e) => maj(r.rang, (x) => ({ ...x, unites: Math.max(1, Number(e.currentTarget.value) || 1) }))} />
-                {r.parUnite ? (
+                {r.mot ? (
+                  accorder(r.mot, r.unites)
+                ) : r.parUnite ? (
                   <>
                     ×
                     <input type="number" min={1} inputMode="numeric" aria-label="Poids par unité" value={r.parUnite.amount} onChange={(e) => {
@@ -285,6 +305,22 @@ export function RevueDuTicket({
       </button>
       <button className="btn btn-ghost btn-block" onClick={onFermer}>Annuler</button>
     </div>
+  );
+}
+
+/** T226 — la sorte d'une ligne : devinée au libellé, et retenue avec lui. */
+function SorteDeLaRangee({ r, connues, onChange }: { r: Rangee; connues: readonly string[]; onChange: (v: string) => void }) {
+  const [autre, setAutre] = useState(false);
+  return (
+    <QuelleSorte
+      connues={connues}
+      variete={r.variete}
+      autre={autre}
+      onChange={(v, a) => {
+        setAutre(a);
+        onChange(v);
+      }}
+    />
   );
 }
 

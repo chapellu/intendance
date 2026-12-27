@@ -13,12 +13,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ajouterAuStock, annulerAjout, base } from "../db";
 import { ajouterALaListe, remettreALaListe } from "../db/aAcheter";
 import { useJournal, usePlacard } from "../db/hooks";
+import { memeSorte } from "../model/aAcheter";
 import { chercherIngredient, correspond, enPaquets, motDuPaquet, motDUnePiece, idDuNom, ingredientsConnus, motsDe, nomEtSorte, sortesDe } from "../ecrans/stock.vue";
 import { placesDuReleve } from "../model/journal";
 import type { LigneAAcheter } from "../model/aAcheter";
+import type { LignePanier, UniteChoisie } from "../model/calcul";
+import { enUnitesDAchat, unitesDAchat } from "../model/plancherGardeManger";
+import { enUnitesChoisies } from "../ecrans/courses.vue";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
-import { Annulable, Bouton, Choix, Compteur, Depliant, Note, Pile, Section, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
+import { Annulable, Bouton, Choix, Compteur, Depliant, Pile, Section, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
 import { nomLisible, pourChercher } from "./noms";
 import { SorteEtUnite, useSaisie } from "./SorteEtUnite";
 
@@ -27,6 +31,9 @@ const PAS_RANGE = "-";
 
 export interface Suggestion {
   id: string;
+  /** T225 — sa sorte et son unité, quand la ligne en dit. */
+  variete?: string;
+  compte?: UniteChoisie;
   /** Combien en proposer d'office — la quantité de la liste, quand elle compte. */
   unites?: number;
 }
@@ -53,7 +60,7 @@ export function AjouterAuStock({
 }: {
   catalogue: Catalogue;
   /** Les clés de la liste en cours : ce qu'on ajoute y passe « rangé ». */
-  panier?: ReadonlyMap<string, unknown>;
+  panier?: ReadonlyMap<string, Pick<LignePanier, "variete">>;
   suggestions?: readonly Suggestion[];
   titreSuggestions?: string;
   /** Ouvre directement le panneau sur cet ingrédient (« J'en ai »). */
@@ -121,6 +128,16 @@ export function AjouterAuStock({
   );
 }
 
+/** Deux lignes de la semaine (g et pièces) font une seule puce. */
+const uniques = (s: readonly Suggestion[]): Suggestion[] =>
+  s.filter((x, i) => s.findIndex((y) => y.id === x.id && (y.variete ?? "") === (x.variete ?? "")) === i);
+
+/** « 2 kg » de pommes : ce que l'achat habituel fait au rayon. */
+const auRayon = (catalogue: Catalogue, id: string, n: number): string => {
+  const achat = unitesDAchat(catalogue).get(id);
+  return achat ? enUnitesDAchat(n, achat) : "paquets, boîtes ou pièces";
+};
+
 function Feuille({
   catalogue,
   panier,
@@ -136,7 +153,7 @@ function Feuille({
   onAjoute,
 }: {
   catalogue: Catalogue;
-  panier: ReadonlyMap<string, unknown> | undefined;
+  panier: ReadonlyMap<string, Pick<LignePanier, "variete">> | undefined;
   suggestions: readonly Suggestion[];
   titreSuggestions: string;
   depart: string | null;
@@ -163,12 +180,14 @@ function Feuille({
       : tape?.id === id
         ? tape.nom
         : (voulues.find((l) => l.ingredient === id)?.nom ?? nomLisible(catalogue, id));
-  const dejaSurLaListe = (id: string | null) => (liste && id ? aLaMain.find((l) => l.ingredient === id) : undefined);
-  const depuisLaListe = (id: string | null) =>
-    dejaSurLaListe(id)?.unites ??
-    (liste ? voulues.find((l) => l.ingredient === id)?.unites : undefined) ??
-    suggestions.find((s) => s.id === id)?.unites ??
-    1;
+  // T225 — LA MÊME SORTE : deux spaghetti demandés ne disent rien des penne.
+  const achatDe = (id: string) => catalogue.rayons.aliases[id] ?? id;
+  const memeLigne = (id: string, variete: string) => (l: LigneAAcheter) =>
+    l.ingredient === achatDe(id) && (l.variete ?? "") === variete;
+  const demandee = (id: string | null, variete: string) =>
+    liste && id ? (aLaMain.find(memeLigne(id, variete)) ?? voulues.find(memeLigne(id, variete))) : undefined;
+  // La suggestion touchée : deux sortes de la même liste ont le même id.
+  const [suggeree, setSuggeree] = useState<Suggestion | undefined>(() => suggestions.find((s) => s.id === depart));
   // `null` : le compte proposé — la liste compte des packs, l'étagère des pots.
   const [saisi, setSaisi] = useState<number | null>(null);
 
@@ -183,8 +202,13 @@ function Feuille({
   const placeDe = (id: string | null): string | null =>
     id ? ici ?? (places.get(catalogue.rayons.aliases[id] ?? id)?.[0] ?? porteDuRayon(catalogue, id)) : null;
   const [zone, setZone] = useState<string | null>(() => placeDe(depart));
-  const saisie = useSaisie(catalogue, journal, choisi);
-  const n = saisi ?? depuisLaListe(choisi) * (liste || saisie.saisie.mot !== undefined ? 1 : saisie.usuel.parAchat);
+  const saisie = useSaisie(catalogue, journal, choisi, demandee(depart, "") ?? suggeree?.compte, liste);
+  const variete = saisie.saisie.variete.trim();
+  const surLaListe = liste && choisi ? aLaMain.find(memeLigne(choisi, variete)) : undefined;
+  const depuisLaListe = demandee(choisi, variete)?.unites ?? suggeree?.unites;
+  // Un compte déjà dit dans une unité choisie est le bon ; sinon il est en
+  // paquets, et l'habitude dit combien de pots ils font.
+  const n = saisi ?? (saisie.saisie.mot !== undefined ? (depuisLaListe ?? 1) : (depuisLaListe ?? 1) * saisie.usuel.parAchat);
 
   // T181 — ce que le journal a déjà vu rentrer compte aussi : un produit créé
   // une fois se retrouve la fois suivante.
@@ -210,12 +234,10 @@ function Feuille({
   // elle qu'on a tapée : « pâtes » ne doit pas rendre huit lignes de pâtes.
   const sortes = useMemo(
     () =>
-      liste
-        ? []
-        : connus.flatMap((c) =>
-            sortesDe(catalogue, journal ?? [], c.id).map((variete) => ({ id: c.id, nom: `${c.nom} · ${variete}`, variete })),
-          ),
-    [catalogue, connus, journal, liste],
+      connus.flatMap((c) =>
+        sortesDe(catalogue, journal ?? [], c.id).map((variete) => ({ id: c.id, nom: `${c.nom} · ${variete}`, variete })),
+      ),
+    [catalogue, connus, journal],
   );
   const q = pourChercher(cherche);
   const { exacts: trouves, proches } = chercherIngredient(
@@ -226,31 +248,42 @@ function Feuille({
   // chimique n'est dans aucune recette ; elle est pourtant dans le placard, et
   // un stock qui refuse de la compter est un stock faux. Son id se tire du nom.
   const nouveau = idDuNom(cherche);
-  const existe = connus.some((c) => c.id === nouveau || pourChercher(c.nom) === q);
+  // Une sorte connue n'est pas un nouveau produit : « spaghetti » sont des pâtes.
+  const existe =
+    connus.some((c) => c.id === nouveau || pourChercher(c.nom) === q) || sortes.some((x) => pourChercher(x.variete) === q);
 
-  const choisir = (id: string, variete = "") => {
+  const choisir = (id: string, variete = "", s?: Suggestion) => {
     setChoisi(id);
-    saisie.recommencer(variete);
+    setSuggeree(s ?? suggestions.find((x) => x.id === id && (x.variete ?? "") === variete));
+    saisie.recommencer(variete, demandee(id, variete) ?? s?.compte ?? {});
     setSaisi(null);
     setZone(placeDe(id));
   };
 
   const ajouter = async () => {
-    if (!choisi) return;
+    if (!choisi || !journal || !saisie.pret) return;
+    const compte = saisie.compte();
     if (liste) {
       // L'id d'achat, alias résolu : c'est celui de la semaine et des
       // planchers, avec lesquels la ligne doit se fondre.
-      const ingredient = catalogue.rayons.aliases[choisi] ?? choisi;
-      const avant = await ajouterALaListe(base, { ingredient, nom: nom(choisi), unites: n });
+      const quoi = {
+        ingredient: achatDe(choisi),
+        nom: nom(choisi),
+        unites: saisie.poids ? 1 : n,
+        variete: compte.variete,
+        ...(compte.mot !== undefined ? { mot: compte.mot, parUnite: compte.parUnite } : {}),
+      };
+      const avant = await ajouterALaListe(base, quoi);
       onAjoute({
-        texte: `${nom(choisi)} × ${n} sur la liste`,
-        annuler: () => remettreALaListe(base, ingredient, avant),
+        texte: `${nomEtSorte(quoi.nom, compte.variete)}${saisie.poids ? "" : ` × ${n}`} sur la liste`,
+        annuler: () => remettreALaListe(base, quoi, avant),
       });
       return;
     }
-    if (!journal || !saisie.pret) return;
-    const compte = saisie.compte();
-    const cles = panier ? [...panier.keys()].filter((k) => k.startsWith(`${choisi}|`)) : [];
+    // T225 — des penne achetées ne rangent pas la ligne des spaghetti.
+    const cles = panier
+      ? [...panier].filter(([k, l]) => k.startsWith(`${choisi}|`) && memeSorte(l.variete, compte.variete)).map(([k]) => k)
+      : [];
     const r = await ajouterAuStock(
       base,
       {
@@ -273,16 +306,16 @@ function Feuille({
   const lotsLa = choisi ? (placard?.parIngredient.get(choisi)?.lots ?? []) : [];
   const deja = choisi && lotsLa.length ? enPaquets(lotsLa, motDuPaquet(catalogue, choisi), motDUnePiece(catalogue, choisi)) : "";
 
-  const puces = (titre: string, ids: readonly string[]) =>
-    ids.length ? (
+  const puces = (titre: string, quoi: readonly Suggestion[]) =>
+    quoi.length ? (
       <>
         <div className="co-kicker" style={{ margin: "var(--space-3) 0 var(--space-1)" }}>
           {titre}
         </div>
         <div className="aj-puces">
-          {ids.map((id) => (
-            <button key={id} className="aj-puce" onClick={() => choisir(id)}>
-              {nomLisible(catalogue, id)}
+          {quoi.map((s) => (
+            <button key={`${s.id}|${s.variete ?? ""}`} className="aj-puce" onClick={() => choisir(s.id, s.variete, s)}>
+              {nomEtSorte(nomLisible(catalogue, s.id), s.variete ?? "")}
             </button>
           ))}
         </div>
@@ -308,16 +341,21 @@ function Feuille({
         {choisi ? (
           <>
             <div className="co-note">
-              {dejaSurLaListe(choisi) ? `Déjà sur la liste : ${dejaSurLaListe(choisi)!.unites}. ` : ""}
+              {surLaListe ? `Déjà sur la liste : ${surLaListe.mot === undefined ? surLaListe.unites : enUnitesChoisies(surLaListe.unites, { mot: surLaListe.mot, parUnite: surLaListe.parUnite ?? null })}. ` : ""}
               {deja ? `Vous en avez déjà : ${deja}.` : "Vous n’en avez pas en ce moment."}
             </div>
-            {saisie.poids && !liste ? null : <Compteur nom="combien" grand min={1} valeur={n} onChange={setSaisi} />}
+            {saisie.poids ? null : <Compteur nom="combien" grand min={1} valeur={n} onChange={setSaisi} />}
             <Pile espace="m">
-            {liste || !journal ? (
-              <Note>paquets, boîtes ou pièces</Note>
-            ) : (
-              <SorteEtUnite catalogue={catalogue} journal={journal} id={choisi} s={saisie} n={n} />
-            )}
+            {journal ? (
+              <SorteEtUnite
+                catalogue={catalogue}
+                journal={journal}
+                id={choisi}
+                s={saisie}
+                n={n}
+                {...(liste ? { sansMot: auRayon(catalogue, achatDe(choisi), n) } : {})}
+              />
+            ) : null}
             {!zones.length || liste ? null : ici ? (
               // L'ÉTAGÈRE EST DÉJÀ DITE : une ligne, pour garder « Ajouter » sous
               // le pouce. Elle se rouvre si l'on change d'avis.
@@ -328,8 +366,8 @@ function Feuille({
               <Section titre="Rangé où ?">{ou}</Section>
             )}
             </Pile>
-            <button className="btn btn-primary btn-block aj-go" disabled={!liste && !saisie.pret} onClick={() => void ajouter()}>
-              {liste ? `Mettre ${n} sur la liste` : saisie.poids ? "Ajouter au stock" : `Ajouter ${n} au stock`}
+            <button className="btn btn-primary btn-block aj-go" disabled={!saisie.pret} onClick={() => void ajouter()}>
+              {liste ? (saisie.poids ? "Mettre sur la liste" : `Mettre ${n} sur la liste`) : saisie.poids ? "Ajouter au stock" : `Ajouter ${n} au stock`}
             </button>
             {depart === null ? (
               <button className="btn btn-ghost btn-block" onClick={() => setChoisi(null)}>
@@ -382,10 +420,10 @@ function Feuille({
               </div>
             ) : (
               <>
-                {puces(titreSuggestions, suggestions.map((s) => s.id))}
+                {puces(titreSuggestions, uniques(suggestions))}
                 {puces(
                   "Achetés récemment",
-                  recents.filter((id) => !suggestions.some((s) => s.id === id)),
+                  recents.filter((id) => !suggestions.some((s) => s.id === id)).map((id) => ({ id })),
                 )}
               </>
             )}

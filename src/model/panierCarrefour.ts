@@ -72,7 +72,11 @@ export function mesureDe(texte: string | undefined): Mesure | null {
 
 /** Le besoin d'une ligne de courses, dans une grandeur mesurable, ou rien. */
 export function besoinDe(l: LignePanier): Mesure | null {
-  if (l.unit === UNITE_PLANCHER) {
+  if (l.compte?.parUnite) {
+    const total = l.compte.parUnite.amount * l.qty;
+    return l.compte.parUnite.unit === "pièce" ? { pieces: total } : enBase(total, l.compte.parUnite.unit);
+  }
+  if (l.unit === UNITE_PLANCHER && !l.compte) {
     const une = mesureDe(l.achat);
     if (!une) return null;
     const m: Mesure = {};
@@ -112,7 +116,7 @@ const contenant = (t: string | undefined): string | null => {
  */
 export function memeContenant(l: LignePanier, conditionnement: string | undefined): number | null {
   if (l.unit !== UNITE_PLANCHER) return null;
-  const a = contenant(l.achat);
+  const a = l.compte ? l.compte.mot : contenant(l.achat);
   return a && a === contenant(conditionnement) ? Math.max(1, Math.ceil(l.qty)) : null;
 }
 
@@ -137,6 +141,10 @@ export interface PanierCarrefour {
   ailleurs: LigneCarrefour[];
 }
 
+const plat = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const ditLaSorte = (produit: string | undefined, variete: string): boolean =>
+  !!produit && plat(produit).includes(plat(variete));
+
 /** Trier les lignes de la liste selon ce que le relevé en sait. */
 export function panierCarrefour(
   lignes: readonly { ligne: LignePanier; besoin: string }[],
@@ -146,7 +154,10 @@ export function panierCarrefour(
   for (const { ligne, besoin } of lignes) {
     const r = referenceDe(refs, ligne.id);
     const base: LigneCarrefour = { id: ligne.id, nom: ligne.nom, besoin, paquets: null };
-    if (!r) {
+    // T225 — LE RELEVÉ NE CONNAÎT QU'UN PRODUIT PAR INGRÉDIENT. « spaghetti »
+    // demandé, des penne au relevé : on cherche, on ne met pas les penne.
+    const autreSorte = !!ligne.variete && r?.statut !== "absent" && !ditLaSorte(r?.produit, ligne.variete);
+    if (!r || autreSorte) {
       out.aChercher.push(base);
       continue;
     }

@@ -21,6 +21,7 @@ import yaml
 import agenda as AG
 import anticipation as A
 import catalogue
+import noeuds as nd
 import semaine_model as M
 
 HERE = Path(__file__).parent
@@ -36,7 +37,7 @@ def charger(today, n_jours, maintenant=None):
     stock = yaml.safe_load((HERE / "stock.yaml").read_text())
     rayons = yaml.safe_load((HERE / "rayons.yaml").read_text())
     equilibre = yaml.safe_load((HERE / "equilibre.yaml").read_text())
-    conserv = yaml.safe_load((HERE / "conservation.yaml").read_text())
+    conserv = nd.charger_conservation(HERE / "conservation.yaml")
     histo = yaml.safe_load((HERE / "historique.yaml").read_text())
     cren = yaml.safe_load((HERE / "creneaux.yaml").read_text())
     rules = yaml.safe_load((HERE / "rules.yaml").read_text())

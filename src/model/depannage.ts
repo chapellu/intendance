@@ -1,0 +1,107 @@
+// Manger sans recette, avec ce qui est là — T229.
+//
+// « AUCUN DÎNER NE SE FAIT » DEVANT UN PLACARD PLEIN (27/12). Il manquait un
+// oignon, et aucune recette n'emploie la sauce en bocal, la ratatouille en
+// boîte ni les légumes surgelés : l'app ne voyait pas le repas que n'importe
+// qui voit en ouvrant la porte.
+//
+// CE NE SONT PAS DES RECETTES, ET ELLES N'ENTRENT PAS AU CATALOGUE. Le foyer n'y
+// veut que des recettes sourcées (T197). Ici, rien n'est rédigé : on rapproche
+// des denrées déjà là — un féculent, un légume, de quoi tenir — et l'on dit
+// lesquelles sortir. Ni étapes, ni durée, ni quantités inventées.
+
+import { contexte, type EtatIngredient, type Rejeu } from "./journal";
+import type { Catalogue } from "./types";
+
+/** Une denrée à sortir, sous le nom qu'on lui donne à table. */
+export interface Prise {
+  id: string;
+  nom: string;
+}
+
+/** Un repas sans recette : ce qu'on sort, dans l'ordre où on le dit. */
+export interface Depannage {
+  denrees: Prise[];
+}
+
+/** Au plus trois idées : c'est un secours, pas un second menu. */
+export const DEPANNAGES = 3;
+
+/** Ce qu'une portion de féculent sec pèse, pour écarter un fond de paquet. */
+const FECULENT_G = 60;
+
+const d = (id: string, nom: string): Prise => ({ id, nom });
+
+const PATES = [d("pates", "pâtes"), d("gnocchis", "gnocchis")];
+const GRAINS = [
+  d("couscous", "couscous"),
+  d("semoule", "semoule"),
+  d("riz", "riz"),
+  d("ble-lentilles", "blé-lentilles"),
+  d("polenta", "polenta"),
+];
+const LEGUMES = [
+  d("haricots-verts-surgeles", "haricots verts"),
+  d("legumes-surgeles", "légumes surgelés"),
+  d("petits-pois-surgeles", "petits pois"),
+  d("courgettes-surgelees", "courgettes"),
+  d("epinards-surgeles", "épinards"),
+  d("poivrons-surgeles", "poivrons"),
+  d("champignons-surgeles", "champignons"),
+];
+const BOITES = [
+  d("maquereaux-boite", "maquereaux"),
+  d("sardines-boite", "sardines"),
+  d("thon-boite", "thon"),
+];
+const POISSON = [d("colin-surgele", "colin")];
+const FROMAGES = [d("parmesan", "parmesan"), d("comte", "comté"), d("fromage-rape", "fromage râpé")];
+
+/**
+ * Les rapprochements, du plus évident au moins. Chaque place prend la première
+ * denrée qui est là ; une place sans rien, et l'idée ne se dit pas.
+ */
+const IDEES: readonly (readonly (readonly Prise[])[])[] = [
+  [PATES, [d("sauce-bolognaise-bocal", "sauce bolognaise")]],
+  [GRAINS, [d("ratatouille-boite", "ratatouille")], BOITES],
+  [[...GRAINS.slice(2, 4), d("pomme-de-terre", "pommes de terre"), ...GRAINS.slice(0, 2)], LEGUMES, POISSON],
+  [PATES, LEGUMES.slice(3), FROMAGES],
+  [GRAINS, LEGUMES, BOITES],
+];
+
+/**
+ * Ce qui se mange ce soir sans recette ni courses.
+ *
+ * UNE DENRÉE NE SERT QU'UNE FOIS, d'une idée à l'autre : trois fois « pâtes »
+ * ne font pas trois idées.
+ *
+ * `ici` EST CELUI DE LA PROPOSITION (`ceQuiEstIci`) : mêmes denrées, même
+ * prudence sur le frais. Un féculent pesé doit nourrir la table ; ce qui n'est
+ * pas pesé compte pour assez, comme partout (`suffitAuStock`).
+ */
+export function depannages(catalogue: Catalogue, ici: ReadonlySet<string>, rejeu: Rejeu): Depannage[] {
+  const { alias } = contexte(catalogue);
+  const feculents = new Set([...PATES, ...GRAINS].map((x) => x.id));
+  const etats = new Map<string, EtatIngredient[]>();
+  for (const e of rejeu.parIngredient.values()) {
+    const id = alias(e.ingredient);
+    etats.set(id, [...(etats.get(id) ?? []), e]);
+  }
+  const assez = (id: string): boolean => {
+    if (!feculents.has(id)) return true;
+    const es = etats.get(alias(id)) ?? [];
+    if (es.some((e) => e.grammes == null)) return true;
+    return es.reduce((s, e) => s + e.grammes!, 0) >= FECULENT_G * catalogue.foyer.parts;
+  };
+
+  const pris = new Set<string>();
+  const out: Depannage[] = [];
+  for (const places of IDEES) {
+    if (out.length === DEPANNAGES) break;
+    const denrees = places.map((choix) => choix.find((x) => ici.has(alias(x.id)) && !pris.has(x.id) && assez(x.id)));
+    if (!denrees.every((x): x is Prise => x !== undefined)) continue;
+    for (const x of denrees) pris.add(x.id);
+    out.push({ denrees });
+  }
+  return out;
+}

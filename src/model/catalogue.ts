@@ -18,9 +18,9 @@ import { retenirTypesLisibles } from "./typesLisibles";
 import { retenirLesNoms } from "./plancherGardeManger";
 import type {
   Accept, Cadre, DecorDuPlan, Mur, PlanCuisine, RangementDuPlan, TeinteDecor, TeinteRangement,
-  Accompagnement, Agression, Catalogue, Denree, Emit, EmitKind, Espace, Etape, Etat,
+  Accompagnement, Agression, Catalogue, Denree, DomaineNoeud, GenreNoeud, Emit, EmitKind, Espace, Etape, Etat,
   FamilleDeGarde, Fond, Format, Forme, Foyer, GardeManger, Ingredient, LigneStock, Nature, Outil,
-  MidiSansReste, Plat, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
+  MidiSansReste, Noeud, MaillonChaine, Plat, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
 } from "./types";
 
 const ESPACES: readonly Espace[] = ["frigo", "congelo", "placard"];
@@ -48,6 +48,8 @@ const FORMES: readonly Forme[] = ["rectangle", "demi-lune"];
 const URGENCES: readonly Urgence[] = ["haute", "moyenne", "basse"];
 const NATURES: readonly Nature[] = ["legume-cru", "fruit", "herbe", "sec", "gras", "plat", "autre"];
 const USAGES: readonly Usage[] = ["apero"];
+const GENRES_NOEUD: readonly GenreNoeud[] = ["outil", "savoir-faire"];
+const DOMAINES_NOEUD: readonly DomaineNoeud[] = ["cuisine", "jardin"];
 
 /** Les deux repas que le code nomme en dur : `gamelles()` cherche « le dîner de
  *  la veille », et l'équilibre se mesure sur les repas principaux. Le reste de
@@ -414,6 +416,66 @@ function outils(v: unknown, ou: string): Record<string, Outil> {
   return table;
 }
 
+/**
+ * Les nœuds, validés à la frontière : un genre, un domaine, un prérequis ou une
+ * capacité inconnus font échouer le chargement en disant OÙ. Un prérequis qui
+ * ne mène nulle part rendrait un nœud inacquérable sans un mot.
+ */
+function noeuds(v: unknown, ou: string, capacites: ReadonlySet<string>): Noeud[] {
+  const liste = tableau(v ?? [], ou).map((x, i): Noeud => {
+    const o = obj(x, `${ou}[${i}]`);
+    const c = o["cout"] ?? null;
+    let cout: Noeud["cout"] = null;
+    if (c !== null) {
+      const k = obj(c, `${ou}[${i}].cout`);
+      cout = { min: nombre(k["min"], `${ou}[${i}].cout.min`), max: nombre(k["max"], `${ou}[${i}].cout.max`) };
+      if (cout.min < 0 || cout.min > cout.max)
+        throw new CatalogueInvalide(`${ou}[${i}].cout`, "une fourchette min ≤ max, positive", cout);
+    }
+    return {
+      id: texte(o["id"], `${ou}[${i}].id`),
+      titre: texte(o["titre"], `${ou}[${i}].titre`),
+      genre: parmi(o["genre"], GENRES_NOEUD, `${ou}[${i}].genre`),
+      domaine: parmi(o["domaine"], DOMAINES_NOEUD, `${ou}[${i}].domaine`),
+      capacites: listeDeTextes(o["capacites"] ?? [], `${ou}[${i}].capacites`),
+      prerequis: listeDeTextes(o["prerequis"] ?? [], `${ou}[${i}].prerequis`),
+      cout,
+      acte: texte(o["acte"], `${ou}[${i}].acte`),
+      acquis: booleen(o["acquis"], `${ou}[${i}].acquis`),
+    };
+  });
+  const ids = new Set<string>();
+  for (const [i, n] of liste.entries()) {
+    if (ids.has(n.id)) throw new CatalogueInvalide(`${ou}[${i}].id`, "un id unique", n.id);
+    ids.add(n.id);
+  }
+  for (const [i, n] of liste.entries()) {
+    n.prerequis.forEach((p, j) => {
+      if (!ids.has(p)) throw new CatalogueInvalide(`${ou}[${i}].prerequis[${j}]`, "l'id d'un nœud connu", p);
+    });
+    n.capacites.forEach((k, j) => {
+      if (!capacites.has(k)) throw new CatalogueInvalide(`${ou}[${i}].capacites[${j}]`, "une capacité connue du catalogue", k);
+    });
+  }
+  return liste;
+}
+
+function chaines(v: unknown, ou: string): Record<string, MaillonChaine[]> {
+  const res: Record<string, MaillonChaine[]> = {};
+  for (const [cap, brut] of Object.entries(obj(v ?? {}, ou)))
+    res[cap] = tableau(brut, `${ou}.${cap}`).map((x, i) => {
+      const m = obj(x, `${ou}.${cap}[${i}]`);
+      return {
+        outil: texte(m["outil"], `${ou}.${cap}[${i}].outil`),
+        possede: booleen(m["possede"], `${ou}.${cap}[${i}].possede`),
+        reecrit: texteOuNull(m["reecrit"] ?? null, `${ou}.${cap}[${i}].reecrit`),
+        deltaMin: nombre(m["deltaMin"], `${ou}.${cap}[${i}].deltaMin`),
+        avanceH: nombreOuNull(m["avanceH"] ?? null, `${ou}.${cap}[${i}].avanceH`),
+      };
+    });
+  return res;
+}
+
 function foyer(v: unknown, ou: string): Foyer {
   const o = obj(v, ou);
   const espacesBruts = obj(o["espaces"], `${ou}.espaces`);
@@ -767,7 +829,17 @@ function midiSansReste(v: unknown, plats: ReadonlySet<string>): MidiSansReste {
   const o = obj(v, ou);
   const recette = texte(o["recette"], `${ou}.recette`);
   if (!plats.has(recette)) throw new CatalogueInvalide(`${ou}.recette`, "l'id d'un plat", recette);
-  return { depuis: texte(o["depuis"], `${ou}.depuis`), recette };
+  const dd = o["du_depot"] == null ? null : obj(o["du_depot"], `${ou}.du_depot`);
+  return {
+    depuis: texte(o["depuis"], `${ou}.depuis`),
+    recette,
+    duDepot: dd
+      ? {
+          types: listeDeTextes(dd["types"] ?? [], `${ou}.du_depot.types`),
+          parts: dd["parts"] == null ? 1 : nombre(dd["parts"], `${ou}.du_depot.parts`),
+        }
+      : null,
+  };
 }
 
 function saisons(v: unknown, ou: string): Saisons {
@@ -878,6 +950,10 @@ export function lireCatalogue(brut: unknown): Catalogue {
   const familles = garde(o["garde"] ?? [], "garde");
   const leFond = fond(o["fond"] ?? {}, "fond");
   const lesSaisons = saisons(o["saisons"] ?? {}, "saisons");
+  const capacitesNatives = listeDeTextes(o["capacitesNatives"] ?? [], "capacitesNatives");
+  const capacitesConnues = listeDeTextes(o["capacitesConnues"] ?? [], "capacitesConnues");
+  const lesNoeuds = noeuds(o["noeuds"], "noeuds", new Set(capacitesConnues));
+  const lesChaines = chaines(o["chaines"], "chaines");
   const lePlacard = gardeManger(o["gardeManger"] ?? {}, "gardeManger");
 
   // DEUX RÉFÉRENCES QUI SE VÉRIFIENT ICI, parce qu'une seule pièce ne peut
@@ -960,9 +1036,14 @@ export function lireCatalogue(brut: unknown): Catalogue {
         fenetreJours: nombreOuNull(c["fenetreJours"] ?? null, `conservation[${i}].fenetreJours`),
         manque: texteOuNull(c["manque"] ?? null, `conservation[${i}].manque`),
         noeud: texteOuNull(c["noeud"] ?? null, `conservation[${i}].noeud`),
+        besoin: texteOuNull(c["besoin"] ?? null, `conservation[${i}].besoin`),
         acideSeulement: booleen(c["acideSeulement"], `conservation[${i}].acideSeulement`),
       };
     }),
+    noeuds: lesNoeuds,
+    chaines: lesChaines,
+    capacitesNatives,
+    capacitesConnues,
     stock: tableau(o["stock"] ?? [], "stock").map((x, i) => ligneStock(x, `stock[${i}]`)),
     gardeManger: lePlacard,
     garde: familles,

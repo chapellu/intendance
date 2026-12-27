@@ -45,6 +45,7 @@
 
 import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
 import { marque, SEUIL_A_MANGER } from "./axe";
+import { depannages, type Depannage } from "./depannage";
 import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
 import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, ceSurQuoiCompte, suffitAuStock, type Article, type Suffit } from "./ici";
 import { HEURE, heureDe } from "./heures";
@@ -368,6 +369,15 @@ export interface PropositionDuSoir {
   jourDeCourses: boolean;
   /** Trois ou quatre plats, dans l'ordre. */
   cartes: CarteDuSoir[];
+  /**
+   * T229 — RIEN NE SE FAIT ENTIÈREMENT, MAIS PRESQUE : les plats à qui il ne
+   * manque qu'UN article secondaire, prêts à l'heure. Vide dès qu'une carte se
+   * fait : la règle de T185 (pas de course un jour sans courses) tient, elle ne
+   * rend simplement plus l'écran muet devant un placard plein.
+   */
+  presque: CarteDuSoir[];
+  /** T229 — de quoi manger sans recette, quand la main n'est pas pleine. */
+  depannages: Depannage[];
   /** Le reste, dans le même ordre — « voir plus ». */
   plus: CarteDuSoir[];
   /** Ce qui attend dans le dépôt, du plus pressé au moins — pour le cockpit. */
@@ -609,7 +619,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const soir = soirDe(jeu, repas);
   const jour0 = jeu.jours[0];
   const jourDeCourses = !!jour0 && (e.joursDeCourses ?? JOURS_DE_COURSES).includes(jour0.nom);
-  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   const choix = [...jeu.choix];
   choix[soir] = null;
@@ -635,7 +645,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     (sortiCeSoir(l) && !directAuFeu(catalogue, l.type));
   const ceSoir: Jeu = { ...jeu, stock: jeu.stock.filter((l) => !bloque(l)) };
   const comp = comptoir(ceSoir, choix, soir, savoir);
-  if (!comp) return { soir, repas, jourDeCourses, cartes: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (!comp) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
 
   // T147 — CE QUI ATTEND EST CE QUI EST LÀ : la table `stock` (cuisiné au
   // journal, ou relevé à la main), rien d'autre. `calculer(jeu, choix)` range
@@ -830,7 +840,15 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     if (l) main.push(l);
   }
 
-  const dans = new Set(main.map((c) => c.plat.id));
+  // T229 — UN OIGNON NE VIDE PAS L'ÉCRAN (27/12). « Aucun dîner ne se fait »
+  // devant un stock plein, quand trois plats n'attendaient que lui.
+  const presque = main.length
+    ? []
+    : cartes
+        .filter((c) => c.manque.length === 1 && !c.manqueCentral && !c.horsSaison.length && c.tient)
+        .slice(0, TAILLE);
+
+  const dans = new Set([...main, ...presque].map((c) => c.plat.id));
   // T217 — LE MIDI NE REPREND PAS LE DÎNER : le plat prévu ce soir, sinon la
   // première carte, est écarté de la proposition du midi.
   const platDuSoir = jeu.choix[soir] ?? main[0]?.plat.id;
@@ -842,7 +860,9 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const fournee = fourneeAProposer(catalogue, jeu.stock, fruitsMurs(catalogue, savoir.rejeu, iso), ici,
     new Set([...recents, ...savoir.cuisinesRecemment]), jourDeCourses,
     fruitsAuDelaDuGouter(catalogue, savoir.rejeu, gouters));
-  return { soir, repas, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
+  return { soir, repas, jourDeCourses, cartes: main, presque,
+    depannages: main.length < TAILLE ? depannages(catalogue, ici, savoir.rejeu) : [],
+    plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
     dejeuner: dejeunerDuStock(catalogue, ici, mois, platsDuSoir, recents) };
 }
 

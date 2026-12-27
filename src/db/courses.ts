@@ -15,7 +15,10 @@ import { boitesAAcheter, type LignePanier } from "../model/calcul";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import type { LigneEntree } from "../model/journal";
 
-export const cleDeLArticle = (a: LignePanier): string => cleArticle(a.id, a.unit);
+/** T225 — une sorte voulue à la main a sa ligne, donc sa clé. Une ligne que la
+ *  semaine porte garde la sienne, qu'on lui ait dit une sorte ou non. */
+export const cleDeLArticle = (a: LignePanier): string =>
+  cleArticle(a.id, a.unit, a.n === 0 ? a.variete : undefined);
 
 export async function lireCourses(base: Base): Promise<Map<string, EtatCourse>> {
   const lignes = await base.courses.toArray();
@@ -118,16 +121,34 @@ async function entrerAuStock(base: Base, lignes: readonly LignePanier[]): Promis
       // dit « 500 g de pâtes », pas « un paquet de 500 g ».
       // T140 : SAUF LES BOÎTES ENTIÈRES. Là, la liste a bien compté des
       // boîtes — « 2 boîtes (570 g) » —, et le placard en reçoit deux de 285 g.
-      ...(boitesAAcheter(l) != null
-        ? { unites: boitesAAcheter(l)!, parUnite: { ...l.boite!.contenu } }
-        : {
-            unites: l.unit === UNITE_PLANCHER ? Math.max(1, Math.round(l.qty)) : 1,
-            parUnite: EN_MASSE.has(l.unit) ? { amount: l.qty, unit: l.unit } : null,
-          }),
+      // T225 : ce qui se mange un par un rentre un par un, comme on le compte.
+      ...(l.compte
+        ? { unites: l.qty, parUnite: l.compte.parUnite, mot: l.compte.mot }
+        : (unParUnDe(l) ??
+          (boitesAAcheter(l) != null
+            ? { unites: boitesAAcheter(l)!, parUnite: { ...l.boite!.contenu } }
+            : {
+                unites: l.unit === UNITE_PLANCHER ? Math.max(1, Math.round(l.qty)) : 1,
+                parUnite: EN_MASSE.has(l.unit) ? { amount: l.qty, unit: l.unit } : null,
+              }))),
+      ...(l.variete ? { variete: l.variete } : {}),
       zone: null,
       etat: "sec" as const,
     })),
   );
+}
+
+/** « 6 packs de 4 » → 24 pots, « 90 g » → 6 tranches ; `null` quand l'ingrédient
+ *  ne se compte pas ainsi, ou que l'unité ne le permet pas. */
+function unParUnDe(l: LignePanier): Pick<LigneEntree, "unites" | "parUnite" | "mot"> | null {
+  if (!l.pieces) return null;
+  const { mot, grammes, parAchat } = l.pieces;
+  const n =
+    l.unit === UNITE_PLANCHER ? l.qty * parAchat
+    : l.unit === "g" ? l.qty / grammes
+    : l.unit === "pièce" || l.unit === mot ? l.qty
+    : null;
+  return n === null ? null : { unites: Math.max(1, Math.round(n)), parUnite: { amount: 1, unit: "pièce" }, mot };
 }
 
 /** Les unités dont le modèle sait faire une masse. « 2 gousses » n'en est pas

@@ -15,6 +15,7 @@ import {
   type LotMange,
   type PropositionDuSoir,
 } from "../model/pause";
+import type { Depannage } from "../model/depannage";
 import { bandRepas } from "../model/depot";
 import { nomDuType } from "../model/plancher";
 import { duree, hhmm } from "../ui/format";
@@ -157,6 +158,13 @@ export function raison(c: CarteDuSoir): string | null {
 export const ligneACote = (c: CarteDuSoir): string =>
   c.aCote.length ? `à côté : ${c.aCote.map((a) => a.nom).join(", ")} — ou ce que vous avez` : "";
 
+/** T229 — « Couscous, ratatouille et maquereaux ». */
+export function titreDepannage(d: Depannage): string {
+  const noms = d.denrees.map((x) => x.nom);
+  const t = noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}` : (noms[0] ?? "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 /** La phrase sous le titre de « Ce soir ». */
 export function chapeau(p: PropositionDuSoir): string {
   return p.jourDeCourses
@@ -229,12 +237,19 @@ export const attendSansASortir = (p: PropositionDuSoir): LotMange[] => {
  * la même chose tous les jours apprend à ne plus lire le cockpit (T16) ; celle-
  * ci dit ce soir, et ce qu'il y a.
  *
- * `null` quand la proposition est vide — le cockpit retombe alors sur sa phrase
- * d'avant, qui reste vraie.
+ * T229 — SANS RECETTE FAISABLE, elle dit ce qui se mange quand même, puis le
+ * plat à qui il ne manque qu'une chose. `null` seulement quand il n'y a rien du
+ * tout — le cockpit retombe alors sur sa phrase d'avant, qui reste vraie.
  */
 export function ligneDuCockpit(p: PropositionDuSoir): { titre: string; detail: string } | null {
   const c = p.cartes[0];
-  if (!c) return null;
+  if (!c) {
+    const d = p.depannages[0];
+    const q = p.presque[0];
+    const ou = q ? `${q.plat.titre}, ${ligneAchats(q)}` : "";
+    if (d) return { titre: `Ce soir : ${titreDepannage(d)}`, detail: ["sans recette, rien à acheter", ou && `ou ${ou}`].filter(Boolean).join(" · ") };
+    return q ? { titre: `Ce soir : ${q.plat.titre}`, detail: `${ligneAchats(q)} · ${ligneHeure(q)}` } : null;
+  }
   // CE QUE LA CARTE DIT DÉJÀ NE SE RÉPÈTE PAS : si le plat finit le lot en tête
   // de ce qui attend, la raison le dit, et la queue de ligne passe au suivant.
   const dit = c.presse && "type" in c.presse ? c.presse.type : c.attend?.type;

@@ -159,7 +159,9 @@ export function Coquille({
                   route.ecran === o.route.ecran ||
                   (o.route.ecran === "fil" && EN_PASSE.has(route.ecran)) ||
                   // T216 — la boîte aux lettres s'ouvre depuis les courses.
-                  (o.route.ecran === "courses" && route.ecran === "claude")
+                  (o.route.ecran === "courses" && route.ecran === "claude") ||
+                  // Ce qu'on sait faire s'ouvre depuis le répertoire.
+                  (o.route.ecran === "repertoire" && route.ecran === "savoir-faire")
                 }
               />
             ))}

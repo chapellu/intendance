@@ -9,9 +9,10 @@
 
 import { facteur } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
-import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtPrecision, type LigneEntree } from "../model/journal";
+import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type LigneEntree } from "../model/journal";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
+import { rendreLePainDeLaRation } from "./routines";
 import { jourISO, type Base, type LotStock } from "./schema";
 
 export const lireJournal = (base: Base): Promise<Evenement[]> =>
@@ -115,7 +116,7 @@ export async function journaliserCuisson(
   const saisi = jourISO(aujourdhui);
   const maj = Date.now();
 
-  return base.transaction("rw", base.evenements, base.stock, async () => {
+  return base.transaction("rw", base.evenements, base.stock, base.reglages, async () => {
     const lots = await base.stock.toArray();
     // Les lots déjà servis DANS CETTE CUISSON. Un plat à deux `accepts` ne doit
     // pas les satisfaire tous les deux sur le même bocal — c'est exactement le
@@ -270,12 +271,15 @@ export async function journaliserCuisson(
     // comptée pour ce jour-là (un midi noté tard, après 13 h 30) s'efface, dans
     // la même transaction. Hors créneau compris : une cuisson du midi est une
     // cuisson du midi.
-    if (repas === "dejeuner")
-      await base.evenements
+    if (repas === "dejeuner") {
+      const effacees = await base.evenements
         .where("jour")
         .equals(jour)
         .filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner" && !!e.routine)
         .delete();
+      // Le pain que cette ration avait pris au dépôt revient avec elle.
+      if (effacees) await rendreLePainDeLaRation(base, jour);
+    }
     const evt: EvtCuisine = {
       sorte: "cuisine", jour, saisi, repas, plat: plat.id, parts, maj,
       ...(sacs ? { sacs } : {}),
@@ -477,6 +481,21 @@ export async function corrigerLigne(
     constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
     maj: Date.now(),
   };
+  return (await base.evenements.add(evt as never)) as number;
+}
+
+/**
+ * « Jetés » ou « mangés » : ce qu'est devenu le lot que l'âge a sorti — une
+ * observation datée, rien d'autre. Rend l'id, pour `annulerEvenement`.
+ */
+export async function direLeDevenir(
+  base: Base,
+  ingredient: string,
+  devenu: EvtDevenir["devenu"],
+  aujourdhui = new Date(),
+): Promise<number> {
+  const jour = jourISO(aujourdhui);
+  const evt: Evenement = { sorte: "devenir", ingredient, devenu, jour, saisi: jour, maj: Date.now() };
   return (await base.evenements.add(evt as never)) as number;
 }
 

@@ -1570,3 +1570,16 @@ typed ingredient vocabulary shared with `accepts`/`emits`, which is needed anywa
   or a jar that has not been marked.
 - The full-batch-vs-scale decision is a single rule here (keep full batch when
   emits keep well); the real planner should weigh freezer-drawer budget (#30).
+
+### Nodes (`noeuds.yaml`)
+
+A node is a tool the household owns or a skill it masters, in no domain's
+vocabulary (`domaine: cuisine | jardin`). It carries `capacites` (the vocabulary
+of `rules.yaml` / `household.yaml` / `conservation.yaml`), `prerequis` (other
+node ids), a generic `cout` range in euros (`null` = free), an `acte`, and for
+a tool an optional `kit` (how to name it when missing; default: its title).
+`conservation.yaml` points at its node (`noeud_competence: {noeud: <id>}`)
+instead of repeating title and kit. `verifier.py` refuses an unknown
+prerequisite or capability and any prerequisite cycle; `acquis` is derived from
+the household's equipment. What a node *opens* is never written: `ceQuOuvre`
+(`src/model/noeuds.ts`) computes it from the exported `chaines`.

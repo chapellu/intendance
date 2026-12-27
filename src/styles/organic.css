@@ -853,6 +853,7 @@ a.co-apercu { color: inherit; text-decoration: none; }
 }
 .co-tache.soir .t { font-family: var(--font-heading); font-weight: 400; font-size: 24px; line-height: 1.15; }
 .co-tache.soir .d { margin-top: var(--space-1); font-size: 14px; color: var(--color-neutral-800); }
+.co-tache.question { flex-direction: column; align-items: stretch; }
 .co-repas { display: flex; flex-direction: column; }
 /* Le lien reste dans sa phrase ; c'est sa marge intérieure qui fait la place du pouce. */
 .co-repas a { padding-block: var(--space-3); color: inherit; }
