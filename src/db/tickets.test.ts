@@ -51,6 +51,26 @@ describe("rentrerUnTicket", () => {
     expect((await lireAppris(base)).get("gf|J|SAC CABAS")?.ingredient).toBeNull();
   });
 
+  test("T226 — la sorte et les pots entrent au stock, se retiennent, et ne cochent que leur ligne", async () => {
+    await rentrerUnTicket(
+      base,
+      "2026-10-03",
+      [
+        { cle: "c|C|PENNE", ingredient: "pates", unites: 2, parUnite: { amount: 500, unit: "g" }, prixTTC: 2, variete: "penne" },
+        { cle: "c|C|YAOURT", ingredient: "yaourt-nature", unites: 16, parUnite: { amount: 1, unit: "pièce" }, prixTTC: 3, variete: "", mot: "pot", pieces: 16 },
+      ],
+      new Map([["pates", [{ cle: "pates|penne|unité", variete: "penne" }, { cle: "pates|spaghetti|unité", variete: "spaghetti" }]]]),
+      AUJOURDHUI,
+    );
+    const [e] = await lireJournal(base);
+    expect(e?.sorte === "entree" && e.lignes).toMatchObject([{ variete: "penne" }, { mot: "pot", unites: 16 }]);
+    const appris = await lireAppris(base);
+    expect(appris.get("c|C|PENNE")).toMatchObject({ variete: "penne" });
+    expect(appris.get("c|C|YAOURT")).toMatchObject({ variete: "", pieces: 16 });
+    expect(await base.courses.get("pates|penne|unité")).toMatchObject({ rentre: true });
+    expect(await base.courses.get("pates|spaghetti|unité")).toBeUndefined();
+  });
+
   test("un ticket sans date ne rentre pas", async () => {
     await expect(rentrerUnTicket(base, "", [], new Map(), AUJOURDHUI)).rejects.toThrow(/sans date/);
     expect(await lireJournal(base)).toEqual([]);

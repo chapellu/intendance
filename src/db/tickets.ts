@@ -9,6 +9,7 @@
 
 import type { Base } from "./schema";
 import { journaliserEntree } from "./journal";
+import { memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
 import type { Appris } from "../model/ticketCorrespondance";
 
@@ -19,7 +20,7 @@ export async function lireAppris(base: Base): Promise<Map<string, Appris>> {
 /** Retenir des choix : `ingredient: null` = « pas pour la cuisine ». */
 export async function apprendre(
   base: Base,
-  choix: readonly { cle: string; ingredient: string | null }[],
+  choix: readonly Omit<Appris, "maj">[],
 ): Promise<void> {
   const maj = Date.now();
   await base.libelles.bulkPut(choix.map((c) => ({ ...c, maj })));
@@ -37,6 +38,10 @@ export interface LigneDuTicket {
   unites: number;
   parUnite: LigneEntree["parUnite"];
   prixTTC: number;
+  /** T226 — la sorte, l'unité comptée, et le nombre par article à retenir. */
+  variete?: string;
+  mot?: string;
+  pieces?: number;
 }
 
 /**
@@ -59,7 +64,12 @@ export async function rentrerUnTicket(
   const pourLaCuisine = lignes.filter((l): l is LigneDuTicket & { ingredient: string } => !!l.ingredient);
 
   return base.transaction("rw", base.libelles, base.evenements, base.courses, async () => {
-    await apprendre(base, lignes.map((l) => ({ cle: l.cle, ingredient: l.ingredient })));
+    await apprendre(base, lignes.map((l) => ({
+      cle: l.cle,
+      ingredient: l.ingredient,
+      ...(l.variete !== undefined ? { variete: l.variete } : {}),
+      ...(l.pieces ? { pieces: l.pieces } : {}),
+    })));
     if (pourLaCuisine.length) {
       await journaliserEntree(
         base,
@@ -72,6 +82,8 @@ export async function rentrerUnTicket(
           // la famille de l'ingrédient, pas sur ce champ.
           etat: "sec" as const,
           prixTTC: l.prixTTC,
+          ...(l.variete ? { variete: l.variete } : {}),
+          ...(l.mot !== undefined ? { mot: l.mot } : {}),
         })),
         achat > aujourdhui ? aujourdhui : achat,
         aujourdhui,
@@ -80,7 +92,7 @@ export async function rentrerUnTicket(
     // LA LISTE SE COCHE TOUTE SEULE : l'article est acheté ET rangé. Pas de
     // seconde entrée au stock — elle vient d'être faite, avec le vrai poids.
     const maj = Date.now();
-    const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).map((a) => a.cle)))];
+    const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).filter((a) => memeSorte(a.variete, l.variete)).map((a) => a.cle)))];
     await base.courses.bulkPut(cles.map((cle) => ({ cle, coche: false, rentre: true, maj })));
     return { rentrees: pourLaCuisine.length, cochees: cles.length };
   });

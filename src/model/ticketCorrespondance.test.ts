@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lireCatalogue } from "./catalogue";
 import { lireTicket, type LigneLue } from "./ticket";
-import { candidatsDu, cleDuLibelle, proposer, quantiteDe, suggerer, type Appris } from "./ticketCorrespondance";
+import { candidatsDu, cleDuLibelle, proposer, quantiteDe, sorteDuLibelle, suggerer, type Appris } from "./ticketCorrespondance";
 import type { Catalogue } from "./types";
 
 const catalogue: Catalogue = lireCatalogue(
@@ -120,4 +120,53 @@ test("une ligne vrac sans pesée ne prend pas le format du fond", () => {
   expect(sac?.unite).toMatch(/\d+ k?g/);
   expect(quantiteDe(ligne("POMME DE TERRE VRAC"), "pomme-de-terre", catalogue)).toEqual({ unites: 1, parUnite: null });
   expect(quantiteDe(ligne("RAISIN SEC BIO KG"), "raisins-secs", catalogue).parUnite).toBeNull();
+});
+
+describe("T226 — la sorte et l'unité d'un libellé", () => {
+  const sorte = (libelle: string, id: string) => sorteDuLibelle(libelle, catalogue.rayons.sortes?.[id] ?? []);
+  const evidente = (libelle: string) => proposer("carrefour", ligne(libelle), new Map(), candidats, catalogue).evidente?.id ?? null;
+  const POT = { amount: 1, unit: "pièce" };
+
+  test.each([
+    ["SPAGHETTI N5 500G", "pates", "spaghetti"],
+    ["SPAGHET BIO", "pates", "spaghetti"], // coupé par la caisse
+    ["FARINE BLE T65 1KG", "farine", "T65"],
+    ["THON ENTIER HUILE OLIVE 140G", "thon-boite", "à l'huile d'olive"],
+    ["THON NATUREL 3X80G", "thon-boite", "au naturel"],
+    ["PATES 500G", "pates", ""],
+  ])("%s : %s, sorte « %s »", (libelle, id, voulue) => {
+    expect(sorte(libelle, id)).toBe(voulue);
+  });
+
+  test("la plus précise gagne", () => {
+    expect(sorteDuLibelle("COMPOTE POMMES POIRES", ["pommes", "pommes-poires"])).toBe("pommes-poires");
+  });
+
+  test("« SPAGHETTI » sont des pâtes ; « POMMES » ne sont pas de la compote, ni des macarons des macaronis", () => {
+    expect(evidente("SPAGHETTI N5 500G")).toBe("pates");
+    expect(suggerer("POMMES GOLDEN", candidats).map((c) => c.id)).not.toContain("compote");
+    expect(proposer("carrefour", ligne("POMMES GOLDEN"), new Map(), candidats, catalogue).suggestions.map((c) => c.id)).not.toContain("compote");
+    expect(evidente("MACARONS FRAMBOISE")).toBeNull();
+  });
+
+  test.each([
+    ["YAOURT NATURE X16", "yaourt-nature", 1, 16],
+    ["YAOURT NATURE 16X125G", "yaourt-nature", 2, 32],
+    ["YAOURT NATURE", "yaourt-nature", 1, 4], // le pack du fond
+    ["JAMBON CRU 4 TR", "jambon-cru", 1, 4],
+    ["JAMBON CRU 90G", "jambon-cru", 1, 6], // au poids, une tranche en pèse 15
+  ])("%s (%s) × %i : %i un par un", (libelle, id, quantite, n) => {
+    const q = quantiteDe(ligne(libelle, { quantite }), id, catalogue);
+    expect(q).toMatchObject({ unites: n, parUnite: POT });
+    expect(q.mot).toBe(id === "yaourt-nature" ? "pot" : "tranche");
+  });
+
+  test("un compte illisible ne s'invente pas ; un compte appris sert", () => {
+    expect(quantiteDe(ligne("JAMBON BLANC"), "jambon", catalogue)).toEqual({ unites: 1, parUnite: null });
+    expect(quantiteDe(ligne("JAMBON BLANC", { quantite: 2 }), "jambon", catalogue, 4)).toMatchObject({ unites: 8, mot: "tranche" });
+  });
+
+  test("« 3X80G » fait trois boîtes, pas une", () => {
+    expect(quantiteDe(ligne("THON NATUREL 3X80G"), "thon-boite", catalogue)).toEqual({ unites: 3, parUnite: { amount: 80, unit: "g" } });
+  });
 });

@@ -248,7 +248,9 @@ function Feuille({
   // chimique n'est dans aucune recette ; elle est pourtant dans le placard, et
   // un stock qui refuse de la compter est un stock faux. Son id se tire du nom.
   const nouveau = idDuNom(cherche);
-  const existe = connus.some((c) => c.id === nouveau || pourChercher(c.nom) === q);
+  // Une sorte connue n'est pas un nouveau produit : « spaghetti » sont des pâtes.
+  const existe =
+    connus.some((c) => c.id === nouveau || pourChercher(c.nom) === q) || sortes.some((x) => pourChercher(x.variete) === q);
 
   const choisir = (id: string, variete = "", s?: Suggestion) => {
     setChoisi(id);

@@ -131,3 +131,36 @@ test("un EXIF qui ment (orientation=6 sur une photo droite) n'empêche pas la le
   await expect(page.getByTestId("ticket-rangee")).toHaveCount(2);
   await expect(page.getByTestId("ticket-total")).toContainText("comme le ticket");
 });
+
+// T226 — la sorte se lit au libellé, le pack se compte en pots, et le doigt a
+// le dernier mot, qu'on retient.
+test("un ticket dit la sorte des pâtes et compte les yaourts en pots", async ({ page }) => {
+  test.setTimeout(180_000);
+  const lignes = [
+    "CARREFOUR",
+    "FRANCHEVILLE",
+    col("SPAGHETTI 500G", "1,50"),
+    col("YAOURT NATURE", "2,00"),
+    "2 ARTICLES",
+    col("TOTAL", "3,50"),
+    col("CB", "3,50"),
+    `${avantHier()} 16:28`,
+  ];
+  await scanner(page, lignes);
+  const rangee = (nom: string) => page.getByTestId("ticket-rangee").filter({ hasText: nom });
+  await expect(rangee("SPAGHETTI").locator(".tk-puce.on")).toHaveText("pâtes");
+  await rangee("SPAGHETTI").getByRole("button", { name: "Sorte : spaghetti" }).click();
+  await expect(rangee("SPAGHETTI").getByRole("radio", { name: "spaghetti" })).toBeChecked();
+  await expect(rangee("YAOURT").locator(".tk-qte")).toContainText("pots");
+  await rangee("YAOURT").getByLabel("Unités").fill("16");
+  await page.screenshot({ path: "/tmp/ux/ticket-sortes.png", fullPage: true });
+  await page.getByTestId("ticket-rentrer").dispatchEvent("click");
+  await expect(page.getByTestId("ticket-fait")).toContainText("2 lignes rentrées");
+
+  await page.getByRole("button", { name: "Retour à la liste" }).dispatchEvent("click");
+  // La fois suivante, le pack de seize est connu sans que le papier le dise.
+  await scanner(page, lignes);
+  await expect(rangee("YAOURT").getByLabel("Unités")).toHaveValue("16");
+  await expect(rangee("SPAGHETTI")).toContainText("reconnu");
+  await expect(rangee("SPAGHETTI").getByRole("button", { name: "Sorte : spaghetti" })).toBeVisible();
+});

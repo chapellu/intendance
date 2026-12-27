@@ -12,6 +12,7 @@
 // Sauf quand la ligne porte un EAN (facture drive, T160) : c'est lui la clé.
 
 import type { Catalogue, Quantite } from "./types";
+import { piecesDAchat } from "./plancherGardeManger";
 import { formatDe, type Enseigne, type LigneLue } from "./ticket";
 
 export interface Candidat {
@@ -25,6 +26,11 @@ export interface Candidat {
 export interface Appris {
   cle: string;
   ingredient: string | null;
+  /** T226 — la sorte dite pour ce libellé : `""` = aucune, absent = jamais dite. */
+  variete?: string;
+  /** T226 — combien de pots ou de tranches dans un article, quand le doigt l'a
+   *  dit : un pack de seize dont le libellé se tait. */
+  pieces?: number;
   maj: number;
 }
 
@@ -60,7 +66,9 @@ export function candidatsDu(catalogue: Catalogue): Candidat[] {
     // d'un mot de plus que l'id (« crème fraîche » pour `creme`), et court.
     // Sinon c'est une consigne (« poires pas trop grosses, mûres… ») et le
     // libellé du placard — l'id lui-même — dit mieux ce qu'on achète.
-    const parId = id.replace(/-/g, " ");
+    // Le nom accentué du catalogue quand il en a un : « pâtes », pas « pates ».
+    const dit = catalogue.rayons.noms?.[id];
+    const parId = dit && dit.length <= 24 && !/[,(]/.test(dit) ? dit : id.replace(/-/g, " ");
     const n =
       nom && !SOUS_PRODUIT.test(plat(nom)) && nom.length <= 24 && !/[,(—–]/.test(nom) && mots(nom).length <= mots(parId).length + 1 ? nom : parId;
     const avant = noms.get(id);
@@ -160,6 +168,51 @@ function classer(libelle: string, candidats: readonly Candidat[], n = 3): (reado
     .slice(0, n);
 }
 
+/* ══════════════════════════════════════════════════════════════ la sorte */
+
+/** Les mots qui comptent d'une sorte ou d'un libellé, chiffres compris (« T65 »). */
+const motsDeSorte = (s: string): string[] =>
+  plat(s)
+    .replace(/œ/g, "oe")
+    .split(/[^a-z0-9]+/)
+    .filter((m) => m && !VIDES.has(m))
+    .map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m));
+
+/** « SPAGHET » dit spaghetti : la caisse coupe ses libellés. Une lettre de
+ *  moins n'est pas une coupe mais un autre mot : des macarons, des macaronis. */
+const memeMot = (lu: string, voulu: string): boolean =>
+  lu === voulu || (lu.length >= 5 && voulu.startsWith(lu) && voulu.length - lu.length >= 2);
+
+/**
+ * La sorte que dit un libellé, parmi celles qu'on connaît — T226. `""` quand il
+ * n'en dit aucune : on ne devine pas. La plus précise gagne (« pommes-poires »
+ * avant « pommes »).
+ */
+export function sorteDuLibelle(libelle: string, sortes: readonly string[]): string {
+  const lus = motsDeSorte(libelle);
+  let mieux = "";
+  let n = 0;
+  for (const s of sortes) {
+    const m = motsDeSorte(s);
+    if (m.length > n && m.every((x) => lus.some((l) => memeMot(l, x)))) [mieux, n] = [s, m.length];
+  }
+  return mieux;
+}
+
+/**
+ * L'ingrédient que nomme une sorte en tête de libellé : « SPAGHETTI N5 » sont
+ * des pâtes, sans que le mot y soit. Une sorte qui est aussi un ingrédient
+ * (« pommes », pour la compote) ne dit rien.
+ */
+function parLaSorte(libelle: string, candidats: readonly Candidat[], catalogue: Catalogue): Candidat | null {
+  const tete = motsDeSorte(libelle)[0];
+  if (!tete || tete.length < 5) return null;
+  if (candidats.some((c) => motsDeSorte(c.id).some((m) => memeMot(tete, m)))) return null;
+  for (const [id, sortes] of Object.entries(catalogue.rayons.sortes ?? {}))
+    if (sortes.some((s) => memeMot(tete, motsDeSorte(s)[0] ?? ""))) return candidats.find((c) => c.id === id) ?? null;
+  return null;
+}
+
 /* ════════════════════════════════════════════════════════ proposition */
 
 export interface Proposition {
@@ -178,15 +231,32 @@ export function proposer(
   ligne: LigneLue,
   appris: ReadonlyMap<string, Appris>,
   candidats: readonly Candidat[],
+  catalogue?: Catalogue,
 ): Proposition {
   const cle = cleDeLaLigne(enseigne, ligne);
   const a = appris.get(cle);
   const classes = classer(ligne.libelle, candidats);
-  const suggestions = classes.map(([c]) => c);
+  const nommee = catalogue ? parLaSorte(ligne.libelle, candidats, catalogue) : null;
+  const suggestions = [...(nommee ? [nommee] : []), ...classes.map(([c]) => c).filter((c) => c.id !== nommee?.id)].slice(0, 3);
   const [premier, second] = classes;
-  const evidente = premier && premier[1] >= 0.6 && (!second || premier[1] >= 1.4 * second[1]) ? premier[0] : null;
+  const evidente = nommee ? nommee : premier && premier[1] >= 0.6 && (!second || premier[1] >= 1.4 * second[1]) ? premier[0] : null;
   if (a) return { cle, ingredient: a.ingredient, reconnu: true, suggestions, evidente };
   return { cle, ingredient: undefined, reconnu: false, suggestions, evidente };
+}
+
+/** « 16X125G », « 3 x 80 g » : combien, et de quoi. */
+function lotDe(libelle: string): { n: number; format: Quantite } | null {
+  const m = /\b(\d{1,2})\s*[X×]\s*(\d+(?:[.,]\d+)?\s*(?:KG|GR|G|CL|ML|L))\b/i.exec(libelle);
+  const format = m ? formatDe(m[2]!) : null;
+  return m && format && Number(m[1]) > 0 ? { n: Number(m[1]), format } : null;
+}
+
+/** « X16 », « 16 POTS », « 4 TR » — le nombre écrit d'un article. */
+function piecesEcrites(libelle: string, mot: string): number | undefined {
+  const m =
+    /\bX\s?(\d{1,2})\b/i.exec(libelle) ??
+    (mot === "tranche" ? /\b(\d{1,2})\s?(?:TRANCHES?|TRCHES?|TR|T)\b/i : /\b(\d{1,2})\s?POTS?\b/i).exec(libelle);
+  return m && Number(m[1]) > 0 ? Number(m[1]) : undefined;
 }
 
 /**
@@ -198,7 +268,30 @@ export function quantiteDe(
   ligne: Pick<LigneLue, "libelle" | "poidsKg" | "quantite">,
   ingredient: string,
   catalogue: Catalogue,
-): { unites: number; parUnite: Quantite | null } {
+  /** T226 — combien de pots dans un article, appris de la dernière fois. */
+  apprises?: number,
+): { unites: number; parUnite: Quantite | null; mot?: string } {
+  // T226 — CE QUI SE MANGE UN PAR UN RENTRE UN PAR UN : « X16 » fait seize pots,
+  // « 4 TR » quatre tranches, un poids se divise. Rien de lisible : l'article
+  // reste un paquet, on n'invente pas son compte.
+  const id = catalogue.rayons.aliases[ingredient] ?? ingredient;
+  const lot = lotDe(ligne.libelle);
+  const piece = catalogue.rayons.pieces?.[id];
+  if (piece) {
+    const articles = Math.max(1, ligne.quantite);
+    const achat = catalogue.fond.denrees.find((d) => (catalogue.rayons.aliases[d.ingredient] ?? d.ingredient) === id)?.unite;
+    const g = formatDe(ligne.libelle);
+    const n = ligne.poidsKg
+      ? (ligne.poidsKg * 1000) / piece.grammes / articles
+      : (apprises ??
+        lot?.n ??
+        piecesEcrites(ligne.libelle, piece.mot) ??
+        (g?.unit === "g" ? g.amount / piece.grammes : null) ??
+        (achat ? piecesDAchat(catalogue, id, achat)?.parAchat : undefined));
+    if (n) return { unites: Math.max(1, Math.round(n * articles)), parUnite: { amount: 1, unit: "pièce" }, mot: piece.mot };
+  }
+  // « 3X80G » : trois boîtes de 80 g, pas une.
+  if (lot && !ligne.poidsKg) return { unites: Math.max(1, ligne.quantite) * lot.n, parUnite: lot.format };
   if (ligne.poidsKg) return { unites: 1, parUnite: { amount: Math.round(ligne.poidsKg * 1000), unit: "g" } };
   const fond = catalogue.fond.denrees.find((d) => d.ingredient === ingredient);
   // Le format du fond est celui d'un PAQUET : il ne dit rien d'une ligne

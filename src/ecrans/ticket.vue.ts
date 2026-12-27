@@ -10,6 +10,7 @@ import type { TicketLu } from "../model/ticket";
 import {
   proposer,
   quantiteDe,
+  sorteDuLibelle,
   type Appris,
   type Candidat,
 } from "../model/ticketCorrespondance";
@@ -29,23 +30,34 @@ export interface Rangee {
   suggestions: Candidat[];
   unites: number;
   parUnite: Quantite | null;
+  /** T226 — « pot », « tranche » : `unites` les compte un par un. */
+  mot?: string;
+  /** T226 — la sorte, `""` quand le libellé n'en dit pas. */
+  variete: string;
+  /** Combien d'articles sur le papier : ce qu'il faut pour apprendre un pack. */
+  articles: number;
   ignoree: boolean;
 }
+
+/** Les sortes connues d'un ingrédient : celles du catalogue, et du journal. */
+export type Sortes = (ingredient: string) => readonly string[];
 
 export function rangeesDu(
   lu: TicketLu,
   appris: ReadonlyMap<string, Appris>,
   candidats: readonly Candidat[],
   catalogue: Catalogue,
+  sortes: Sortes = () => [],
 ): Rangee[] {
   return lu.lignes.map((l) => {
-    const p = proposer(lu.enseigne, l, appris, candidats);
+    const p = proposer(lu.enseigne, l, appris, candidats, catalogue);
+    const a = p.reconnu ? appris.get(p.cle) : undefined;
     // Un premier nettement devant est PRÉSÉLECTIONNÉ — toujours modifiable, et
     // il n'est appris qu'au « Tout rentrer », donc vu par le doigt.
     // T160 — un rayon qui ne mange pas (DROGUERIE) propose « pas pour la
     // cuisine », de la même façon : vu, modifiable, appris au « Tout rentrer ».
     const ingredient = p.reconnu ? p.ingredient : l.horsCuisine ? null : (p.evidente?.id ?? undefined);
-    const q = ingredient ? quantiteDe(l, ingredient, catalogue) : { unites: Math.max(1, l.quantite), parUnite: null };
+    const q = ingredient ? quantiteDe(l, ingredient, catalogue, a?.pieces) : { unites: Math.max(1, l.quantite), parUnite: null };
     return {
       rang: l.rang,
       cle: p.cle,
@@ -58,6 +70,8 @@ export function rangeesDu(
       ingredient,
       suggestions: p.suggestions,
       ...q,
+      variete: a?.variete ?? (ingredient ? sorteDuLibelle(l.libelle, sortes(ingredient)) : ""),
+      articles: Math.max(1, l.quantite),
       // Une ligne de comptoir n'a pas d'article : on ne la rentre pas à
       // l'aveugle. « pas pour la cuisine » appris : ignorée d'office.
       ignoree: l.opaque || ingredient === null,
@@ -72,10 +86,13 @@ export function choisir(
   ingredient: string | null,
   lu: TicketLu,
   catalogue: Catalogue,
+  sortes: Sortes = () => [],
 ): Rangee {
   const ligne = lu.lignes[r.rang]!;
   const q = ingredient ? quantiteDe(ligne, ingredient, catalogue) : { unites: r.unites, parUnite: r.parUnite };
-  return { ...r, ingredient, reconnu: false, ...q, ignoree: ingredient === null };
+  const { mot: _, ...reste } = r;
+  const variete = ingredient ? sorteDuLibelle(ligne.libelle, sortes(ingredient)) : "";
+  return { ...reste, ingredient, reconnu: false, ...q, variete, ignoree: ingredient === null };
 }
 
 /** Ce qui part en base : les rangées décidées. Une rangée ignorée sans choix
@@ -83,7 +100,16 @@ export function choisir(
 export function aRentrer(rangees: readonly Rangee[]): LigneDuTicket[] {
   return rangees
     .filter((r) => r.ingredient !== undefined && (r.ingredient === null || !r.ignoree))
-    .map((r) => ({ cle: r.cle, ingredient: r.ingredient ?? null, unites: r.unites, parUnite: r.parUnite, prixTTC: r.net }));
+    .map((r) => ({
+      cle: r.cle,
+      ingredient: r.ingredient ?? null,
+      unites: r.unites,
+      parUnite: r.parUnite,
+      prixTTC: r.net,
+      variete: r.variete.trim(),
+      // Un compte qui ne tombe pas juste (une pesée) n'apprend rien du pack.
+      ...(r.mot ? { mot: r.mot, ...(r.unites % r.articles ? {} : { pieces: r.unites / r.articles }) } : {}),
+    }));
 }
 
 export const nbAuStock = (rangees: readonly Rangee[]): number =>
