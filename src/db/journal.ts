@@ -452,6 +452,10 @@ export async function corrigerLigne(
   return (await base.evenements.add(evt as never)) as number;
 }
 
+/** Défaire une écriture du journal : le stock se rejoue comme si elle n'avait
+ *  jamais eu lieu. Pour ce qu'on vient de faire, tant que l'écran le propose. */
+export const annulerEvenement = (base: Base, id: number): Promise<void> => base.evenements.delete(id);
+
 /**
  * « Je n'en ai plus », dit là où on le découvre — T207.
  *

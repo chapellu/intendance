@@ -37,7 +37,18 @@ test("corriger puis retirer une ligne des paquets ouverts", async ({ page }) => 
   await pates.getByRole("button", { name: "OK" }).click();
   await pates.getByRole("button", { name: "corriger : pates" }).click();
   await expect(pates.locator("b")).toHaveText("2");
-  await pates.getByRole("button", { name: "Annuler" }).click();
+  // Toucher la ligne la referme, sans rien écrire.
+  await pates.getByRole("button", { name: "corriger : pates" }).click();
+  await expect(pates.locator("b")).toHaveCount(0);
+
+  // T222 — UN DOIGT DE TROP SE RATTRAPE : « Annuler » rend le compte d'avant.
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await pates.getByRole("button", { name: "corriger : pates" }).click();
+  await expect(pates.locator("b")).toHaveText("3");
+  await carte(page, "biscottes").getByRole("button", { name: "je n’en ai plus : biscottes" }).click();
+  await expect(carte(page, "biscottes")).toHaveCount(0);
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect(carte(page, "biscottes")).toHaveCount(1);
 
   // JE N'EN AI PLUS : un seul tap, et la ligne sort — de la carte comme de sa
   // zone. Les autres denrées de la zone restent : ce n'est pas un relevé.
@@ -62,4 +73,8 @@ test("ajouter à une zone ce que le relevé ne connaît pas", async ({ page }) =
   const ligne = dessus.locator(".co-lot").filter({ hasText: /^lentilles corail/ });
   await expect(ligne).toHaveCount(1);
   await expect(ligne).toContainText("ajouté au relevé");
+
+  // T222 — le relevé entier se rattrape aussi.
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect(ligne).toHaveCount(0);
 });

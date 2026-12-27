@@ -19,16 +19,22 @@ export function Bouton({
   large = false,
   inactif = false,
   envoie = false,
+  nom,
+  ouvert,
   onClick,
   children,
 }: Allure & {
   inactif?: boolean;
   /** Le bouton qui envoie son formulaire. */
   envoie?: boolean;
+  /** Le nom annoncé, quand plusieurs boutons de l'écran portent le même mot. */
+  nom?: string;
+  /** Le bouton ouvre quelque chose sur place : est-ce ouvert ? */
+  ouvert?: boolean;
   onClick?: () => void;
 }) {
   return (
-    <button type={envoie ? "submit" : "button"} className={classe(variante, large)} disabled={inactif} onClick={onClick}>
+    <button type={envoie ? "submit" : "button"} className={classe(variante, large)} disabled={inactif} aria-label={nom} aria-expanded={ouvert} onClick={onClick}>
       {children}
     </button>
   );
