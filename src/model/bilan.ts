@@ -17,6 +17,7 @@
 // ingrédient à vraie saison n'est ni de saison ni hors saison : il sort du
 // dénominateur (`repasConcernes`) au lieu de tirer la part vers le bas.
 
+import { auDixiemeDEuro, coutParPart, faisableAvecLeStock, type ContexteCout } from "./cout";
 import type { EvtCuisine, Evenement } from "./journal";
 import { saisonDuPlat } from "./saisons";
 import type { Catalogue, EmitKind, Plat } from "./types";
@@ -46,6 +47,12 @@ export interface Periode {
   deSaison: number;
   /** Les repas dont le plat a au moins un ingrédient à vraie saison. */
   repasConcernes: number;
+  /** Les repas dont le coût par part a pu être calculé (`cout.ts`). */
+  repasChiffres: number;
+  /** La somme de leurs coûts par part, en euros. */
+  sommeParPart: number;
+  /** Par plat chiffré, son coût moyen par part : le plus cher d'abord (puis par id). */
+  platsChiffres: { plat: string; parPart: number }[];
 }
 
 export interface Part {
@@ -60,9 +67,21 @@ export interface Statistique {
   tendance: Tendance;
 }
 
+export interface CoutBilan {
+  /** Le coût moyen par part, en euros, ou `null` sans repas chiffré. */
+  courante: number | null;
+  precedente: number | null;
+  /** « moins-bien » : le coût par part monte d'au moins `SEUIL_DE_COUT`. */
+  tendance: Tendance;
+}
+
+/** Un coût par part qui monte (ou baisse) d'au moins un dixième. */
+export const SEUIL_DE_COUT = 0.1;
+
 export type Suggestion =
   | { sorte: "jete"; ingredient: string; fois: number }
   | { sorte: "reste"; auDepot: number }
+  | { sorte: "cout"; plat: string; titre: string; parPart: number; moinsCher: { titre: string; parPart: number } | null }
   | { sorte: "saison"; plat: string; titre: string; legumes: boolean; saison: boolean };
 
 export interface Bilan {
@@ -74,6 +93,8 @@ export interface Bilan {
   legumes: Statistique;
   /** La part des repas de saison (sur `repasConcernes`). */
   saison: Statistique;
+  /** `null` quand l'app n'a aucun prix : la ligne n'existe pas. */
+  cout: CoutBilan | null;
   suggestions: Suggestion[];
   /** Rien à lire dans les deux périodes : ni repas noté, ni réponse. */
   vide: boolean;
@@ -116,6 +137,9 @@ function periodeVide(): Periode {
     avecLegumes: 0,
     deSaison: 0,
     repasConcernes: 0,
+    repasChiffres: 0,
+    sommeParPart: 0,
+    platsChiffres: [],
   };
 }
 
@@ -155,6 +179,23 @@ function platDeSaison(catalogue: Catalogue, cuisines: ReadonlySet<string>, mois:
 }
 
 /**
+ * Le plat le moins cher par part, de ceux qui se chiffrent, se font avec le
+ * stock et ne sont pas le plat qui pèse : la suggestion « essayez plutôt ».
+ */
+function platMoinsCher(catalogue: Catalogue, ctx: ContexteCout, cher: { plat: string; parPart: number }) {
+  let meilleur: { plat: Plat; parPart: number } | null = null;
+  for (const p of catalogue.plats) {
+    if (p.id === cher.plat || !p.cuisinable || p.role !== "plat" || serviParUnReste(p)) continue;
+    const c = coutParPart(p, p.portions, ctx, catalogue);
+    if (c == null || auDixiemeDEuro(c) >= auDixiemeDEuro(cher.parPart)) continue;
+    if (!faisableAvecLeStock(p, ctx, catalogue)) continue;
+    if (!meilleur || c < meilleur.parPart - 1e-9 || (Math.abs(c - meilleur.parPart) <= 1e-9 && p.id < meilleur.plat.id))
+      meilleur = { plat: p, parPart: c };
+  }
+  return meilleur;
+}
+
+/**
  * `restesAuDepot` : ce que le dépôt contient aujourd'hui en restes ou en boîtes.
  * Sans lui (0), un recul des restes ne suggère rien : on ne propose pas de
  * mettre au menu ce qui n'est pas là.
@@ -164,12 +205,15 @@ export function bilan(
   catalogue: Catalogue,
   aujourdhui: string,
   restesAuDepot = 0,
+  /** Les prix connus, le stock : sans lui, pas de ligne de coût. */
+  cout: ContexteCout | null = null,
 ): Bilan {
   const plats = new Map(catalogue.plats.map((p) => [p.id, p]));
   const periodes = [periodeVide(), periodeVide()] as const;
   const fois = [new Map<string, number>(), new Map<string, number>()] as const;
   const origine = rang(aujourdhui);
   const cuisinesRecemment = new Set<string>();
+  const parPlat = [new Map<string, number[]>(), new Map<string, number[]>()] as const;
 
   for (const e of evenements) {
     const age = origine - rang(e.jour);
@@ -182,6 +226,14 @@ export function bilan(
       const plat = plats.get(e.plat);
       if (serviParUnReste(plat)) p.servisParUnReste++;
       if (i === 0) cuisinesRecemment.add(e.plat);
+      if (plat && cout) {
+        const c = coutParPart(plat, e.parts, cout, catalogue);
+        if (c != null) {
+          p.repasChiffres++;
+          p.sommeParPart += c;
+          parPlat[i]!.set(e.plat, [...(parPlat[i]!.get(e.plat) ?? []), c]);
+        }
+      }
       if (plat) {
         if (plat.apports.legumes.length > 0) p.avecLegumes++;
         const s = saisonDuPlat(catalogue, plat, Number(e.jour.slice(5, 7)));
@@ -199,6 +251,11 @@ export function bilan(
     periodes[i]!.ingredientsJetes = [...fois[i]!]
       .map(([ingredient, n]) => ({ ingredient, fois: n }))
       .sort((x, y) => y.fois - x.fois || x.ingredient.localeCompare(y.ingredient));
+
+  for (const i of [0, 1] as const)
+    periodes[i]!.platsChiffres = [...parPlat[i]!]
+      .map(([plat, cs]) => ({ plat, parPart: cs.reduce((a, b) => a + b, 0) / cs.length }))
+      .sort((x, y) => y.parPart - x.parPart || x.plat.localeCompare(y.plat));
 
   const [courante, precedente] = periodes;
   const jete: Statistique = {
@@ -242,6 +299,28 @@ export function bilan(
       });
   }
 
+  let coutBilan: CoutBilan | null = null;
+  if (cout && cout.prix.size > 0) {
+    const moy = (q: Periode) => (q.repasChiffres > 0 ? q.sommeParPart / q.repasChiffres : null);
+    const [a, b] = [moy(courante), moy(precedente)];
+    let t: Tendance = "pas-assez";
+    if (a != null && b != null && courante.repasChiffres >= REPAS_MINIMUM && precedente.repasChiffres >= REPAS_MINIMUM) {
+      t = a >= b * (1 + SEUIL_DE_COUT) - 1e-9 ? "moins-bien" : a <= b * (1 - SEUIL_DE_COUT) + 1e-9 ? "mieux" : "pareil";
+    }
+    coutBilan = { courante: a, precedente: b, tendance: t };
+    const cher = courante.platsChiffres[0];
+    if (t === "moins-bien" && cher) {
+      const autre = platMoinsCher(catalogue, cout, cher);
+      suggestions.push({
+        sorte: "cout",
+        plat: cher.plat,
+        titre: plats.get(cher.plat)?.titre ?? cher.plat,
+        parPart: cher.parPart,
+        moinsCher: autre ? { titre: autre.plat.titre, parPart: autre.parPart } : null,
+      });
+    }
+  }
+
   const vide = periodes.every((p) => p.repasNotes === 0 && p.jetes === 0);
-  return { courante, precedente, jete, restes, legumes, saison, suggestions, vide };
+  return { courante, precedente, jete, restes, legumes, saison, cout: coutBilan, suggestions, vide };
 }
