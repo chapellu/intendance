@@ -17,6 +17,18 @@ export interface ArticlePropose {
   ingredient?: string;
 }
 
+/** Où est allé le reste d'un plat, quand le foyer l'a dit. */
+export type RestePropose = "frigo" | "congelo" | "rien";
+
+export interface CaseProposee {
+  jour: string;
+  repas: "dejeuner" | "diner";
+  geste: "poser" | "retirer" | "dehors";
+  recette?: string;
+  plat?: string;
+  parts?: number;
+}
+
 export type ContenuPropose =
   | { type: "a-la-liste"; articles: ArticlePropose[] }
   | {
@@ -27,11 +39,16 @@ export type ContenuPropose =
       repas?: Repas;
       jour: string;
       remplacements?: { de: string; par: string }[];
+      reste?: RestePropose;
       note?: string;
     }
   | { type: "pas-ce-midi"; jour: string }
   | { type: "plus-de"; ingredients: { nom: string; ingredient?: string }[] }
-  | { type: "achats"; articles: ArticlePropose[]; ou?: string };
+  | { type: "achats"; articles: ArticlePropose[]; ou?: string }
+  /** T228 — « il reste trois œufs » : ce qu'il reste, pas ce qu'on a pris. */
+  | { type: "stock"; constats: (ArticlePropose & { quantite: number })[] }
+  | { type: "menu"; repas: CaseProposee[] }
+  | { type: "restes-finis"; restes: { ref: string; nom: string }[] };
 
 export type Proposition = ContenuPropose & {
   id: string;
@@ -81,10 +98,29 @@ function lireArticle(v: unknown): ArticlePropose | null {
   });
 }
 
-function lireArticles(v: unknown): ArticlePropose[] | null {
+const partsValides = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 50 ? v : undefined;
+
+type Case = { [K in keyof Required<CaseProposee>]: CaseProposee[K] | undefined } & Pick<CaseProposee, "jour" | "repas" | "geste">;
+
+function lireCase(v: unknown): CaseProposee | null {
+  const c = v as Record<string, unknown> | null;
+  const jour = jourValide(c?.["jour"]);
+  const repas = c?.["repas"];
+  const geste = c?.["geste"];
+  if (!c || !jour || (repas !== "dejeuner" && repas !== "diner")) return null;
+  if (geste !== "poser" && geste !== "retirer" && geste !== "dehors") return null;
+  const recette = txt(c["recette"], 80);
+  if (geste !== "poser") return { jour, repas, geste };
+  return recette ? sans<Case>({ jour, repas, geste, recette, plat: txt(c["plat"], 200), parts: partsValides(c["parts"]) }) : null;
+}
+
+/** Tous les éléments se lisent, ou la proposition entière est écartée : une
+ *  semaine à moitié lue ne serait pas celle qui a été dite. */
+function lireTous<T>(v: unknown, lire: (x: unknown) => T | null): T[] | null {
   if (!Array.isArray(v) || !v.length || v.length > 20) return null;
-  const l = v.map(lireArticle);
-  return l.every((x): x is ArticlePropose => !!x) ? l : null;
+  const l = v.map(lire);
+  return l.every((x): x is Awaited<T> & T => x !== null) ? (l as T[]) : null;
 }
 
 /** Une proposition telle que la boîte l'a rendue, ou `null`. */
@@ -97,11 +133,11 @@ export function lireProposition(v: unknown): Proposition | null {
   const tete = sans({ id, creeeLe, par: txt(p["par"], 120) ?? "Claude", dit: txt(p["dit"], 200) });
   switch (p["type"]) {
     case "a-la-liste": {
-      const articles = lireArticles(p["articles"]);
+      const articles = lireTous(p["articles"], lireArticle);
       return articles ? { ...tete, type: "a-la-liste", articles } : null;
     }
     case "achats": {
-      const articles = lireArticles(p["articles"]);
+      const articles = lireTous(p["articles"], lireArticle);
       return articles ? { ...tete, ...sans({ type: "achats" as const, articles, ou: txt(p["ou"], 120) }) } : null;
     }
     case "pas-ce-midi": {
@@ -109,15 +145,15 @@ export function lireProposition(v: unknown): Proposition | null {
       return jour ? { ...tete, type: "pas-ce-midi", jour } : null;
     }
     case "plus-de": {
-      const l = Array.isArray(p["ingredients"]) && p["ingredients"].length <= 20 ? p["ingredients"].map(lireArticle) : null;
-      if (!l?.length || !l.every((x): x is ArticlePropose => !!x)) return null;
+      const l = lireTous(p["ingredients"], lireArticle);
+      if (!l) return null;
       return { ...tete, type: "plus-de", ingredients: l.map((a) => sans({ nom: a.nom, ingredient: a.ingredient })) };
     }
     case "cuisson": {
       const plat = txt(p["plat"], 120);
       const jour = jourValide(p["jour"]);
       if (!plat || !jour) return null;
-      const parts = p["parts"];
+      const reste = p["reste"];
       const repas = typeof p["repas"] === "string" && REPAS.includes(p["repas"]) ? (p["repas"] as Repas) : undefined;
       const remp = Array.isArray(p["remplacements"])
         ? p["remplacements"]
@@ -137,12 +173,33 @@ export function lireProposition(v: unknown): Proposition | null {
           plat,
           jour,
           recette: txt(p["recette"], 80),
-          parts: typeof parts === "number" && Number.isInteger(parts) && parts > 0 && parts <= 50 ? parts : undefined,
+          parts: partsValides(p["parts"]),
           repas,
           remplacements: remp?.length ? remp : undefined,
+          reste: reste === "frigo" || reste === "congelo" || reste === "rien" ? (reste as RestePropose) : undefined,
           note: txt(p["note"], 200),
         }),
       };
+    }
+    case "stock": {
+      const l = lireTous(p["constats"], (v) => {
+        const a = lireArticle(v);
+        return a?.quantite ? { ...a, quantite: a.quantite } : null;
+      });
+      return l ? { ...tete, type: "stock", constats: l } : null;
+    }
+    case "menu": {
+      const repas = lireTous(p["repas"], lireCase);
+      return repas ? { ...tete, type: "menu", repas } : null;
+    }
+    case "restes-finis": {
+      const restes = lireTous(p["restes"], (v) => {
+        const r = v as Record<string, unknown> | null;
+        const ref = txt(r?.["ref"], 80);
+        const nom = txt(r?.["nom"], 200);
+        return ref && nom ? { ref, nom } : null;
+      });
+      return restes ? { ...tete, type: "restes-finis", restes } : null;
     }
     default:
       return null;
@@ -215,6 +272,42 @@ export function listePourLaBoite(lignes: readonly LigneEnvoyee[], texte: string,
   return sans({ version: empreinte(JSON.stringify([jour ?? "", t, l])), jour, texte: t, lignes: l });
 }
 
+/* ───────────────────────────────────────────────── l'envoi de la cuisine */
+
+export interface CuisineBrute {
+  jour: string;
+  stock: { id: string; nom: string; reste: string; ou?: string; vu?: string }[];
+  prets: { ref: string; nom: string; reste: string; ou: string; depuis?: string }[];
+  menu: {
+    jour: string;
+    repas: "dejeuner" | "diner";
+    etat: "libre" | "a-cuisiner" | "cuisine" | "reste" | "dehors";
+    recette?: string;
+    titre?: string;
+    parts?: number;
+  }[];
+  plats: { id: string; titre: string; minutes?: number; manque: string[] }[];
+}
+
+export type CuisineEnvoyee = CuisineBrute & { version: string };
+
+/**
+ * La cuisine telle que Claude la lit — T228 : ce qu'il reste, ce qui est prêt,
+ * la semaine, ce que ce stock permet. Des phrases de l'app, aux bornes du
+ * serveur (`serveur/src/cuisine.ts`), sans un prix et sans rien des enfants.
+ */
+export function cuisinePourLaBoite(c: CuisineBrute): CuisineEnvoyee {
+  const t = (s: string, max: number): string => s.slice(0, max) || "?";
+  const bornee: CuisineBrute = {
+    jour: c.jour,
+    stock: c.stock.slice(0, 400).map((x) => ({ ...x, id: t(x.id, 80), nom: t(x.nom, 120), reste: t(x.reste, 80) })),
+    prets: c.prets.slice(0, 100).map((x) => ({ ...x, nom: t(x.nom, 120), reste: t(x.reste, 80), ou: t(x.ou, 40) })),
+    menu: c.menu.slice(0, 60).map((x) => ({ ...x, ...(x.titre ? { titre: t(x.titre, 160) } : {}) })),
+    plats: c.plats.slice(0, 250).map((x) => ({ ...x, titre: t(x.titre, 160), manque: x.manque.slice(0, 5).map((m) => t(m, 80)) })),
+  };
+  return { version: empreinte(JSON.stringify(bornee)), ...bornee };
+}
+
 /* ──────────────────────────────────────────── d'un nom à un ingrédient */
 
 /**
@@ -243,26 +336,6 @@ export function resoudre(
   return { ingredient: idDuNom(a.nom) || "article", nouveau: true };
 }
 
-/** Au-delà, un nombre de paquets est un malentendu (« 500 » pour 500 g). */
-export const UNITES_MAX = 50;
-
-/** Combien d'unités d'achat : une quantité sans unité, ou en pièces, compte
- *  des paquets ; « 500 g » se range comme un paquet. La carte montre ce
- *  nombre-là, pas un autre : c'est lui que le doigt accepte. */
-const enPieces = (unite?: string): boolean =>
-  !unite || /^(pi[eè]ces?|paquets?|bo[iî]tes?|sachets?|bouteilles?|unit[ée]s?|pots?|briques?)$/i.test(unite);
-
-export function unitesDe(a: ArticlePropose): number {
-  if (!a.quantite) return 1;
-  if (enPieces(a.unite)) return Math.max(1, Math.min(UNITES_MAX, Math.round(a.quantite)));
-  return 1;
-}
-
-/** Ce qui sera écrit n'est pas ce qui a été dit : « 500 g » devient un
- *  paquet, « 1 g » aussi, « 1000 » est plafonné. La carte le dit alors. */
-export const compteAutrement = (a: ArticlePropose): boolean =>
-  a.quantite !== undefined && (!enPieces(a.unite) || unitesDe(a) !== a.quantite);
-
 /** « 2 paquets », « 500 g », « » — ce qu'on lit sur la carte. */
 export const quantiteDite = (a: ArticlePropose): string =>
   a.quantite ? `${String(a.quantite).replace(".", ",")}${a.unite ? ` ${a.unite}` : ""}` : "";
@@ -270,7 +343,7 @@ export const quantiteDite = (a: ArticlePropose): string =>
 /* ─────────────────────────────────────────────────── ce que dit la carte */
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const REPAS_DIT: Record<Repas, string> = {
+export const REPAS_DIT: Record<Repas, string> = {
   "petit-dejeuner": "au petit déjeuner",
   dejeuner: "à midi",
   gouter: "au goûter",
@@ -295,6 +368,21 @@ export const heureDe = (ms: number): string => {
   return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
+/** « demain midi », « samedi 02/01 soir ». */
+export const caseDite = (jour: string, repas: "dejeuner" | "diner", aujourdhui: string): string => {
+  const j = jourDit(jour, aujourdhui);
+  if (j === "aujourd’hui") return repas === "dejeuner" ? "ce midi" : "ce soir";
+  return `${j} ${repas === "dejeuner" ? "midi" : "soir"}`;
+};
+
+/** « 18 h 02 », ou « hier, 18 h 02 » : une carte peut attendre plusieurs jours,
+ *  et ce qu'elle dit valait ce jour-là. */
+export const ditLe = (ms: number, aujourdhui: string): string => {
+  const d = new Date(ms);
+  const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return jour === aujourdhui ? heureDe(ms) : `${jourDit(jour, aujourdhui)}, ${heureDe(ms)}`;
+};
+
 /** Le titre d'une carte, en une ligne. `nomDuPlat` traduit un id de recette. */
 export function titreDe(p: Proposition, aujourdhui: string, nomDuPlat: (id: string) => string | null = () => null): string {
   switch (p.type) {
@@ -311,5 +399,11 @@ export function titreDe(p: Proposition, aujourdhui: string, nomDuPlat: (id: stri
       const quand = jourDit(p.jour, aujourdhui);
       return `Cuisiné : ${plat}, ${quand}${p.repas ? ` ${REPAS_DIT[p.repas]}` : ""}`;
     }
+    case "stock":
+      return `Il reste : ${p.constats.map((a) => a.nom).join(", ")}`;
+    case "menu":
+      return p.repas.length > 1 ? `Au menu : ${p.repas.length} repas` : "Au menu";
+    case "restes-finis":
+      return `Fini : ${p.restes.map((r) => r.nom).join(", ")}`;
   }
 }

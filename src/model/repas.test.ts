@@ -711,3 +711,40 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
     expect(dejeunerDuStock(catalogue, ici, 12)?.plat?.id).not.toBe("midi-omelette-tartines");
   });
 });
+
+describe("T217 — le midi ne propose pas le plat du dîner", () => {
+  const tout = new Set(catalogue.plats.flatMap((p) => p.ingredients.map((i) => catalogue.rayons.aliases[i.id] ?? i.id)));
+  const tete = dejeunerDuStock(catalogue, tout, 10)!.plat!;
+
+  test("le même plat en tête des deux classements : le midi en propose un autre", () => {
+    const d = dejeunerDuStock(catalogue, tout, 10, new Set([tete.id]))!;
+    expect(d.plat).not.toBeNull();
+    expect(d.plat!.id).not.toBe(tete.id);
+  });
+
+  test("un dîner prévu à la main est écarté, quel qu'il soit", () => {
+    const second = dejeunerDuStock(catalogue, tout, 10, new Set([tete.id]))!.plat!;
+    expect(dejeunerDuStock(catalogue, tout, 10, new Set([second.id]))!.plat!.id).toBe(tete.id);
+    expect(dejeunerDuStock(catalogue, tout, 10, new Set([tete.id, second.id]))!.plat!.id).not.toMatch(
+      new RegExp(`^(${tete.id}|${second.id})$`),
+    );
+  });
+
+  test("un plat récent passe après un plat non récent qui manque d'autant", () => {
+    expect(dejeunerDuStock(catalogue, tout, 10, new Set(), new Set([tete.id]))!.plat!.id).not.toBe(tete.id);
+  });
+
+  test("un plat récent reste proposable s'il n'y a rien d'autre", () => {
+    const autres = new Set(catalogue.plats.map((p) => p.id).filter((id) => id !== tete.id));
+    expect(dejeunerDuStock(catalogue, tout, 10, autres, new Set([tete.id]))!.plat?.id).toBe(tete.id);
+  });
+
+  test("un seul candidat, celui du soir : « rien ne se fait », jamais le plat du soir", () => {
+    const tous = catalogue.plats.map((p) => p.id);
+    expect(dejeunerDuStock(catalogue, tout, 10, new Set(tous))).toBeNull();
+    const sauf = new Set(tous.filter((id) => id !== tete.id));
+    expect(dejeunerDuStock(catalogue, tout, 10, sauf)!.plat?.id).toBe(tete.id);
+    expect(dejeunerDuStock(catalogue, tout, 10, new Set(tous))?.plat ?? null).toBeNull();
+    expect(dejeunerDuStock(catalogue, new Set(), 10, new Set([tete.id]))).toEqual({ plat: null });
+  });
+});

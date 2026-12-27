@@ -1321,7 +1321,7 @@ describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
     sorte: "observation", portee: "ingredient", zone: basse, ...base(),
     constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
   });
-  const entrer = (l: { ingredient?: string; unites?: number; parUnite?: { amount: number; unit: string } | null; variete?: string; mot?: string; zone?: string }): Evenement => ({
+  const entrer = (l: { ingredient?: string; unites?: number; parUnite?: { amount: number; unit: string } | null; variete?: string; mot?: string; zone?: string | null }): Evenement => ({
     sorte: "entree", ...base(), lignes: [{ ingredient: "pates", unites: 1, parUnite: null, zone: basse, etat: "sec", ...l }],
   });
   const rejeu = (evts: Evenement[]) => rejouer(catalogue, evts, contexte(catalogue), jour);

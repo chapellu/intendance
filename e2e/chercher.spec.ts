@@ -200,3 +200,31 @@ test("un accompagnement cherché dit qu'il n'est pas un dîner, et se pose quand
   await expect(carte.locator(".co-ecart")).toContainText("accompagnement");
   await expect(carte.getByRole("button", { name: libellePoser(true) })).toBeEnabled();
 });
+
+test("sur 360 px, la rangée de gestes tient et « Effacer » vide le champ", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await ouvrirPoser(page);
+
+  const champ = page.getByLabel("chercher un plat par son nom");
+  await expect(page.getByRole("button", { name: "Effacer" })).toHaveCount(0);
+  await champ.fill("gnocchi");
+  await expect(page.getByRole("button", { name: "Effacer" })).toBeVisible();
+
+  // Chaque geste garde 44 px de haut et ne sort pas de l'écran.
+  const gestes = [
+    page.getByRole("link", { name: /parts$/ }),
+    page.getByRole("button", { name: "Sauter ce repas" }),
+    page.getByRole("button", { name: /Repiocher/ }),
+    page.getByRole("button", { name: "Effacer" }),
+  ];
+  for (const g of gestes) {
+    const b = (await g.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(43.5);
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(360);
+  }
+
+  await page.getByRole("button", { name: "Effacer" }).click();
+  await expect(champ).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Effacer" })).toHaveCount(0);
+});

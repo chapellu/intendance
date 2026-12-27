@@ -63,3 +63,40 @@ nom sans id, la carte le montre.
 et reste le plus rapide et le plus économe en appels. Les phrases à deux
 intentions sont celles à surveiller dans l'usage réel (propositions refusées
 ou corrigées dans l'app).
+
+## 27/12 — toute la cuisine (T228)
+
+Seize cas de plus, contre une cuisine inventée que le banc dépose avant la
+phrase : le stock (lire, corriger), le menu (lire, poser, vider, « dehors »),
+que cuisiner, lire une recette, un reste fini, où va le reste, et un nom
+d'ingrédient piégé.
+
+| | cas parfaits | appels d'outils (moy.) | refus d'outil | durée médiane |
+|---|---|---|---|---|
+| Haiku, les 42 cas | 41/42 | 1,9 | 4 | 7,3 s |
+| Sonnet, les 42 cas | 42/42 | 2,9 | 0 | 8,7 s |
+
+Une seule répétition. Haiku manque « du bœuf à chez » (un cas tenu à l'écart,
+réussi une fois sur trois ce jour-là, 6/6 le 21/12) : il garde les mots mal
+entendus, et demande dans sa réponse s'il fallait lire « haché ». Deux
+répétitions plus tôt dans la journée, avant les corrections ci-dessous :
+81/84, dont une fois les courgettes surgelées des lasagnes oubliées.
+
+**Trois fois, c'est le banc qui avait tort**, et il a été corrigé :
+- « remplis trois dîners » n'avait qu'un plat libre dans la cuisine inventée :
+  Haiku posait ce qui était possible et disait pourquoi il s'arrêtait. Deux
+  plats ajoutés ;
+- `oignons` et `oignon` sont le même ingrédient pour l'app, pas pour le banc ;
+- « samedi midi on est invités » : Sonnet pose « dehors » au menu au lieu de
+  « pas ce midi ». L'app écrit la même chose ; le tableau ci-dessus le compte
+  bon (41/42 avant), et 3/3 en le rejouant.
+
+**Deux choses que le banc a fait changer** :
+- `proposer_menu` avait un champ `repas` dans un champ `repas` : Haiku y a
+  écrit un JSON cassé deux fois, avant de se reprendre. Le premier s'appelle
+  `cases` ; sur vingt menus rejoués, 20/20 et plus un seul JSON cassé ;
+- « il ne reste plus qu'un oignon, remets-en sur la liste » : Haiku ajoutait à
+  la liste et taisait le reste (1/5). La consigne dans les instructions du
+  serveur n'y faisait rien ; la même, dans la description de l'outil qu'il
+  allait appeler, donne 5/7. L'exemple est proche du cas : c'est un gain sur
+  cette tournure, pas une preuve générale. Sonnet y arrivait déjà (5/5).

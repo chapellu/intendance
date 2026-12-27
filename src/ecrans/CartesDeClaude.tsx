@@ -1,0 +1,316 @@
+// Les cartes de l'écran « Claude » — T216, T228. Une par sorte de proposition.
+//
+// UN DOIGT, ET C'EST ÉCRIT. Chaque carte dit d'abord ce qui changera (« œufs :
+// 12 œufs → 3 œufs »), d'après les plans de `claude.vue.ts` ; le bouton exécute
+// ce plan-là. Quand rien ne peut s'écrire, elle dit pourquoi, et « C'est noté »
+// la range.
+
+import { useState, type ReactNode } from "react";
+import {
+  accepterALaListe,
+  accepterAchats,
+  accepterCuisson,
+  accepterMenu,
+  accepterPasCeMidi,
+  accepterPlusDe,
+  accepterRestesFinis,
+  accepterStock,
+  noterFait,
+  refuser,
+} from "../db/boite";
+import type { LotStock } from "../db/schema";
+import { REPAS_DIT, ditLe, jourDit, titreDe, type ArticlePropose, type Proposition } from "../model/boite";
+import type { Calcul } from "../model/calcul";
+import type { Jeu } from "../model/jeu";
+import type { Evenement, Rejeu } from "../model/journal";
+import { chemin } from "../nav/routes";
+import { Bouton, Choix, LienBouton, Note, Pile, Rangee } from "../ui/kit";
+import {
+  lignesDArticles,
+  lotsFinis,
+  phraseDesRestes,
+  planDeCuisson,
+  planDuMenu,
+  planDuMidiSaute,
+  planDuStock,
+  type LigneDArticle,
+  type OuVaLeReste,
+  type PlanDeCuisson,
+  type Resolu,
+} from "./claude.vue";
+import { pluriel } from "./stock.vue";
+
+/** La cuisine telle que l'app la tient, contre quoi chaque carte se lit. */
+export interface Cuisine {
+  jeu: Jeu;
+  calc: Calcul;
+  rejeu: Rejeu;
+  evts: readonly Evenement[];
+  cuisines: ReadonlySet<string>;
+  stock: readonly LotStock[];
+  resolu: (a: { nom: string; ingredient?: string }) => Resolu;
+  aujourdhui: string;
+}
+
+type De<T extends Proposition["type"]> = Extract<Proposition, { type: T }>;
+interface Geste {
+  occupe: boolean;
+  agir: (geste: () => Promise<boolean>) => void;
+}
+
+export function Carte({ p, c }: { p: Proposition; c: Cuisine }) {
+  const [occupe, setOccupe] = useState(false);
+  const [echec, setEchec] = useState(false);
+  // L'accusé part de `db/boite` — et seulement si CE geste a été écrit. La
+  // carte disparaît d'elle-même : la marque « traitée » la retire de la liste.
+  const agir = (geste: () => Promise<boolean>) => {
+    if (occupe) return;
+    setOccupe(true);
+    setEchec(false);
+    void geste()
+      .catch(() => setEchec(true))
+      .finally(() => setOccupe(false));
+  };
+  const g: Geste = { occupe, agir };
+  return (
+    <div className="cl-carte" data-testid="claude-carte">
+      <div className="cl-titre">{titreDe(p, c.aujourdhui, (id) => c.jeu.plats[id]?.titre ?? null)}</div>
+      {p.dit ? <div className="cl-dit">« {p.dit} »</div> : null}
+      <Pile espace="s">
+        <Corps p={p} c={c} g={g} />
+        {echec ? (
+          <div role="alert">
+            <Note>Rien n’a pu s’écrire sur cet appareil. La carte reste.</Note>
+          </div>
+        ) : null}
+      </Pile>
+      <div className="cl-pied">
+        <span className="co-note">
+          {p.par} · {ditLe(p.creeeLe, c.aujourdhui)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Corps({ p, c, g }: { p: Proposition; c: Cuisine; g: Geste }) {
+  switch (p.type) {
+    case "a-la-liste":
+      return <CarteListe p={p} c={c} g={g} />;
+    case "achats":
+      return <CarteAchats p={p} c={c} g={g} />;
+    case "stock":
+      return <CarteStock p={p} c={c} g={g} />;
+    case "plus-de":
+      return <CartePlusDe p={p} c={c} g={g} />;
+    case "menu":
+      return <CarteMenu p={p} c={c} g={g} />;
+    case "pas-ce-midi":
+      return <CarteMidi p={p} c={c} g={g} />;
+    case "restes-finis":
+      return <CarteRestes p={p} c={c} g={g} />;
+    case "cuisson":
+      return <CarteCuisson p={p} c={c} g={g} />;
+  }
+}
+
+/** Les gestes d'une carte. Sans `faire`, rien ne s'écrit : on la range. */
+function Gestes({ p, g, faire, nom, children }: { p: Proposition; g: Geste; faire?: () => Promise<boolean>; nom?: string; children?: ReactNode }) {
+  return (
+    <Rangee>
+      {faire ? (
+        <Bouton variante="primaire" inactif={g.occupe} onClick={() => g.agir(faire)}>
+          {nom}
+        </Bouton>
+      ) : (
+        <Bouton inactif={g.occupe} onClick={() => g.agir(() => noterFait(p.id))}>
+          C’est noté
+        </Bouton>
+      )}
+      {children}
+      <Bouton variante="discret" inactif={g.occupe} onClick={() => g.agir(() => refuser(p.id))}>
+        Non
+      </Bouton>
+    </Rangee>
+  );
+}
+
+const Lignes = ({ children }: { children: ReactNode }) => <ul className="cl-articles">{children}</ul>;
+/** Une précision au bout d'une ligne. */
+const Mention = ({ children }: { children: ReactNode }) => <span className="cl-nouveau"> · {children}</span>;
+
+const Articles = ({ lignes }: { lignes: readonly LigneDArticle[] }) => (
+  <Lignes>
+    {lignes.map((l, i) => (
+      <li key={i}>
+        {l.nom}
+        {l.dit ? ` — ${l.dit}` : ""}
+        {l.compte ? <Mention>compté {l.compte}</Mention> : null}
+        {l.nouveau ? <Mention>nouveau produit</Mention> : null}
+      </li>
+    ))}
+  </Lignes>
+);
+
+const resolus = <A extends ArticlePropose>(c: Cuisine, articles: readonly A[]) => articles.map((a) => ({ a, r: c.resolu(a) }));
+
+function CarteListe({ p, c, g }: { p: De<"a-la-liste">; c: Cuisine; g: Geste }) {
+  const lignes = lignesDArticles(c.jeu.catalogue, resolus(c, p.articles), "liste");
+  return (
+    <>
+      <Articles lignes={lignes} />
+      <Gestes p={p} g={g} nom="Ajouter à la liste" faire={() => accepterALaListe(p.id, lignes.map((l) => l.aLister))} />
+    </>
+  );
+}
+
+function CarteAchats({ p, c, g }: { p: De<"achats">; c: Cuisine; g: Geste }) {
+  const lignes = lignesDArticles(c.jeu.catalogue, resolus(c, p.articles), "stock");
+  return (
+    <>
+      <Articles lignes={lignes} />
+      <Gestes p={p} g={g} nom="Noter au stock" faire={() => accepterAchats(p, lignes.map((l) => l.auStock))} />
+    </>
+  );
+}
+
+function CarteStock({ p, c, g }: { p: De<"stock">; c: Cuisine; g: Geste }) {
+  const lignes = planDuStock(c.jeu.catalogue, c.rejeu, resolus(c, p.constats));
+  const ecrites = lignes.flatMap((l) => (l.correction ? [{ ingredient: l.ingredient, variete: l.variete, correction: l.correction }] : []));
+  return (
+    <>
+      <Lignes>
+        {lignes.map((l, i) => (
+          <li key={i}>
+            {l.nom} : {l.apres ? `${l.avant} → ${l.apres}` : `« ${l.dit} », l’app ne sait pas le compter`}
+            {l.apres ? null : <Mention>à corriger dans Stock</Mention>}
+            {l.nouveau ? <Mention>nouveau produit</Mention> : null}
+          </li>
+        ))}
+      </Lignes>
+      <Gestes p={p} g={g} {...(ecrites.length ? { nom: "Corriger le stock", faire: () => accepterStock(p, ecrites) } : {})} />
+    </>
+  );
+}
+
+function CartePlusDe({ p, c, g }: { p: De<"plus-de">; c: Cuisine; g: Geste }) {
+  const l = p.ingredients.map((a) => c.resolu(a));
+  const suivis = l.filter((r) => !r.nouveau).map((r) => r.ingredient);
+  const inconnus = l.filter((r) => r.nouveau).map((r) => r.nom);
+  const aLister = l.map((r) => ({ ingredient: r.ingredient, nom: r.nom, unites: 1 }));
+  return (
+    <>
+      {inconnus.length ? <Note>L’app ne suit pas : {inconnus.join(", ")}. Rien à y retirer.</Note> : null}
+      <Gestes p={p} g={g} {...(suivis.length ? { nom: "Retirer du stock", faire: () => accepterPlusDe(p, suivis) } : {})}>
+        <Bouton inactif={g.occupe} onClick={() => g.agir(() => accepterPlusDe(p, suivis, aLister))}>
+          {suivis.length ? "Retirer et racheter" : "Mettre sur la liste"}
+        </Bouton>
+      </Gestes>
+    </>
+  );
+}
+
+function CarteMenu({ p, c, g }: { p: De<"menu">; c: Cuisine; g: Geste }) {
+  const lignes = planDuMenu(c.jeu, c.cuisines, p.repas, c.aujourdhui);
+  const ecrites = lignes.filter((l) => !l.refus).map((l) => l.cas);
+  return (
+    <>
+      <Lignes>
+        {lignes.map((l, i) => (
+          <li key={i}>
+            {l.quand} : {l.quoi}
+            {l.remplace ? <Mention>à la place de {l.remplace}</Mention> : null}
+            {l.refus ? <Mention>{l.refus}, laissé tel quel</Mention> : null}
+          </li>
+        ))}
+      </Lignes>
+      <Gestes p={p} g={g} {...(ecrites.length ? { nom: "Mettre au menu", faire: () => accepterMenu(p.id, c.jeu.catalogue, ecrites) } : {})} />
+    </>
+  );
+}
+
+function CarteMidi({ p, c, g }: { p: De<"pas-ce-midi">; c: Cuisine; g: Geste }) {
+  const { deja, remplace } = planDuMidiSaute(c.jeu, c.cuisines, p.jour);
+  return (
+    <>
+      {deja ? (
+        <Note>Un repas est déjà noté comme cuisiné ce midi-là.</Note>
+      ) : (
+        <Note>Rien ne sort du stock pour ce repas.{remplace ? ` ${remplace} s’enlève du menu.` : ""}</Note>
+      )}
+      <Gestes p={p} g={g} {...(deja ? {} : { nom: "Pas ce midi", faire: () => accepterPasCeMidi(p.id, c.jeu.catalogue, p.jour) })} />
+    </>
+  );
+}
+
+function CarteRestes({ p, c, g }: { p: De<"restes-finis">; c: Cuisine; g: Geste }) {
+  const restes = lotsFinis(c.stock, p.restes);
+  const ids = restes.flatMap((r) => (r.id == null ? [] : [r.id]));
+  const partis = restes.filter((r) => r.id == null).map((r) => r.nom);
+  return (
+    <>
+      {partis.length ? <Note>Déjà sorti de l’app : {partis.join(", ")}.</Note> : null}
+      <Gestes p={p} g={g} {...(ids.length ? { nom: "Retirer", faire: () => accepterRestesFinis(p.id, ids) } : {})} />
+    </>
+  );
+}
+
+const OU_VA_LE_RESTE: readonly { valeur: OuVaLeReste; nom: string }[] = [
+  { valeur: "propose", nom: "Comme prévu" },
+  { valeur: "frigo", nom: "Frigo" },
+  { valeur: "congelo", nom: "Congélo" },
+  { valeur: "rien", nom: "Rien" },
+];
+
+function CarteCuisson({ p, c, g }: { p: De<"cuisson">; c: Cuisine; g: Geste }) {
+  const maintenant = new Date();
+  const plan = planDeCuisson(p, { ...c, maintenant });
+  return (
+    <>
+      {p.note ? <Note>{p.note}</Note> : null}
+      {plan && !plan.deja ? (
+        <Cuisson p={p} plan={plan} c={c} g={g} />
+      ) : (
+        <>
+          <Note>
+            {plan
+              ? `Déjà noté ${jourDit(plan.jour, c.aujourdhui)}.`
+              : "Ce n’est pas une recette de l’app : rien ne sort du stock. Ce qui est fini peut se dire à Claude, ou se corriger dans Stock."}
+          </Note>
+          <Gestes p={p} g={g} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Cuisson({ p, plan, c, g }: { p: De<"cuisson">; plan: PlanDeCuisson; c: Cuisine; g: Geste }) {
+  const [ou, setOu] = useState<OuVaLeReste>(p.reste ?? "propose");
+  const remplaces = Object.keys(plan.remplacements).length;
+  return (
+    <>
+      <Note>
+        {pluriel(plan.parts, "part")} {REPAS_DIT[plan.repas]}. Les ingrédients sortent du stock
+        {remplaces ? `, avec ${p.remplacements!.filter((r) => !plan.ignores.includes(`${r.par} au lieu de ${r.de}`)).map((r) => `${r.par} au lieu de ${r.de}`).join(", ")}` : ""}.
+        {plan.resteAuMenu ? ` ${plan.resteAuMenu} reste au menu.` : ""}
+      </Note>
+      {plan.ignores.length ? (
+        <Note>Pas compté, la recette ne le prévoit pas : {plan.ignores.join(", ")}. À corriger dans Stock.</Note>
+      ) : null}
+      {plan.lots.length ? (
+        <>
+          <Choix nom="Où va le reste" valeur={ou} choix={OU_VA_LE_RESTE} onChange={setOu} />
+          <Note>{phraseDesRestes(plan, ou)}</Note>
+        </>
+      ) : p.reste && p.reste !== "rien" ? (
+        // Un reste dit que la recette ne prévoit pas : le taire le perdrait.
+        <Note>Pour {pluriel(plan.parts, "part")}, la recette ne laisse rien : ce reste ne sera pas compté, il s’ajoute dans Stock.</Note>
+      ) : null}
+      <Gestes p={p} g={g} nom="Noter la cuisson" faire={() => accepterCuisson(p.id, plan.pour(ou))}>
+        <LienBouton href={chemin({ ecran: "cuisiner", creneau: { jour: plan.jour >= c.aujourdhui ? plan.jour : c.aujourdhui, repas: plan.repas }, plat: plan.plat.id })}>
+          Recette
+        </LienBouton>
+      </Gestes>
+    </>
+  );
+}

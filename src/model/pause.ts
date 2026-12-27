@@ -814,6 +814,10 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   }
 
   const dans = new Set(main.map((c) => c.plat.id));
+  // T217 — LE MIDI NE REPREND PAS LE DÎNER : le plat prévu ce soir, sinon la
+  // première carte, est écarté de la proposition du midi.
+  const platDuSoir = jeu.choix[soir] ?? main[0]?.plat.id;
+  const platsDuSoir = new Set(!auMidi && platDuSoir ? [platDuSoir] : []);
   // T145 — la fournée tourne : celle de la semaine passe après les autres.
   // T149 — la pomme du goûter avant la compote : les goûters d'ici les
   // prochaines courses, celui de cet après-midi compris, sont réservés.
@@ -822,7 +826,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     new Set([...recents, ...savoir.cuisinesRecemment]), jourDeCourses,
     fruitsAuDelaDuGouter(catalogue, savoir.rejeu, gouters));
   return { soir, repas, jourDeCourses, cartes: main, plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
-    dejeuner: dejeunerDuStock(catalogue, ici, mois) };
+    dejeuner: dejeunerDuStock(catalogue, ici, mois, platsDuSoir, recents) };
 }
 
 /**

@@ -10,13 +10,17 @@ qui le vérifie.
 | donnée | où | combien de temps |
 |---|---|---|
 | la liste de courses (texte et lignes : nom, quantité, rayon) | `/data/boite.json` | remplacée à chaque envoi ; effacée après 30 jours sans envoi |
+| la cuisine (T228) : le stock en phrases (« 3 œufs », au frigo, compté le…), les plats prêts, le menu des sept jours, les plats faisables | `/data/boite.json` | remplacée à chaque envoi ; effacée après 30 jours sans envoi |
 | les propositions de Claude (un plat, des articles, un jour, la phrase entendue) | `/data/boite.json` | 7 jours après traitement ; 30 jours si jamais traitées |
 | les clients OAuth enregistrés (nom, redirection) | `/data/boite.json` | 10 au plus |
 | les jetons OAuth | `/data/boite.json`, **empreintes SHA-256 seulement** | accès 1 h ; rafraîchissement 30 jours, 2 jours une fois échangé |
 | les demandes de connexion et les codes d'autorisation | mémoire | 10 minutes ; perdus au redémarrage |
 
-Elle ne détient PAS : le journal, le stock, les prix, les références du
-magasin, les données des enfants. Le téléphone reste la source de vérité.
+Elle ne détient PAS : le journal, les prix, les références du magasin, ni qui
+mange quoi (les parts de chacun, les données des enfants). Le menu dit
+« personne ne mange à la maison » un midi ou un soir : c'est une absence, et
+elle est lisible de toute conversation connectée. L'écran « Claude » énumère ce
+qui part avant qu'on l'allume. Le téléphone reste la source de vérité.
 Éteindre « Claude » dans l'app efface tout (`DELETE /api/boite`).
 
 ## Les trois portes
@@ -106,7 +110,7 @@ sdk`), montés sous `/oauth/` ; la politique est la nôtre (`src/oauth.ts`).
 - **Bornes** : 50 propositions en attente, 60 écritures par heure et par
   connexion, 64 Kio par requête.
 - **Une seule boîte pour le foyer** : toute conversation connectée voit la
-  liste et les propositions des autres. C'est voulu (un foyer) ; l'app le dit.
+  liste, la cuisine et les propositions des autres. C'est voulu (un foyer) ; l'app le dit.
 
 ## L'API de l'app
 
@@ -114,6 +118,10 @@ sdk`), montés sous `/oauth/` ; la politique est la nôtre (`src/oauth.ts`).
   laisse passer (`sanitize: false`) ; le serveur la revérifie. Sans ce second
   contrôle, n'importe quel pod du cluster parlerait à la boîte.
 - 120 requêtes par minute et par IP ; 64 Kio ; liste de 300 lignes au plus.
+- `PUT /cuisine` accepte 256 Kio (un stock entier en fait une trentaine), après
+  la vérification de la clé ; chaque tableau et chaque champ est borné
+  (`src/cuisine.ts`) : 400 lignes de stock, 100 plats prêts, 60 cases, 250
+  plats.
 - Accuser une proposition est idempotent : l'app peut le renvoyer après une
   coupure sans rien changer.
 
@@ -152,8 +160,9 @@ développement ne démarre pas en production ».*
 
 - **Un téléphone déverrouillé** porte la clé : qui l'a ouvre la boîte. Changer
   la clé (le Secret) coupe tout.
-- **Le compte Claude** : qui ouvre la conversation connectée lit la liste et
-  propose. Les propositions se refusent ; « déconnecter Claude » coupe.
+- **Le compte Claude** : qui ouvre la conversation connectée lit la liste, le
+  stock et le menu, et propose. Ce que Claude a lu reste dans la conversation,
+  selon les réglages du compte ; vider la boîte ne l'en retire pas. Les propositions se refusent ; « déconnecter Claude » coupe.
 - **La disponibilité** : un seul nœud, une réplique. Si la boîte ne répond
   pas, Claude le dit et l'app aussi ; rien ne se perd côté téléphone.
 

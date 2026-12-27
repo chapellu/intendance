@@ -157,6 +157,10 @@ export interface Constat {
    * été écrit avant T224), le constat porte sur toutes les sortes à la fois.
    */
   variete?: string;
+  /** T228 — l'unité de `grammes`, quand la phrase l'a dite (« 3 œufs »,
+   *  « 50 cl »). Absente : celle du lot en place, comme avant. Sans elle, trois
+   *  œufs dits devant une ligne vide se lisaient trois grammes. */
+  unite?: string;
 }
 
 /**
@@ -1414,7 +1418,7 @@ export function rejouer(
       const id = ctx.alias(c.ingredient);
       const vise = (x: LotPlacard) => (!cadre || placeDe(id, x) === cadre) && deLaSorte(c.variete)(x);
       const partiel = !!cadre || c.variete !== undefined;
-      if (c.variete !== undefined) compter(id, e.jour);
+      if (c.variete !== undefined || c.unite !== undefined) compter(id, e.jour);
       const s = suiviDe(id);
       const avant = partiel
         ? mesurer((lots.get(id) ?? []).filter(vise)).unites
@@ -1451,17 +1455,22 @@ export function rejouer(
         const ici = partiel ? l.filter(vise) : l;
         const autres = partiel ? l.filter((x) => !vise(x)) : [];
         const modele = ici.find((x) => x.entame != null || x.etat === "entame") ?? ici[0];
+        const memeUnite = (q: Quantite | null | undefined): boolean =>
+          !c.unite || (!!q && (q.unit === c.unite || (enPieces(q.unit) && enPieces(c.unite))));
+        const sorte = c.variete ?? modele?.variete;
         const pese: LotPlacard = {
           ingredient: id,
           zone: modele?.zone ?? e.zone ?? "placard-haut",
           unites: 0,
           // Le poids d'une unité, s'il est connu ; sinon ce fond EST l'unité.
-          parUnite: modele?.parUnite ?? { amount: c.grammes, unit: "g" },
+          parUnite:
+            (c.unite ? [modele?.parUnite, ctx.contenu(id)].find((q) => q && memeUnite(q)) : modele?.parUnite) ??
+            { amount: c.grammes, unit: c.unite ?? "g" },
           etat: "entame",
           entame: c.grammes,
           court: false,
-          ...(modele?.variete ? { variete: modele.variete } : {}),
-          ...(modele?.mot !== undefined ? { mot: modele.mot } : {}),
+          ...(sorte ? { variete: sorte } : {}),
+          ...(modele?.mot !== undefined && memeUnite(modele.parUnite) ? { mot: modele.mot } : {}),
           // T180 — sans zone dite, un fond pesé reste où était son modèle :
           // « pas encore rangé » ne devient pas « au placard haut ».
           ...(!e.zone && (!modele || modele.sansPlace) ? { sansPlace: true as const } : {}),
