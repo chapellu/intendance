@@ -25,8 +25,10 @@ import { cleGeste } from "../db/reglages";
 import type { ASortirDuCongelo } from "../db/congelo";
 import { minutesParJour, type Calcul } from "../model/calcul";
 import { joue, SAUTE, type Jeu } from "../model/jeu";
+import { aDemander, type Rejeu } from "../model/journal";
 import { heureDuDiner, horaire, type PropositionDuSoir } from "../model/pause";
 import { nomDuType } from "../model/plancher";
+import { nomDeLaDenree } from "../model/plancherGardeManger";
 import { JOURS_VISIBLES } from "../nav/jours";
 import type { Route } from "../nav/routes";
 import { duree, hhmm } from "../ui/format";
@@ -84,6 +86,14 @@ export interface Tache {
   ici?: string[];
   /** T142 — les parts que « Je lance ça » met de côté pour demain midi. */
   midi?: number;
+  /**
+   * La denrée du frais de la semaine que l'âge a sortie du stock : « jetés, ou
+   * mangés ? » se répond sur place, d'un doigt, et s'écrit au journal.
+   *
+   * SUR LE COCKPIT, PAS SUR LES COURSES : c'est une question sur ce qui est
+   * arrivé, pas sur ce qu'il faut acheter, et la liste n'en change pas.
+   */
+  devenir?: string;
 }
 
 export interface CarteFacette {
@@ -115,6 +125,9 @@ export interface EtatDuJour {
   /** Les créneaux déjà cuisinés, en clés `(jour, repas)` — pour ne pas
    *  réclamer un dîner qu'on a déjà fait. */
   cuisines?: ReadonlySet<string>;
+  /** Le rejeu du journal, pour savoir ce que l'âge a sorti. Sans lui, aucune
+   *  question « jetés, ou mangés ? » : la ligne n'existe qu'avec de quoi la poser. */
+  rejeu?: Rejeu;
 }
 
 export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockpit {
@@ -269,6 +282,19 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
       detail: `${nomsCourts(perimes.map((l) => nomDuType(l.type)))} — plus proposé, à jeter.`,
       route: { ecran: "stock" },
       jeter: perimes.map((l) => l.ref!),
+    });
+
+  // 3 bis. CE QUE L'ÂGE A SORTI DU FRAIS DE LA SEMAINE — « jetés, ou mangés ? ».
+  // Une ligne par denrée, répondue d'un doigt ; sans réponse elle reste jusqu'au
+  // prochain achat, puis tombe d'elle-même (la denrée n'est plus dans `finis`).
+  for (const { ingredient, jours } of etat.rejeu ? aDemander(jeu.catalogue, etat.rejeu) : [])
+    taches.push({
+      cle: `devenir|${ingredient}`,
+      facette: "Cuisine",
+      titre: `Les ${nomDeLaDenree(ingredient)} d’avant : jetés, ou mangés ?`,
+      detail: `Achetés il y a ${jours} j — l’app les compte finis, sans savoir comment.`,
+      route: { ecran: "stock" },
+      devenir: ingredient,
     });
 
   // 4. LES COURSES. Le proto écrivait « rien de rentré au stock » quel que soit

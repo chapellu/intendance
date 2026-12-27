@@ -15,7 +15,8 @@
 
 import { useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
-import { useCatalogue, useCourses, useCuisines, useSemaine } from "../db/hooks";
+import { useCatalogue, useCourses, useCuisines, usePlacard, useSemaine } from "../db/hooks";
+import { annulerEvenement, direLeDevenir } from "../db/journal";
 import { sortirDuCongelo } from "../db/congelo";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
 import { pasCeMidi, remettreLeMidi, useMidiCompte } from "../db/routines";
@@ -30,7 +31,7 @@ import type { Jeu } from "../model/jeu";
 import { chemin, ENTREE_CUISINE } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
 import { majuscule } from "../ui/format";
-import { Bouton, Note, Pile, Section, Titre } from "../ui/kit";
+import { Annulable, Bouton, Note, Partage, Pile, Section, Titre, type Fait } from "../ui/kit";
 import { gesteDuJour } from "./aujourdhui.vue";
 import { lignesDuJour, type LigneDuJour } from "./repas.vue";
 import { typeDuGeste, vueDuCockpit, type CarteFacette, type Tache, type VueCockpit } from "./cockpit.vue";
@@ -62,8 +63,9 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   const cuisines = useCuisines(jour0 ? jourISO(jour0.date) : "", jour0 ? jourISO(jour0.date) : "");
   // T206 — ce que la base a compté du midi sans reste, et « pas ce midi ».
   const midi = useMidiCompte(jeu.catalogue, jour0 ? jourISO(jour0.date) : "");
-  if (!courses || fait === undefined || !soir || !cuisines || !midi) return null;
-  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines }), repas: lignesDuJour(jeu, soir, midi) };
+  const rejeu = usePlacard(jeu.catalogue);
+  if (!courses || fait === undefined || !soir || !cuisines || !midi || !rejeu) return null;
+  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines, rejeu }), repas: lignesDuJour(jeu, soir, midi) };
 }
 
 export function Cockpit() {
@@ -76,6 +78,7 @@ export function Cockpit() {
 function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
   const vue = useCockpit(jeu, calc);
   const jour0 = jeu.jours[0]!;
+  const [dernier, setDernier] = useState<Fait | null>(null);
 
   return (
     <Corps plat>
@@ -91,7 +94,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         <Note>{vue ? vue.entree : "…"}</Note>
         <ClaudePropose />
         {vue?.taches.map((t) => (
-          <Ligne key={t.cle} tache={t} />
+          <Ligne key={t.cle} tache={t} annoncer={setDernier} />
         ))}
       </Pile>
 
@@ -145,6 +148,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
 
       <Sauvegarde />
       </Pile>
+      <Annulable fait={dernier} onFini={() => setDernier(null)} />
     </Corps>
   );
 }
@@ -164,7 +168,7 @@ function carteDuJardin(): CarteFacette {
 
 /** Une chose qui vous attend. C'est une ANCRE : une tâche qui ne s'ouvre pas
  *  est une plainte, et le pouce n'a pas à chercher l'onglet correspondant. */
-function Ligne({ tache }: { tache: Tache }) {
+function Ligne({ tache, annoncer }: { tache: Tache; annoncer: (f: Fait) => void }) {
   // UNE TÂCHE QUI SE RÈGLE SUR PLACE N'EST PAS UNE ANCRE — T103. Un bouton dans
   // un lien est un HTML que le navigateur résout à sa façon (le clic part sur
   // les deux) ; la ligne devient donc un bloc, et le texte reste un lien vers
@@ -183,6 +187,34 @@ function Ligne({ tache }: { tache: Tache }) {
       <span className="d">{tache.detail}</span>
     </>
   );
+  // « JETÉS, OU MANGÉS ? » : deux boutons sous le texte, comme « Ce soir ». Le
+  // texte ouvre l'inventaire, pour qui veut voir avant de répondre.
+  const devenir = tache.devenir;
+  if (devenir)
+    return (
+      <div className="co-tache question">
+        <a className="quoi" href={chemin(tache.route)}>
+          {quoi}
+        </a>
+        <Partage>
+          {(["jete", "mange"] as const).map((devenu) => (
+            <Bouton
+              key={devenu}
+              onClick={() =>
+                void direLeDevenir(base, devenir, devenu).then((id) =>
+                  annoncer({
+                    texte: devenu === "jete" ? "Noté : jetés" : "Noté : mangés",
+                    annuler: () => annulerEvenement(base, id),
+                  }),
+                )
+              }
+            >
+              {devenu === "jete" ? "Jetés" : "Mangés"}
+            </Bouton>
+          ))}
+        </Partage>
+      </div>
+    );
   if (jeter?.length || cocher || lancer)
     return (
       <div className={`co-tache${lancer ? " soir" : ""}`}>

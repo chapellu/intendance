@@ -9,7 +9,7 @@
 
 import { facteur } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
-import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtPrecision, type LigneEntree } from "../model/journal";
+import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type LigneEntree } from "../model/journal";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
 import { rendreLePainDeLaRation } from "./routines";
@@ -481,6 +481,21 @@ export async function corrigerLigne(
     constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
     maj: Date.now(),
   };
+  return (await base.evenements.add(evt as never)) as number;
+}
+
+/**
+ * « Jetés » ou « mangés » : ce qu'est devenu le lot que l'âge a sorti — une
+ * observation datée, rien d'autre. Rend l'id, pour `annulerEvenement`.
+ */
+export async function direLeDevenir(
+  base: Base,
+  ingredient: string,
+  devenu: EvtDevenir["devenu"],
+  aujourdhui = new Date(),
+): Promise<number> {
+  const jour = jourISO(aujourdhui);
+  const evt: Evenement = { sorte: "devenir", ingredient, devenu, jour, saisi: jour, maj: Date.now() };
   return (await base.evenements.add(evt as never)) as number;
 }
 
