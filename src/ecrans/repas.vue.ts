@@ -9,7 +9,7 @@
 
 import { jourISO } from "../db/schema";
 import { bandRepas } from "../model/depot";
-import { joue, SAUTE, type Jeu } from "../model/jeu";
+import { joue, lotsReserves, lotVise, SAUTE, type Jeu } from "../model/jeu";
 import type { CarteDuSoir, PropositionDuSoir } from "../model/pause";
 import { nomDuType } from "../model/plancher";
 import { partsDuMidi, RESTE_DE_LA_VEILLE, resteDuFrigoAuMidi, typesDuGouter, type Fournee, type MidiDeDemain } from "../model/repas";
@@ -101,7 +101,12 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
     const de = jeu.deLaVeille?.[midi] ?? null;
     // T146 — le reste que le midi prendra vraiment (`resteDuFrigoAuMidi`), pas le
     // premier de la liste « à finir » : c'est lui que l'app retire après.
-    const reste = iso ? resteDuFrigoAuMidi(cat, jeu.stock, iso) : null;
+    // Un lot nommé pour un autre repas n'en est pas (`couvertureDesMidis`).
+    const reserves = lotsReserves(jeu, jeu.choix, midi);
+    const reste = iso ? resteDuFrigoAuMidi(cat, jeu.stock.filter((l) => !l.ref || !reserves.has(l.ref)), iso) : null;
+    // Le reste nommé pour ce midi ; parti, la ligne dit ce que le midi prendra.
+    const vise = lotVise(jeu, midi, pose);
+    const viseLa = !!vise && jeu.stock.some((l) => l.ref === vise.ref && l.type === vise.type);
     const creneau = jour0 ? { jour: iso, repas: "dejeuner" } : null;
     // T206 — LE MIDI SANS RESTE, dit avant d'être compté : la ration que l'app
     // retirera après le déjeuner, et le geste qui l'en empêche.
@@ -139,10 +144,10 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
       });
     else if (pose === RESTE_DE_LA_VEILLE && de)
       out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`, ...pasReste });
-    else if (joue(pose) && jeu.plats[pose])
+    else if (joue(pose) && jeu.plats[pose] && !(pose === RESTE_DE_LA_VEILLE && vise && !viseLa))
       out.push({
         cle: "dejeuner",
-        texte: `Midi : ${jeu.plats[pose]!.titre}`,
+        texte: vise && pose === RESTE_DE_LA_VEILLE ? `Midi : le reste prévu — ${nomDuType(vise.type)}` : `Midi : ${jeu.plats[pose]!.titre}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau } as Route } : {}),
       });
     else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}`, ...pasReste });

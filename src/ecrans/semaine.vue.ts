@@ -12,10 +12,11 @@
 import { cleCreneau, jourISO } from "../db";
 import { articles, minutesParJour, type Calcul, type LigneChaine } from "../model/calcul";
 import { joue, SAUTE, sePioche, type Jeu } from "../model/jeu";
+import { titrePose } from "../model/repas";
 import type { Emit, NatureCreneau, Plat } from "../model/types";
 import type { CleCreneau, Route } from "../nav/routes";
 import { duree } from "../ui/format";
-import { phraseManque } from "../ui/phrases";
+import { soucisDuCreneau } from "../ui/phrases";
 
 /** Au-delà, la journée se signale. Une heure et demie aux fourneaux un mardi ne
  *  se découvre pas le mardi : c'est tout l'objet de cette vue. */
@@ -125,7 +126,7 @@ function slot(jeu: Jeu, calc: Calcul, i: number, jour: string): VueSlot {
     emporte: c.emporte,
     saute: rid === SAUTE,
     plat,
-    nom: rid === SAUTE ? "on ne mange pas là" : (plat?.titre ?? null),
+    nom: rid === SAUTE ? "on ne mange pas là" : (plat ? titrePose(jeu, i) : null),
     libre: rid == null,
     parts: jeu.parts[i] ?? jeu.catalogue.foyer.parts,
     partsRegle: (jeu.parts[i] ?? jeu.catalogue.foyer.parts) !== jeu.catalogue.foyer.parts,
@@ -133,10 +134,7 @@ function slot(jeu: Jeu, calc: Calcul, i: number, jour: string): VueSlot {
     lie: recoit.length > 0 || donne.length > 0,
     recoit,
     donne,
-    souci: calc.manques
-      .filter((m) => m.i === i)
-      .map(phraseManque)
-      .join(" · "),
+    souci: soucisDuCreneau(calc, i),
   };
 }
 

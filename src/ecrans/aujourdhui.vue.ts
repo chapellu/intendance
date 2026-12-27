@@ -9,7 +9,7 @@
 import { jourISO } from "../db";
 import type { Calcul } from "../model/calcul";
 import { nomDuType } from "../model/plancher";
-import { joue, type Jeu } from "../model/jeu";
+import { joue, lotVise, type Jeu } from "../model/jeu";
 import type { CleCreneau } from "../nav/routes";
 
 export interface GesteDuJour {
@@ -52,9 +52,14 @@ export function gesteDuJour(jeu: Jeu, calc: Calcul): GesteDuJour | null {
     // `sortiLe` est lu comme `born` (`new Date("AAAA-MM-JJ")`) : on compare
     // deux dates lues de la même façon, jamais une date UTC à un jour local.
     const ce = new Date(jourISO(jeu.jours[0]!.date)).getTime();
+    //
+    // UN REPAS QUI A NOMMÉ SON LOT NE FAIT SORTIR QUE CE QU'IL PREND : une autre
+    // boîte du même plat reste au congélateur.
+    const nomme = lotVise(jeu, i, rid ?? null) !== null;
+    const prenables = calc.depot.lignes.filter((l) => l.type === ch.type && (!nomme || (l.ref !== null && ch.refs.includes(l.ref))));
     const lot =
-      calc.depot.lignes.find((l) => l.type === ch.type && l.location !== "congelo" && l.sortiLe?.getTime() === ce) ??
-      calc.depot.lignes.find((l) => l.type === ch.type && l.location === "congelo");
+      prenables.find((l) => l.location !== "congelo" && l.sortiLe?.getTime() === ce) ??
+      prenables.find((l) => l.location === "congelo");
     if (!lot) continue;
     const jour = jeu.jours[c.jour];
     if (!jour) continue;

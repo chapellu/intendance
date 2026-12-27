@@ -14,7 +14,7 @@
 import { retenir } from "./remplacants";
 import { enUniteDeCompte } from "./unites";
 import { bandRepas, Depot, horlogesDu, qteDe, type LigneDepot, type Prise } from "./depot";
-import { dateDe, dejaLaPour, joue, type Jeu } from "./jeu";
+import { dateDe, dejaLaPour, joue, lotsReserves, lotVise, type Jeu } from "./jeu";
 import { boitesDeLaLigne, boitesDuCatalogue, phraseBoites, type Boite } from "./paquet";
 import { platDuSoir } from "./restes";
 import type {
@@ -220,6 +220,14 @@ export interface LigneChaine {
   unite: string | null;
   manque: number;
   recit: string;
+  /** Les lots pris, par leur ref (`LigneDepot.ref`), dans l'ordre. */
+  refs: string[];
+}
+
+/** Un reste nommé pour un repas, et qui n'y sera pas : mangé, jeté, ou passé. */
+export interface LotParti {
+  creneau: number;
+  type: string;
 }
 
 export interface Manque {
@@ -302,6 +310,7 @@ export interface Calcul {
   chaine: LigneChaine[];
   pleinTarif: PleinTarif[];
   manques: Manque[];
+  partis: LotParti[];
   provenances: Partial<Record<Provenance, number>>;
   facteurs: number[];
   depot: Depot;
@@ -365,6 +374,7 @@ export function calculer(
   const chaine: LigneChaine[] = [];
   const pleinTarif: PleinTarif[] = [];
   const manques: Manque[] = [];
+  const partis: LotParti[] = [];
   const provenances: Partial<Record<Provenance, number>> = {};
   const facteurs = choix.map(() => 1);
 
@@ -378,10 +388,11 @@ export function calculer(
     const date = dateDe(jeu, i);
     let plein = false;
     const prises: Prise[] = [];
+    const visee = { vise: lotVise(jeu, i, rid), reserves: lotsReserves(jeu, choix, i, i) };
 
     // 7 Wonders : un `accepts` non couvert est un PRIX, pas une barrière.
     for (const acc of p.accepts) {
-      const pr = depot.prelever(acc, date);
+      const pr = depot.prelever(acc, date, visee);
       prises.push(pr);
       if (pr.trouve)
         chaine.push({
@@ -394,7 +405,9 @@ export function calculer(
           unite: pr.unite,
           manque: pr.manque,
           recit: pr.raconte(),
+          refs: pr.sources.flatMap((s) => s.ligne.ref ?? []),
         });
+      else if (visee.vise && !acc.type) partis.push({ creneau: i, type: visee.vise.type });
       // Ce qui manque EN GRANDEUR remonte : c'est ce qui rend la semaine
       // dimensionnable, un plat amont pouvant être cuisiné plus grand exprès.
       if (pr.manque > 1e-9)
@@ -490,7 +503,7 @@ export function calculer(
   });
 
   return {
-    panier, aVerifier, chaine, pleinTarif, manques, provenances, facteurs, depot,
+    panier, aVerifier, chaine, pleinTarif, manques, partis, provenances, facteurs, depot,
     stockage: bilanStockage(jeu, choix, jetes, facteurs, depot, cuisines),
   };
 }

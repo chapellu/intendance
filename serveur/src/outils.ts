@@ -73,6 +73,7 @@ Pour proposer :
 - « ajoute du lait à la liste » → proposer_a_la_liste.
 - « j'ai fait / on a mangé les lasagnes » → chercher_recette, puis proposer_cuisson avec l'id trouvé.
 - « mets les lasagnes samedi soir », « prévois la semaine » → proposer_menu, avec des plats de que_cuisiner ou de chercher_recette.
+- « mets les lasagnes du congélo jeudi soir », « demain midi on finit le curry » → lire_le_stock pour la ref du plat prêt, puis proposer_menu avec « pret » (un reste ou une boîte déjà là, à manger tel quel). « recette » est pour un plat à cuisiner : jamais les deux.
 - « on ne mange pas à la maison ce midi » → proposer_pas_ce_midi.
 - « il n'y a plus d'œufs » → proposer_plus_de. « Il reste trois œufs » → proposer_stock.
 - « on a fini le gratin d'hier » → lire_le_stock pour sa ref, puis proposer_reste_fini.
@@ -119,6 +120,7 @@ export function resumer(p: Proposition | (Contenu & { id?: string })): string {
           const quand = `${enLettres(r.jour)} ${r.repas === "dejeuner" ? "midi" : "soir"}`;
           if (r.geste === "retirer") return `${quand}, rien de prévu`;
           if (r.geste === "dehors") return `${quand}, personne à la maison`;
+          if (r.pret) return `${quand}, ${r.plat ?? r.pret} (plat prêt, tel quel)`;
           return `${quand}, ${r.plat ?? r.recette}${r.parts ? ` pour ${r.parts} parts` : ""}`;
         })
         .join(" ; ")}`;
@@ -499,7 +501,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Proposer un menu",
       description:
-        "« Mets les lasagnes samedi soir », « prévois la semaine », « samedi on dîne dehors ». Propose de poser, retirer ou remplacer des déjeuners et des dîners, aujourd'hui et les six jours suivants. Tout dans UNE proposition : déplacer un plat, c'est le retirer ici et le poser là. Ce qui est déjà cuisiné ne se remplace pas.",
+        "« Mets les lasagnes samedi soir », « prévois la semaine », « samedi on dîne dehors ». Propose de poser, retirer ou remplacer des déjeuners et des dîners, aujourd'hui et les six jours suivants. Tout dans UNE proposition : déplacer un plat, c'est le retirer ici et le poser là. Ce qui est déjà cuisiné ne se remplace pas. Pour poser, « recette » est un plat À CUISINER ; « pret » est un reste ou une boîte DÉJÀ LÀ (frigo, congélo), à manger tel quel : sa ref vient de lire_le_stock (« Déjà cuisiné »). Un des deux, jamais les deux.",
       inputSchema: {
         // `cases`, pas `repas` : une case a déjà un champ `repas`, et Haiku
         // mêlait les deux en un JSON cassé (banc du 27/12).
@@ -509,7 +511,8 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
               jour: texte(20).optional().describe("AAAA-MM-JJ, ou « demain ». Omets-le pour aujourd'hui."),
               repas: z.enum(["dejeuner", "diner"]),
               geste: z.enum(["poser", "retirer", "dehors"]).describe("poser un plat, à la place de ce qui était prévu ; retirer ce qui est prévu ; dehors : personne ne mange à la maison."),
-              recette: texte(80).optional().describe("Pour poser : l'id trouvé par que_cuisiner ou chercher_recette. Obligatoire."),
+              recette: texte(80).optional().describe("Pour poser un plat à cuisiner : l'id trouvé par que_cuisiner ou chercher_recette. Un seul de « recette » et « pret »."),
+              pret: texte(80).optional().describe("Pour poser un plat déjà prêt (reste, boîte du congélo), à manger tel quel : la ref que lire_le_stock donne entre crochets sous « Déjà cuisiné ». Un seul de « recette » et « pret »."),
               parts: z.number().int().min(1).max(24).optional().describe("Le nombre de parts, si le foyer l'a dit."),
             }),
           )
@@ -539,8 +542,17 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
           cases.push({ jour: j.jour, repas: r.repas, geste: r.geste });
           continue;
         }
-        const recette = r.recette ? catalogue.recettes.get(r.recette) : undefined;
-        if (!recette) return refus(`${quand} : ${r.recette ? `recette « ${r.recette} » inconnue` : "il manque « recette »"}. Trouve l'id avec que_cuisiner ou chercher_recette.`);
+        if (!r.recette === !r.pret) {
+          return refus(`${quand} : ${r.recette ? "« recette » et « pret » sont donnés tous les deux" : "il manque « recette » ou « pret »"}. Un seul : « recette » pour un plat à cuisiner, « pret » pour un plat déjà prêt. Rien n'a été déposé.`);
+        }
+        if (r.pret) {
+          const lot = (boite.lu.cuisine?.prets ?? []).find((p) => p.ref === r.pret);
+          if (!lot) return refus(`${quand} : plat prêt « ${r.pret} » inconnu. Relis lire_le_stock : les refs sont entre crochets sous « Déjà cuisiné ». Rien n'a été déposé.`);
+          cases.push({ jour: j.jour, repas: r.repas, geste: "poser", pret: lot.ref, plat: lot.nom });
+          continue;
+        }
+        const recette = catalogue.recettes.get(r.recette!);
+        if (!recette) return refus(`${quand} : recette « ${r.recette} » inconnue. Trouve l'id avec que_cuisiner ou chercher_recette.`);
         if (recette.role) return refus(`${recette.titre} n'est pas un plat de repas (${recette.role}).`);
         cases.push({ jour: j.jour, repas: r.repas, geste: "poser", recette: recette.id, plat: recette.titre, ...(r.parts ? { parts: r.parts } : {}) });
       }

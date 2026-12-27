@@ -43,6 +43,8 @@ export type CaseDuMenu = {
   repas: "dejeuner" | "diner";
   geste: "poser" | "retirer" | "dehors";
   recette?: string;
+  /** Un plat déjà prêt : la ref donnée par `lire_le_stock`. */
+  pret?: string;
   plat?: string;
   parts?: number;
 };

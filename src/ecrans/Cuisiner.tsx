@@ -28,7 +28,7 @@ import {
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
 import { facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
-import { estUneFournee, lotsEnBoites, platDuSoir } from "../model/repas";
+import { estUneFournee, lotsEnBoites, platDuSoir, titrePose } from "../model/repas";
 import { joue, type Jeu } from "../model/jeu";
 import { heureDe } from "../model/heures";
 import type { Catalogue, Etape, Foyer, Plat } from "../model/types";
@@ -275,7 +275,7 @@ function Fiche({
 
   const tete = (
     <>
-      <Tete retour="Sortir" titre={p.titre}>
+      <Tete retour="Sortir" titre={(jeu.choix[i] === p.id && titrePose(jeu, i)) || p.titre}>
         <Bouton variante={ingr ? "primaire" : "secondaire"} onClick={() => setIngr(!ingr)}>
           Ingrédients
         </Bouton>
@@ -479,7 +479,7 @@ function Preparer({
   const muet = sansRecette(p);
   return (
     <>
-      <Tete retour={retour} titre={p.titre}>
+      <Tete retour={retour} titre={(jeu.choix[i] === p.id && titrePose(jeu, i)) || p.titre}>
         <span className="d">{p.steps.length ? duree(m.total) : ""}</span>
       </Tete>
       {/* LA FICHE LE DIT AVANT LA LISTE, PAS APRÈS — la plainte du 14/09, « tu

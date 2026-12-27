@@ -44,6 +44,12 @@ describe("exporterBase", () => {
 });
 
 describe("restaurer", () => {
+  test("la réponse « jetés, ou mangés ? » passe dans la sauvegarde comme les autres événements", async () => {
+    await a.evenements.add({ sorte: "devenir", jour: "2026-10-19", saisi: "2026-10-19", maj: 1, ingredient: "banane", devenu: "mange" } as never);
+    await restaurer(JSON.parse(JSON.stringify(await exporterBase(a))), b);
+    expect(await b.evenements.toArray()).toEqual(await a.evenements.toArray());
+  });
+
   test("l'aller-retour rend la même base, et ÉCRASE ce qui était là", async () => {
     await remplir(a);
     await b.evenements.add({ sorte: "observation", jour: "2020-01-01", ingredient: "sel", etat: "vide" } as never);

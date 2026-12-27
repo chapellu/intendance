@@ -454,6 +454,22 @@
       }
     },
     {
+      "id": "menu-pret",
+      "phrase": "Mets les lasagnes du congélo jeudi soir",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "menu",
+        "cases": [
+          {
+            "jour": "jeudi",
+            "repas": "diner",
+            "geste": "poser",
+            "pret": "lot-9"
+          }
+        ]
+      }
+    },
+    {
       "id": "menu-deux",
       "phrase": "Demain soir on fait plutôt le velouté de poireaux, et après-demain soir on mange dehors",
       "cuisine": "simple",

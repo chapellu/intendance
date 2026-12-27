@@ -4,7 +4,7 @@ import { cleArticle, type EtatCourse } from "../db";
 import { articles, calculer, type Calcul } from "../model/calcul";
 import { lireCatalogue } from "../model/catalogue";
 import { creerJeu, SAUTE, type Jeu } from "../model/jeu";
-import { contexte, rejouer } from "../model/journal";
+import { contexte, rejouer, type Evenement } from "../model/journal";
 import { proposerCeSoir } from "../model/pause";
 import { PASSE_VIDE } from "../model/questions";
 import type { Savoir } from "../model/scoring";
@@ -426,5 +426,84 @@ describe("le cockpit n'envoie pas vers un écran éteint — T110", () => {
     expect(v.cuisine.etat).toBe("1 prévu");
     expect(v.cuisine.resume).toBe("Un plat prévu, à cuisiner quand vous voulez.");
     expect(v.cuisine.resume).not.toMatch(/créneau|d'ici|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche/);
+  });
+});
+
+// « Les … d'avant : jetés, ou mangés ? » — ce que l'âge a sorti du frais de la semaine.
+describe("jetés, ou mangés ?", () => {
+  const JOUR = "2026-10-19";
+  const il = (n: number): string => {
+    const d = new Date(new Date(`${JOUR}T12:00:00`).getTime() - n * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const entree = (jour: string, ingredient: string, maj = 1): Evenement => ({
+    sorte: "entree", jour, saisi: jour, maj,
+    lignes: [{ ingredient, unites: 3, parUnite: null, zone: null, etat: "sec" }],
+  });
+  const reponse = (jour: string, ingredient: string, devenu: "jete" | "mange", maj = 5): Evenement =>
+    ({ sorte: "devenir", jour, saisi: jour, maj, ingredient, devenu });
+  const questions = (evts: Evenement[]) => {
+    const rejeu = rejouer(catalogue, evts, contexte(catalogue), JOUR);
+    const v = vueDuCockpit(jeu, calculer(jeu), { courses: new Map(), gesteFait: false, rejeu });
+    return v.taches.filter((t) => t.devenir).map((t) => t.devenir);
+  };
+
+  test("un lot du frais de la semaine sorti par l'âge pose la question, avec le nom de la denrée", () => {
+    expect(questions([entree(il(12), "banane")])).toEqual(["banane"]);
+    const rejeu = rejouer(catalogue, [entree(il(12), "banane")], contexte(catalogue), JOUR);
+    const t = vueDuCockpit(jeu, calculer(jeu), { courses: new Map(), gesteFait: false, rejeu }).taches.find((x) => x.devenir)!;
+    expect(t.titre).toBe("Les banane d’avant : jetés, ou mangés ?");
+  });
+
+  test("encore dans sa fenêtre : aucune question", () => {
+    expect(questions([entree(il(3), "banane")])).toEqual([]);
+  });
+
+  test("une denrée qui n'est pas du frais de la semaine ne pose aucune question (œufs, 29 jours)", () => {
+    const rejeu = rejouer(catalogue, [entree(il(29), "oeufs")], contexte(catalogue), JOUR);
+    expect(rejeu.finis.has("oeufs")).toBe(true);
+    expect(questions([entree(il(29), "oeufs")])).toEqual([]);
+  });
+
+  test("un lot fini par « Fini » ne pose aucune question", () => {
+    const fini: Evenement = {
+      sorte: "observation", jour: il(2), saisi: il(2), maj: 3, portee: "ingredient", zone: null,
+      constats: [{ ingredient: "banane", unites: 0 }],
+    } as Evenement;
+    expect(questions([entree(il(12), "banane"), fini])).toEqual([]);
+  });
+
+  test("répondu, la question disparaît ; elle revient pour un nouveau lot sorti à son tour par l'âge", () => {
+    const evts = [entree(il(12), "banane"), reponse(il(1), "banane", "jete")];
+    expect(questions(evts)).toEqual([]);
+    // un nouvel achat : en stock, rien à demander ; puis il vieillit sans réponse
+    expect(questions([...evts, entree(il(3), "banane", 9)])).toEqual([]);
+    expect(questions([entree(il(30), "banane"), reponse(il(20), "banane", "mange"), entree(il(12), "banane", 9)])).toEqual(["banane"]);
+  });
+
+  test("répondu puis racheté le même jour : quand ce nouveau lot vieillit, la question revient", () => {
+    const evts = [entree(il(23), "banane", 1), reponse(il(8), "banane", "jete", 5), entree(il(8), "banane", 9)];
+    expect(questions(evts.slice(0, 2))).toEqual([]);
+    expect(questions(evts)).toEqual(["banane"]);
+    // et répondre pour ce lot-là la fait tomber à nouveau
+    expect(questions([...evts, reponse(il(0), "banane", "mange", 12)])).toEqual([]);
+  });
+
+  test("sans réponse, un nouvel achat fait tomber la question sans rien écrire", () => {
+    expect(questions([entree(il(12), "banane")])).toEqual(["banane"]);
+    expect(questions([entree(il(12), "banane"), entree(il(1), "banane", 2)])).toEqual([]);
+  });
+
+  test("répondre « mangé » ne change ni le stock ni la liste : le rejeu est le même", () => {
+    const sans = rejouer(catalogue, [entree(il(12), "banane")], contexte(catalogue), JOUR);
+    const avec = rejouer(catalogue, [entree(il(12), "banane"), reponse(il(1), "banane", "mange")], contexte(catalogue), JOUR);
+    expect([...avec.parIngredient]).toEqual([...sans.parIngredient]);
+    expect([...avec.finis]).toEqual([...sans.finis]);
+    expect(avec.retraits).toEqual(sans.retraits);
+    expect(avec.devenus?.get("banane")).toEqual({ jour: il(1), devenu: "mange" });
+  });
+
+  test("sans le rejeu, aucune question : une base sans cet événement se lit comme avant", () => {
+    expect(vue().taches.some((t) => t.devenir)).toBe(false);
   });
 });

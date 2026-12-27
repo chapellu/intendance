@@ -9,11 +9,11 @@
 
 import { facteur } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
-import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtPrecision, type LigneEntree } from "../model/journal";
+import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type LigneEntree } from "../model/journal";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
 import { rendreLePainDeLaRation } from "./routines";
-import { jourISO, type Base, type LotStock } from "./schema";
+import { cleCreneau, jourISO, type Base, type LotStock } from "./schema";
 
 export const lireJournal = (base: Base): Promise<Evenement[]> =>
   base.evenements.orderBy("jour").toArray();
@@ -116,7 +116,7 @@ export async function journaliserCuisson(
   const saisi = jourISO(aujourdhui);
   const maj = Date.now();
 
-  return base.transaction("rw", base.evenements, base.stock, base.reglages, async () => {
+  return base.transaction("rw", base.evenements, base.stock, base.reglages, base.creneaux, async () => {
     const lots = await base.stock.toArray();
     // Les lots déjà servis DANS CETTE CUISSON. Un plat à deux `accepts` ne doit
     // pas les satisfaire tous les deux sur le même bocal — c'est exactement le
@@ -152,13 +152,24 @@ export async function journaliserCuisson(
     const parType = [...lots].sort(
       (a, b) => frigo(b) - frigo(a) || degele(b) - degele(a) || a.born.localeCompare(b.born),
     );
+    // LE LOT QUE LE CRÉNEAU A NOMMÉ PASSE DEVANT TOUT, lu ici et pas à l'écran :
+    // la même règle que `Depot.prelever`, pour que le plan et le fait retirent
+    // le même. Un lot nommé pour un AUTRE repas ne part qu'en dernier.
+    const ici = cleCreneau(jour, repas);
+    const nommes = (await base.creneaux.where("jour").aboveOrEqual(jour).toArray()).filter((c) => c.lot);
+    const vise = horsCreneau ? null : (nommes.find((c) => c.cle === ici && c.plat === plat.id)?.lot ?? null);
+    const reserves = new Set(nommes.filter((c) => c.cle !== ici).map((c) => c.lot!.ref));
+    const estNomme = (l: LotStock) => String(l.id) === vise?.ref && l.type === vise.type;
+    const rang = (l: LotStock) => (estNomme(l) ? 0 : reserves.has(String(l.id)) ? 2 : 1);
     // T153 — AU FACTEUR DE LA FICHE (T152) : des burgers pour 2,5 parts se
     // font en lot entier, et prennent leurs 400 g de lentilles, pas 250.
     const fAcc = plat.portions > 0 ? facteur(plat, parts) : 1;
     for (const acc of plat.accepts) {
-      const candidats = (acc.type ? parType : servables).filter(
-        (l) => !consomme.has(l.id!) && accepte({ type: l.type, kind: l.kind }, acc),
-      );
+      const candidats = (acc.type ? parType : servables)
+        .filter((l) => !consomme.has(l.id!) && accepte({ type: l.type, kind: l.kind }, acc))
+        // Le chili nommé n'est plus là : on n'a pas mangé le dahl à sa place.
+        .filter((l) => acc.type || !vise || estNomme(l))
+        .sort((a, b) => rang(a) - rang(b));
       const trouve = candidats[0];
       if (!trouve) continue;
       const besoin = acc.qty?.amount ?? null;
@@ -481,6 +492,21 @@ export async function corrigerLigne(
     constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
     maj: Date.now(),
   };
+  return (await base.evenements.add(evt as never)) as number;
+}
+
+/**
+ * « Jetés » ou « mangés » : ce qu'est devenu le lot que l'âge a sorti — une
+ * observation datée, rien d'autre. Rend l'id, pour `annulerEvenement`.
+ */
+export async function direLeDevenir(
+  base: Base,
+  ingredient: string,
+  devenu: EvtDevenir["devenu"],
+  aujourdhui = new Date(),
+): Promise<number> {
+  const jour = jourISO(aujourdhui);
+  const evt: Evenement = { sorte: "devenir", ingredient, devenu, jour, saisi: jour, maj: Date.now() };
   return (await base.evenements.add(evt as never)) as number;
 }
 

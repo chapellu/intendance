@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CuisineRecue } from "../src/cuisine.js";
+import { direLeMenu, type CuisineRecue } from "../src/cuisine.js";
 import { BORNES } from "../src/outils.js";
 import { aujourdhui, decaler, lireJour } from "../src/jours.js";
 import { cuisine, ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
@@ -232,6 +232,31 @@ describe("les outils", () => {
       expect(m.boite.lu.propositions).toHaveLength(1);
     });
 
+    it("proposer_menu : un plat prêt se pose par sa ref, un des deux seulement", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_menu", {
+        cases: [{ jour: "demain", repas: "diner", geste: "poser", pret: "lot-7" }],
+        dit: "la soupe du congélo demain soir",
+      });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toMatch(/soir, soupe de courge \(plat prêt, tel quel\)/);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+      expect(m.boite.lu.propositions[0]).toMatchObject({
+        type: "menu",
+        repas: [{ geste: "poser", pret: "lot-7", plat: "soupe de courge" }],
+      });
+      expect(m.boite.lu.propositions[0]!.repas[0]).not.toHaveProperty("recette");
+      const poser = (x: object) => appeler(c, "proposer_menu", { cases: [{ jour: "demain", repas: "diner", geste: "poser", ...x }] });
+      const deux = await poser({ pret: "lot-7", recette: "lasagnes" });
+      expect(deux.erreur).toBe(true);
+      expect(deux.texte).toContain("tous les deux");
+      const inconnu = await poser({ pret: "lot-99" });
+      expect(inconnu.erreur).toBe(true);
+      expect(inconnu.texte).toContain("lire_le_stock");
+      expect((await poser({})).erreur).toBe(true);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
     it("proposer_reste_fini : une ref lue, jamais inventée", async () => {
       const { c, m } = await avecCuisine();
       expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-99"] })).texte).toContain("Ref inconnue");
@@ -274,4 +299,16 @@ describe("les outils", () => {
     m.avancer(3_600_000);
     expect((await appeler(c, "proposer_pas_ce_midi", {})).erreur).toBe(false);
   });
+});
+
+it("un reste nommé pour un repas se lit avec son nom, les autres comme les restes de la veille", () => {
+  const menu = direLeMenu({
+    jour: "2026-12-28", stock: [], prets: [], plats: [],
+    menu: [
+      { jour: "2026-12-28", repas: "diner", etat: "reste", titre: "Reste réchauffé : dahl" },
+      { jour: "2026-12-29", repas: "dejeuner", etat: "reste" },
+    ],
+  });
+  expect(menu).toContain("soir : Reste réchauffé : dahl");
+  expect(menu).toContain("midi : les restes de la veille");
 });

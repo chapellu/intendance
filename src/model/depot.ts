@@ -341,6 +341,14 @@ export class Prise {
   }
 }
 
+/** Ce que les repas de la semaine ont dit des lots, quand un plat se sert. */
+export interface Visee {
+  /** Le lot que CE repas a nommé. */
+  vise?: { ref: string; type: string } | null;
+  /** Les lots que d'autres repas ont nommés. */
+  reserves?: ReadonlySet<string>;
+}
+
 interface Ajout {
   born?: Date;
   source?: string;
@@ -526,9 +534,24 @@ export class Depot {
     return !!v && v.dur && v.depasse;
   }
 
-  private *candidats(acc: Accept, date: Date): Generator<[LigneDepot, number]> {
-    for (const l of this.lignes) {
+  /**
+   * LE LOT NOMMÉ D'ABORD. « Un reste » (`kind`) ne se rabat sur aucun autre : le
+   * chili nommé et parti, ce n'est pas le dahl qu'on mange. Un type précis, si :
+   * des pâtes bolognaise prennent l'autre bocal de sauce.
+   *
+   * LES LOTS NOMMÉS AILLEURS EN DERNIER, et seulement s'ils s'entament : un reste
+   * entier pris ici manquerait au repas qui l'a nommé.
+   */
+  private *candidats(acc: Accept, date: Date, { vise, reserves }: Visee = {}): Generator<[LigneDepot, number]> {
+    const nomme = vise && (!acc.type || acc.type === vise.type) ? vise : null;
+    const estNomme = (l: LigneDepot): boolean => !!nomme && l.ref === nomme.ref && l.type === nomme.type;
+    const reserve = (l: LigneDepot): boolean => l.ref !== null && !estNomme(l) && !!reserves?.has(l.ref);
+    const rang = (l: LigneDepot): number => (estNomme(l) ? 0 : reserve(l) ? 2 : 1);
+    const lignes = nomme || reserves?.size ? [...this.lignes].sort((a, b) => rang(a) - rang(b)) : this.lignes;
+    for (const l of lignes) {
       if (l.epuise || !accepte(l, acc)) continue;
+      if (nomme && !acc.type && !estNomme(l)) continue;
+      if (reserve(l) && (acc.qty?.amount == null || l.reste == null)) continue;
       const age = this.age(l, date);
       if (age !== null) yield [l, age];
     }
@@ -541,14 +564,14 @@ export class Depot {
     return [null, null];
   }
 
-  prelever(acc: Accept, date: Date): Prise {
+  prelever(acc: Accept, date: Date, visee: Visee = {}): Prise {
     const [besoin, unite] = qteDe(acc);
     let premier: LigneDepot | null = null;
     let premierAge: number | null = null;
     let total = 0;
     const sources: Source[] = [];
 
-    for (const [l, age] of this.candidats(acc, date)) {
+    for (const [l, age] of this.candidats(acc, date, visee)) {
       if (besoin == null || l.reste == null || l.unite !== unite) {
         // Une des deux faces ne chiffre rien : la ligne entière part. C'est le
         // cas des restes de plat, comptés en repas et pas en grammes.

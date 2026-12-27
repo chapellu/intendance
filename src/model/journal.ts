@@ -45,7 +45,7 @@ import { boitesDeLaLigne, boitesDuCatalogue, contenuDUnite, type Boite } from ".
 
 /* ══════════════════════════════════════════════════════ les trois événements */
 
-export type SorteEvenement = "cuisine" | "observation" | "entree" | "deplacement" | "precision";
+export type SorteEvenement = "cuisine" | "observation" | "entree" | "deplacement" | "precision" | "devenir";
 
 interface Commun {
   id?: number;
@@ -267,7 +267,22 @@ export interface EvtPrecision extends Commun {
   };
 }
 
-export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision;
+/**
+ * Ce qu'est devenu le lot que l'âge a sorti du stock : jeté, ou mangé.
+ *
+ * UNE RÉPONSE, PAS UNE MESURE. Le rejeu sortait ces lots en « sans doute fini »
+ * et ne savait jamais qu'ils avaient pourri ; la question du cockpit le lui dit
+ * une fois. Elle ne touche à AUCUN lot, AUCUN niveau, AUCUNE confiance : le lot
+ * est déjà sorti, et « mangé » n'est pas une cuisson. Le rejeu la lit pour ne
+ * pas reposer la question (`Rejeu.devenus`), et c'est tout.
+ */
+export interface EvtDevenir extends Commun {
+  sorte: "devenir";
+  ingredient: string;
+  devenu: "jete" | "mange";
+}
+
+export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision | EvtDevenir;
 
 /* ═══════════════════════════════════════════════════════════ l'état dérivé */
 
@@ -429,6 +444,13 @@ export interface Rejeu {
    * conditionnel ; une observation (« Des œufs ? oui ») relance l'horloge.
    */
   finis: Map<string, number>;
+  /**
+   * La réponse à « jetés, ou mangés ? » qui vaut pour le dernier lot, par id :
+   * le jour et ce que c'était. Une entrée rejouée après elle l'efface — elle ne
+   * vaut que pour le lot qui l'a suscitée (voir `aDemander`).
+   * `?` : les rejeux fabriqués à la main des tests.
+   */
+  devenus?: Map<string, { jour: string; devenu: "jete" | "mange" }>;
   /** Le dernier jour d'entrée par les courses, par id — même quand le lot a
    *  été mangé depuis. Ce qui distingue « rentré le 17/10 » de « jamais vu ». */
   rentres: Map<string, string>;
@@ -1103,6 +1125,30 @@ interface Suivi {
 }
 
 /**
+ * Les denrées du frais de la semaine que l'âge a sorties du stock sans qu'on
+ * ait dit ce qu'elles sont devenues — la matière de « Les … d'avant : jetés, ou
+ * mangés ? ».
+ *
+ * `finis` ne contient que ce qu'aucune cuisson ni aucun « Fini » n'a vidé : un
+ * lot vidé n'est plus là pour vieillir. Le lot se reconnaît à l'ordre du
+ * rejeu, pas au jour : un nouvel achat efface la réponse d'avant (`devenus`)
+ * et remet la denrée en stock (elle quitte `finis`, la question tombe sans
+ * rien écrire) ; si ce lot-là sort à son tour par l'âge, il n'a pas de réponse
+ * et la question revient — même racheté le jour où l'on avait répondu.
+ */
+export function aDemander(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+  ctx: Contexte = contexte(catalogue),
+): { ingredient: string; jours: number }[] {
+  const hebdo = new Set((catalogue.fond?.denrees ?? []).filter((d) => d.hebdo).map((d) => ctx.alias(d.ingredient)));
+  return [...rejeu.finis]
+    .filter(([id]) => hebdo.has(id))
+    .filter(([id]) => !rejeu.devenus?.has(id))
+    .map(([ingredient, jours]) => ({ ingredient, jours }));
+}
+
+/**
  * Rejoue le journal et rend l'état du placard.
  *
  * L'ORDRE EST CELUI DES FAITS (`jour`), PAS CELUI DES SAISIES. Relever un
@@ -1222,8 +1268,15 @@ export function rejouer(
   const comptesLe = new Set<string>();
   const compter = (id: string, jour: string) => comptesLe.add(`${id}|${jour}`);
 
+  const devenus = new Map<string, { jour: string; devenu: "jete" | "mange" }>();
   for (const e of ordonnes) {
     releverJusquA(e.jour);
+    // UNE RÉPONSE NE TOUCHE À RIEN : ni lot, ni confiance, ni dérive. Sans ce
+    // `continue`, elle tomberait dans le bras « observation » plus bas.
+    if (e.sorte === "devenir") {
+      devenus.set(ctx.alias(e.ingredient), { jour: e.jour, devenu: e.devenu });
+      continue;
+    }
     if (e.sorte === "cuisine") {
       const plat = catalogue.plats.find((p) => p.id === e.plat);
       if (!plat) continue;
@@ -1384,6 +1437,11 @@ export function rejouer(
         });
         lots.set(id, l);
         suiviDe(id).rentreLe = e.jour;
+        // UN NOUVEAU LOT, UNE NOUVELLE QUESTION. La réponse d'avant valait pour
+        // le lot d'avant ; on la retire ici, dans l'ordre du rejeu, et pas en
+        // comparant des jours : répondre puis racheter le même jour, c'est
+        // déjà un autre lot.
+        devenus.delete(id);
         // RENTRER N'EST PAS OBSERVER LE PLACARD. On sait ce qu'on vient d'y
         // poser ; on ne sait pas mieux ce qui s'y trouvait déjà. La confiance
         // ne se restaure donc pas ici — seule une observation le fait.
@@ -1567,7 +1625,7 @@ export function rejouer(
 
   for (const id of [...ajoutes.keys()]) if (!parIngredient.has(id)) ajoutes.delete(id);
 
-  return { parIngredient, vus, retraits, finis, rentres, ajoutes, congeleLe };
+  return { parIngredient, vus, retraits, finis, devenus, rentres, ajoutes, congeleLe };
 }
 
 /**

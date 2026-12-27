@@ -17,6 +17,7 @@ const TOUTES: Route[] = [
   { ecran: "courses" },
   { ecran: "stock" },
   { ecran: "repertoire" },
+  { ecran: "savoir-faire" },
   { ecran: "ce-soir" },
   { ecran: "claude" },
   { ecran: "fil" },
