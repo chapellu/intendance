@@ -16,11 +16,6 @@
   "src/ecrans/CeSoir.tsx": {
     "brut": 2
   },
-  "src/ecrans/Claude.tsx": {
-    "brut": 11,
-    "style": 11,
-    "btn": 12
-  },
   "src/ecrans/Courses.tsx": {
     "brut": 2,
     "style": 1
@@ -46,11 +41,6 @@
     "brut": 3,
     "style": 10,
     "btn": 1
-  },
-  "src/ecrans/Poser.tsx": {
-    "brut": 4,
-    "style": 3,
-    "btn": 4
   },
   "src/ecrans/Prevoir.tsx": {
     "brut": 2,
@@ -88,7 +78,7 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 195
+    "corps": 194
   },
   "src/ui/AVenir.tsx": {
     "style": 1

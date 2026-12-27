@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { open, readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { OAuthClientInformationFull } from "@modelcontextprotocol/sdk/shared/auth.js";
+import type { CuisineRecue } from "./cuisine.js";
 
 export const JOUR_MS = 86_400_000;
 
@@ -33,6 +34,18 @@ export type Liste = {
 export type Article = { nom: string; quantite?: number; unite?: string; ingredient?: string };
 export type Remplacement = { de: string; par: string };
 export type Repas = "petit-dejeuner" | "dejeuner" | "gouter" | "diner";
+/** Ce que le foyer dit du reste d'un plat : où il va, ou qu'il n'y en a pas. */
+export type Reste = "frigo" | "congelo" | "rien";
+/** « Il reste 3 œufs » : ce qu'on a vu dans le placard, pas ce qu'on en a pris. */
+export type Constat = { nom: string; quantite: number; unite?: string; ingredient?: string };
+export type CaseDuMenu = {
+  jour: string;
+  repas: "dejeuner" | "diner";
+  geste: "poser" | "retirer" | "dehors";
+  recette?: string;
+  plat?: string;
+  parts?: number;
+};
 
 export type Contenu =
   | { type: "a-la-liste"; articles: Article[] }
@@ -44,11 +57,15 @@ export type Contenu =
       repas?: Repas;
       jour: string;
       remplacements?: Remplacement[];
+      reste?: Reste;
       note?: string;
     }
   | { type: "pas-ce-midi"; jour: string }
   | { type: "plus-de"; ingredients: { nom: string; ingredient?: string }[] }
-  | { type: "achats"; articles: Article[]; ou?: string };
+  | { type: "achats"; articles: Article[]; ou?: string }
+  | { type: "stock"; constats: Constat[] }
+  | { type: "menu"; repas: CaseDuMenu[] }
+  | { type: "restes-finis"; restes: { ref: string; nom: string }[] };
 
 export type Statut = "en-attente" | "acceptee" | "refusee" | "annulee";
 
@@ -83,6 +100,8 @@ export type Jeton = {
 export type Etat = {
   version: 1;
   liste: Liste | null;
+  /** Le stock, le menu et les plats faisables, tels que l'app les a comptés (T228). */
+  cuisine: CuisineRecue | null;
   propositions: Proposition[];
   clients: Record<string, Client>;
   /** Indexés par l'empreinte SHA-256 du jeton : le jeton lui-même n'est jamais écrit. */
@@ -91,17 +110,19 @@ export type Etat = {
 
 export const DUREES = {
   liste: 30 * JOUR_MS,
+  cuisine: 30 * JOUR_MS,
   traitee: 7 * JOUR_MS,
   enAttente: 30 * JOUR_MS,
 } as const;
 
-const vide = (): Etat => ({ version: 1, liste: null, propositions: [], clients: {}, jetons: {} });
+const vide = (): Etat => ({ version: 1, liste: null, cuisine: null, propositions: [], clients: {}, jetons: {} });
 
 export const nouvelId = (prefixe: string, octets = 9): string => prefixe + randomBytes(octets).toString("base64url");
 
-/** Ce qui a fait son temps : la liste oubliée, les lettres traitées, les jetons échus. */
+/** Ce qui a fait son temps : la liste et la cuisine oubliées, les lettres traitées, les jetons échus. */
 export function purger(e: Etat, maintenant: number): void {
   if (e.liste && maintenant - e.liste.envoyeeLe > DUREES.liste) e.liste = null;
+  if (e.cuisine && maintenant - e.cuisine.envoyeeLe > DUREES.cuisine) e.cuisine = null;
   e.propositions = e.propositions.filter((p) =>
     p.statut === "en-attente"
       ? maintenant - p.creeeLe <= DUREES.enAttente

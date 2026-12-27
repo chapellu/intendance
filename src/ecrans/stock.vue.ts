@@ -1804,3 +1804,43 @@ export function texteDuStock(
   blocs.push(["À ranger", [...cuisines("placard"), ...horsDe("placard")]]);
   return [`Mon stock au ${j}/${m}/${a}`, ...blocs.filter(([, l]) => l.length).map(([t, l]) => `${t}\n${l.join("\n")}`)].join("\n\n");
 }
+
+/**
+ * T228 — chaque ingrédient, porte par porte et sorte par sorte, en une ligne :
+ * « œufs, 4 œufs, au frigo ». Ce que l'écran répartit en zones et en portes, mis
+ * à plat pour qui l'entend au lieu de le voir.
+ */
+export function parPorte(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+): { id: string; nom: string; variete: string; porte: Porte; quantite: string }[] {
+  const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
+  const places = placesDe(catalogue, rejeu);
+  const rayonDe = new Map<string, string>();
+  for (const [r, ids] of Object.entries(catalogue.rayons.rayons)) for (const id of ids) rayonDe.set(alias(id), r);
+  const out: ReturnType<typeof parPorte> = [];
+  for (const [id, e] of rejeu.parIngredient) {
+    const groupes = new Map<string, { porte: Porte; ici: LotPlacard[] }>();
+    for (const l of e.lots) {
+      const ou = placeDuLot(l, places.get(id));
+      const porte: Porte =
+        ou === "frigo" || ou === "congelo" ? ou : ou !== null ? "placard" : (PORTE_DU_RAYON[rayonDe.get(id) ?? ""] ?? "placard");
+      const cle = `${porte}|${varieteDe(l)}`;
+      const g = groupes.get(cle) ?? { porte, ici: [] };
+      g.ici.push(l);
+      groupes.set(cle, g);
+    }
+    for (const { porte, ici } of groupes.values()) {
+      const m = mesurer(ici);
+      if (m.unites <= 0 && m.grammes == null) continue;
+      out.push({
+        id,
+        nom: nomDeLaDenree(id),
+        variete: varieteDe(ici[0]!),
+        porte,
+        quantite: enPaquets(ici, motDuPaquet(catalogue, id), motDUnePiece(catalogue, id)),
+      });
+    }
+  }
+  return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr") || a.variete.localeCompare(b.variete, "fr"));
+}
