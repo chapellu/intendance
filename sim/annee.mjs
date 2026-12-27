@@ -1241,7 +1241,7 @@ function juger(c, j, ev) {
   return pourquoi;
 }
 async function lireCartesDuSoir() {
-  return page.evaluate(() => [...document.querySelectorAll(".co-soir:not(.pose)")].map((e) => ({
+  return page.evaluate(() => [...document.querySelectorAll(".co-soir:not(.pose):not(.sans-recette)")].map((e) => ({
     titre: e.querySelector(".tete .nom")?.textContent?.trim() ?? "",
     duree: e.querySelector(".tete .meta")?.textContent?.trim() ?? "",
     achatsTxt: e.querySelector(".achats")?.textContent?.trim() ?? "",
@@ -1257,7 +1257,7 @@ async function lireCartesDuSoir() {
  * rouvre, trois fois au plus. Rend le nombre de puces touchées.
  */
 async function direLesManques(j, c) {
-  const carte = () => page.locator(".co-soir:not(.pose)", { has: page.locator(".nom", { hasText: c.titre }) }).first();
+  const carte = () => page.locator(".co-soir:not(.pose):not(.sans-recette)", { has: page.locator(".nom", { hasText: c.titre }) }).first();
   const vises = c.vides.flatMap((i) => [i.nom, i.id, ...(i.remplacants ?? []).flatMap((r) => [r.nom, r.id])]).filter(Boolean).map(norm);
   let n = 0;
   for (let tour = 0; tour < 3 && (await carte().count()); tour++) {
@@ -1347,7 +1347,7 @@ async function pauseDe15hUneFois(j, ev, stats) {
         continue;
       }
       const url = page.url();
-      await tap(page.locator(".co-soir:not(.pose)").nth(k).getByRole("button", { name: "Je lance ça" }));
+      await tap(page.locator(".co-soir:not(.pose):not(.sans-recette)").nth(k).getByRole("button", { name: "Je lance ça" }));
       await page.waitForURL((u) => u.toString() !== url && /cuisiner/.test(u.toString()), { timeout: 10_000 }).catch(() => note(j, "lancer", "« Je lance ça » de « Ce soir » n'a pas ouvert la fiche"));
       return { ...c, pos: k + 1, par: k >= stats.nCartes ? "voir-plus" : "ce-soir", refus };
     }

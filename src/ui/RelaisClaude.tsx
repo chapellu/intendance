@@ -156,7 +156,7 @@ function EnvoiDeLaCuisine({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
           calc,
           rejeu: matiere.savoir.rejeu,
           evts: matiere.evts,
-          cartes: [...p.cartes, ...p.plus],
+          cartes: [...p.cartes, ...p.presque, ...p.plus],
           pasCeMidi: midi.pasCeMidi,
           maintenant,
         }),

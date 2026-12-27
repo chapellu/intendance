@@ -168,8 +168,8 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
             titre: propose.titre,
             detail: propose.detail,
             route: { ecran: "ce-soir" },
-            lancer: etat.soir.cartes[0]!.plat.id,
-            ici: etat.soir.cartes[0]!.ici,
+            // T229 — un repas sans recette n'a rien à lancer : la ligne ouvre « Ce soir ».
+            ...(etat.soir.cartes[0] ? { lancer: etat.soir.cartes[0].plat.id, ici: etat.soir.cartes[0].ici } : {}),
             ...(partsPourDemain(etat.soir.cartes[0]) ? { midi: partsPourDemain(etat.soir.cartes[0])! } : {}),
           }
         : {
@@ -386,6 +386,7 @@ export function resumeSansJours(poses: number, soir?: PropositionDuSoir | null):
     const libres = [...soir.cartes, ...soir.plus].filter((c) => c.manque.length === 0).length;
     if (libres > 1) return `Ce soir, ${libres} dîners se font sans rien acheter.`;
     if (libres === 1) return "Ce soir, un dîner se fait sans rien acheter.";
+    if (soir.depannages.length) return "Ce soir, de quoi manger sans recette, et sans rien acheter.";
     return "Ce soir, chaque dîner demande au moins un achat.";
   }
   if (poses === 0) return "Rien de prévu — « Repas » part de ce que vous avez.";
