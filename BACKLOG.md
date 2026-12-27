@@ -7354,7 +7354,7 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « Tout recompter » compte par sorte, et seulement cette étagère
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
 - [x] La liste de courses dit la sorte (T225)
-- [ ] Les tickets ne disent pas encore la sorte
+- [x] Les tickets disent la sorte (T226)
 - [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
 
 ## T225 — La liste de courses dit la sorte et l'unité
@@ -7370,6 +7370,15 @@ La suite de T224 : ce qu'on veut acheter se dit comme ce qu'on a.
 - [x] Au stock, deux kilos de pommes se lisaient « 2 1s » : ce qui s'achète en vrac n'a pas d'emballage
 - [x] Des pots rentrés par la liste ne valent pas un compte : la ration du jour se mange quand même (trouvé par l'année simulée)
 - [ ] Une ligne que la semaine porte garde sa quantité : la main l'annote, elle ne l'augmente pas
+
+## T226 — Le ticket et la facture disent la sorte, et comptent les pots
+
+- [x] « SPAGHETTI N5 500G » propose les pâtes, sorte spaghetti ; « FARINE T65 », « THON HUILE OLIVE » aussi. Un libellé muet reste sans sorte : on ne devine pas
+- [x] La sorte se corrige sur la ligne, et se retient avec le libellé
+- [x] « X16 », « 16X125G », « 4 TR » rentrent en pots et en tranches ; un poids se divise. Sans rien de lisible, le pack du fond, ou le nombre corrigé la dernière fois
+- [x] « 3X80G » fait trois boîtes ; il en comptait une
+- [x] Des penne au ticket ne cochent pas les spaghetti de la liste
+- [x] `PORT_E2E` : deux copies du dépôt peuvent tester en même temps
 
 ## T227 — La clé se colle là où l'on allume Claude
 

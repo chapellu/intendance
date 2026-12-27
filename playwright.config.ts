@@ -14,7 +14,9 @@
 
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4173;
+// `PORT_E2E` : deux copies du dépôt qui testent en même temps se serviraient sinon
+// le build l’une de l’autre (`reuseExistingServer`).
+const PORT = Number(process.env["PORT_E2E"] ?? 4173);
 const executablePath = process.env["CHROMIUM"];
 
 export default defineConfig({

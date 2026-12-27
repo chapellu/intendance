@@ -129,7 +129,6 @@ export function SorteEtUnite({
 }) {
   const { saisie, setSaisie, usuel } = s;
   const connues = useMemo(() => sortesDe(catalogue, journal, id), [catalogue, journal, id]);
-  const sortes = saisie.variete && !saisie.autre && !connues.includes(saisie.variete) ? [saisie.variete, ...connues] : connues;
   const mot = saisie.mot ?? usuel.mot;
   const habituel = saisie.mot === undefined;
   const contenu = habituel && !saisie.contenu ? contenuDit(usuel.parUnite) : saisie.contenu;
@@ -140,14 +139,6 @@ export function SorteEtUnite({
       : `${pluriel(mot, n)}${!s.alUnite && contenu ? ` de ${contenu}` : ""}`;
   const motsProposes = [...new Set<string>([...(usuel.mot ? [usuel.mot] : []), POIDS, ...EMBALLAGES])];
 
-  const laquelle = (
-    <Champ
-      nom="la sorte ou la marque"
-      invite="complètes, une marque…"
-      valeur={saisie.variete}
-      onChange={(variete) => setSaisie({ ...saisie, variete, autre: true })}
-    />
-  );
   return (
     <Pile espace="m">
       <Depliant titre={unite} detail="Changer d’unité" force={s.poids}>
@@ -172,26 +163,53 @@ export function SorteEtUnite({
         )}
       </Depliant>
 
-      {sortes.length ? (
-        <Section titre="Quelle sorte ?">
-          <Choix
-            nom="Quelle sorte ?"
-            valeur={saisie.autre ? AUTRE : saisie.variete || SANS}
-            choix={[
-              { valeur: SANS, nom: "Peu importe" },
-              ...sortes.map((v) => ({ valeur: v, nom: v })),
-              { valeur: AUTRE, nom: AUTRE },
-            ]}
-            onChange={(v) => setSaisie({ ...saisie, variete: v === SANS || v === AUTRE ? "" : v, autre: v === AUTRE })}
-          />
-          {saisie.autre ? laquelle : null}
-        </Section>
-      ) : (
-        <Depliant titre="Préciser la sorte ou la marque" discret>
-          {laquelle}
-        </Depliant>
-      )}
+      <QuelleSorte
+        connues={connues}
+        variete={saisie.variete}
+        autre={saisie.autre}
+        onChange={(variete, autre) => setSaisie({ ...saisie, variete, autre })}
+      />
     </Pile>
+  );
+}
+
+/** « Quelle sorte ? » — au stock, sur la liste, et devant un ticket (T226). */
+export function QuelleSorte({
+  connues,
+  variete,
+  autre,
+  onChange,
+}: {
+  connues: readonly string[];
+  variete: string;
+  /** « autre… » est choisi : la sorte s'écrit. */
+  autre: boolean;
+  onChange: (variete: string, autre: boolean) => void;
+}) {
+  const sortes = variete && !autre && !connues.includes(variete) ? [variete, ...connues] : connues;
+  const laquelle = (
+    <Champ nom="la sorte ou la marque" invite="complètes, une marque…" valeur={variete} onChange={(v) => onChange(v, true)} />
+  );
+  if (!sortes.length)
+    return (
+      <Depliant titre="Préciser la sorte ou la marque" discret>
+        {laquelle}
+      </Depliant>
+    );
+  return (
+    <Section titre="Quelle sorte ?">
+      <Choix
+        nom="Quelle sorte ?"
+        valeur={autre ? AUTRE : variete || SANS}
+        choix={[
+          { valeur: SANS, nom: "Peu importe" },
+          ...sortes.map((v) => ({ valeur: v, nom: v })),
+          { valeur: AUTRE, nom: AUTRE },
+        ]}
+        onChange={(v) => onChange(v === SANS || v === AUTRE ? "" : v, v === AUTRE)}
+      />
+      {autre ? laquelle : null}
+    </Section>
   );
 }
 
