@@ -29,6 +29,7 @@ import chainage as ch
 import compile as rc  # masque le `compile` natif dans ce module seulement
 import fond as fd
 import garde_manger as gm
+import noeuds as nd
 
 HERE = Path(__file__).parent
 
@@ -94,7 +95,9 @@ def main():
     foyer = yaml.safe_load((HERE / "household.yaml").read_text())["household"]
     rayons = yaml.safe_load((HERE / "rayons.yaml").read_text())
     equilibre = yaml.safe_load((HERE / "equilibre.yaml").read_text())
-    conserv = yaml.safe_load((HERE / "conservation.yaml").read_text())
+    noeuds = nd.charger()
+    conserv = nd.resoudre_conservation(
+        yaml.safe_load((HERE / "conservation.yaml").read_text()), noeuds)
     stock = yaml.safe_load((HERE / "stock.yaml").read_text())
     creneaux = yaml.safe_load((HERE / "creneaux.yaml").read_text())
     rules = yaml.safe_load((HERE / "rules.yaml").read_text())
@@ -352,6 +355,7 @@ def main():
             "fenetreJours": gm.fenetre_jours(m.get("fenetre")),
             "manque": noeud.get("kit_manquant") or need,
             "noeud": noeud.get("titre"),
+            "besoin": need,
             "acideSeulement": m.get("exige_acidite") == "haute",
         })
 
@@ -438,6 +442,13 @@ def main():
         "rayons": rayons,
         "equilibre": equilibre,
         "conservation": methodes,
+        # Les nœuds de savoir-faire, et de quoi recalculer une étape avec un
+        # outil de plus : les chaînes de repli, et ce que le foyer possède
+        # hors nœuds (les nœuds se déduisent de `acquis`).
+        "noeuds": nd.exporter(noeuds, foyer),
+        "chaines": nd.chaines(rules, foyer, noeuds),
+        "capacitesNatives": sorted(nd.capacites_natives(foyer, noeuds)),
+        "capacitesConnues": sorted(nd.vocabulaire(rules, foyer, conserv)),
         "stock": stock.get("outputs", []),
         # LE GARDE-MANGER, ET SES DEUX GRANDEURS DÉRIVÉES ICI.
         # `volumeL` et `poidsG` se calculent des dimensions et des quantités —

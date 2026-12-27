@@ -14,7 +14,10 @@
 #    rules.yaml. Le foyer possède la capacité ou non.
 # 2. Une méthode non possédée n'est pas une erreur, c'est un **nœud de l'arbre de
 #    compétences verrouillé par le kit** — précisément le type de verrou retenu
-#    par #10 (kit possédé / acte prérequis / fenêtre saisonnière).
+#    par #10 (kit possédé / acte prérequis / fenêtre saisonnière). Le nœud
+#    n'est plus décrit ici : `noeud_competence: {noeud: <id>}` renvoie à
+#    `noeuds.yaml`, qui porte le titre, l'acte, le kit (un prérequis) et les
+#    capacités — ce que la méthode `needs` doit y figurer.
 # 3. La conservation devient une **acquisition** : elle a un coût d'entrée, un
 #    geste à apprendre, et un gain mesurable en jours. C'est un axe de
 #    progression, pas un réglage.
@@ -74,11 +77,7 @@ methodes:
     needs: congeler
     fenetre: {unite: mois, valeur: 3}
     contrainte: "compte contre les 3 tiroirs (#29) — la vraie limite ici"
-    noeud_competence:
-      id: congeler-en-portions
-      titre: "Congeler en portions utiles"
-      verrou: kit
-      acte: "porter une sortie au congélo en portions d'un repas, étiquetées et datées"
+    noeud_competence: {noeud: congeler-en-portions}
 
   - id: sous-vide-frigo
     label: sous vide, au frigo
@@ -88,12 +87,7 @@ methodes:
     note_securite: >
       Prolonge le froid, ne le remplace pas. Le sachet est anaérobie : hors du
       frigo il favorise précisément les germes qu'on veut éviter.
-    noeud_competence:
-      id: mise-sous-vide
-      titre: "Mettre sous vide"
-      verrou: kit
-      kit_manquant: machine à mise sous vide (à cloche ou à aspiration)
-      acte: "conditionner une sortie sous vide et vérifier la tenue du sachet à J+7"
+    noeud_competence: {noeud: mise-sous-vide}
 
   - id: bocal-bain-marie
     label: en bocal, bain-marie
@@ -105,11 +99,7 @@ methodes:
       RÉSERVÉ aux aliments acides (pH ≤ 4,6). Sur un plat peu acide — sauce à la
       viande, lentilles, légumes nature — le bain-marie ne détruit pas les spores
       de C. botulinum et le bocal devient dangereux à température ambiante.
-    noeud_competence:
-      id: steriliser-acide
-      titre: "Stériliser les acides au bain-marie"
-      verrou: acte
-      acte: "réussir un lot de bocaux acides, couvercles bombés vérifiés à froid"
+    noeud_competence: {noeud: steriliser-acide}
 
   - id: bocal-sous-pression
     label: en bocal, sous pression
@@ -120,39 +110,24 @@ methodes:
       La seule voie sûre pour mettre un plat PEU ACIDE en bocal à température
       ambiante : >115 °C sous pression, avec un barème temps/pression propre à
       l'aliment et au volume du bocal. Barèmes à sourcer (NCHFP) avant usage.
-    noeud_competence:
-      id: steriliser-sous-pression
-      titre: "Stériliser sous pression"
-      verrou: kit
-      kit_manquant: autocuiseur/stérilisateur avec manomètre
-      acte: "réussir un lot peu acide en suivant un barème publié, sans improviser"
+    noeud_competence: {noeud: steriliser-sous-pression}
 
   - id: lacto-fermentation
     label: en lacto-fermentation
-    needs: bocaux-a-joint
+    needs: lacto-fermentation
     fenetre: {unite: mois, valeur: 6}
     applique_a: [legume-cru]
     note_securite: >
       Le milieu s'acidifie lui-même, ce qui le sécurise — mais seulement pour des
       légumes en saumure, jamais pour un plat cuisiné.
-    noeud_competence:
-      id: lacto-fermenter
-      titre: "Lacto-fermenter un légume"
-      verrou: kit
-      kit_manquant: bocaux à joint caoutchouc
-      acte: "réussir un bocal de légumes en saumure, goûté à 3 semaines"
+    noeud_competence: {noeud: lacto-fermentation}
 
   - id: sechage
     label: séché
     needs: sechage
     fenetre: {unite: mois, valeur: 6}
     applique_a: [herbe, legume-cru, fruit]
-    noeud_competence:
-      id: secher
-      titre: "Sécher herbes et légumes"
-      verrou: kit
-      kit_manquant: déshydrateur (ou four à très basse température)
-      acte: "sécher une récolte d'herbes du jardin et la mettre en bocal"
+    noeud_competence: {noeud: secher}
 
 # ---------------------------------------------------------------------------
 # LA GARDE DES DENRÉES — combien de temps une MATIÈRE PREMIÈRE tient, rangée

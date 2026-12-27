@@ -435,6 +435,47 @@ export interface Outil {
   deltaMin: number;
 }
 
+/**
+ * Un nœud : un outil qu'on possède ou un savoir-faire qu'on maîtrise.
+ *
+ * VOLONTAIREMENT SANS UN MOT DE CUISINE. Le domaine dit à quel métier il sert ;
+ * le reste — capacités, prérequis, coût, acte — vaut pour un gaufrier comme pour
+ * un voile de forçage. Ce qu'un nœud OUVRE n'est pas stocké : `ceQuOuvre`
+ * (`noeuds.ts`) le calcule du catalogue et de ce qui est déjà acquis.
+ */
+export type GenreNoeud = "outil" | "savoir-faire";
+export type DomaineNoeud = "cuisine" | "jardin";
+
+export interface Noeud {
+  id: string;
+  /** Court : il se lit dans une liste. */
+  titre: string;
+  genre: GenreNoeud;
+  domaine: DomaineNoeud;
+  /** Ce que le nœud apporte, dans le vocabulaire de `Etape.needs`. */
+  capacites: string[];
+  /** Ids d'autres nœuds à acquérir d'abord. */
+  prerequis: string[];
+  /** Fourchette en euros, ordre de grandeur ; `null` pour un savoir-faire gratuit. */
+  cout: { min: number; max: number } | null;
+  /** À quoi on reconnaît qu'on sait faire. */
+  acte: string;
+  /** Déjà possédé d'après l'équipement du foyer (déduit à l'export). */
+  acquis: boolean;
+}
+
+/** Un maillon d'une chaîne de repli (`rules.yaml`) : l'outil candidat, et ce que
+ *  le foyer en possède HORS nœuds — un outil qui a son nœud passe par `acquis`. */
+export interface MaillonChaine {
+  /** Id d'un outil, ou `none` : le repli sans outil. */
+  outil: string;
+  possede: boolean;
+  reecrit: string | null;
+  deltaMin: number;
+  /** Heures d'avance, pour les chaînes qui se paient en préavis. */
+  avanceH: number | null;
+}
+
 export interface Foyer {
   nom: string;
   parts: number;
@@ -570,6 +611,9 @@ export interface Conservation {
   fenetreJours: number | null;
   manque: string | null;
   noeud: string | null;
+  /** La capacité que la méthode demande (`null` : tout le monde l'a). C'est ce
+   *  qu'un nœud apporte pour la débloquer — voir `ceQuOuvre`. */
+  besoin: string | null;
   acideSeulement: boolean;
 }
 
@@ -864,6 +908,16 @@ export interface Catalogue {
   rayons: ConfigRayons;
   equilibre: Equilibre;
   conservation: Conservation[];
+  /** Les nœuds de savoir-faire, tous domaines confondus. */
+  noeuds: Noeud[];
+  /** Capacité → chaîne de repli ordonnée : de quoi recalculer une étape avec un
+   *  outil de plus. */
+  chaines: Record<string, MaillonChaine[]>;
+  /** Capacités que porte le foyer par un équipement sans nœud. */
+  capacitesNatives: string[];
+  /** Tout le vocabulaire de capacités : chaînes de repli, équipement,
+   *  conservation. Un nœud n'en apporte pas d'autres. */
+  capacitesConnues: string[];
   stock: LigneStock[];
   gardeManger: GardeManger;
   /** Combien tient une matière première, et comment la ranger. */

@@ -130624,6 +130624,7 @@
    "fenetreJours": 4,
    "manque": null,
    "noeud": null,
+   "besoin": null,
    "acideSeulement": false
   },
   {
@@ -130633,6 +130634,7 @@
    "fenetreJours": 90,
    "manque": "congeler",
    "noeud": "Congeler en portions utiles",
+   "besoin": "congeler",
    "acideSeulement": false
   },
   {
@@ -130642,6 +130644,7 @@
    "fenetreJours": null,
    "manque": "machine à mise sous vide (à cloche ou à aspiration)",
    "noeud": "Mettre sous vide",
+   "besoin": "mise-sous-vide",
    "acideSeulement": false
   },
   {
@@ -130651,6 +130654,7 @@
    "fenetreJours": 360,
    "manque": "sterilisation-bain-marie",
    "noeud": "Stériliser les acides au bain-marie",
+   "besoin": "sterilisation-bain-marie",
    "acideSeulement": true
   },
   {
@@ -130660,6 +130664,7 @@
    "fenetreJours": 360,
    "manque": "autocuiseur/stérilisateur avec manomètre",
    "noeud": "Stériliser sous pression",
+   "besoin": "sterilisation-sous-pression",
    "acideSeulement": false
   },
   {
@@ -130669,6 +130674,7 @@
    "fenetreJours": 180,
    "manque": "bocaux à joint caoutchouc",
    "noeud": "Lacto-fermenter un légume",
+   "besoin": "lacto-fermentation",
    "acideSeulement": false
   },
   {
@@ -130678,8 +130684,454 @@
    "fenetreJours": 180,
    "manque": "déshydrateur (ou four à très basse température)",
    "noeud": "Sécher herbes et légumes",
+   "besoin": "sechage",
    "acideSeulement": false
   }
+ ],
+ "noeuds": [
+  {
+   "id": "gaufrier",
+   "titre": "Gaufrier",
+   "genre": "outil",
+   "domaine": "cuisine",
+   "capacites": [
+    "gaufrier"
+   ],
+   "prerequis": [],
+   "cout": {
+    "min": 20,
+    "max": 80
+   },
+   "acte": "sortir une gaufre entière du moule, sans qu'elle colle",
+   "acquis": true
+  },
+  {
+   "id": "bocaux-a-joint",
+   "titre": "Bocaux à joint caoutchouc",
+   "genre": "outil",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": {
+    "min": 10,
+    "max": 40
+   },
+   "acte": "fermer un bocal et vérifier le joint propre et souple, couvercle bien serré",
+   "acquis": false
+  },
+  {
+   "id": "autocuiseur",
+   "titre": "Autocuiseur",
+   "genre": "outil",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": {
+    "min": 60,
+    "max": 250
+   },
+   "acte": "monter en pression et lire le manomètre jusqu'au palier voulu",
+   "acquis": false
+  },
+  {
+   "id": "machine-sous-vide",
+   "titre": "Machine sous vide",
+   "genre": "outil",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": {
+    "min": 30,
+    "max": 200
+   },
+   "acte": "souder un sachet qui reste plat vingt-quatre heures",
+   "acquis": false
+  },
+  {
+   "id": "deshydrateur",
+   "titre": "Déshydrateur",
+   "genre": "outil",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": {
+    "min": 30,
+    "max": 150
+   },
+   "acte": "faire tourner une fournée entière sans rien brûler",
+   "acquis": false
+  },
+  {
+   "id": "lacto-fermentation",
+   "titre": "Lacto-fermenter un légume",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "lacto-fermentation"
+   ],
+   "prerequis": [
+    "bocaux-a-joint"
+   ],
+   "cout": null,
+   "acte": "réussir un bocal de légumes en saumure, goûté à 3 semaines",
+   "acquis": false
+  },
+  {
+   "id": "steriliser-sous-pression",
+   "titre": "Stériliser sous pression",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "sterilisation-sous-pression"
+   ],
+   "prerequis": [
+    "autocuiseur",
+    "bocaux-a-joint"
+   ],
+   "cout": null,
+   "acte": "réussir un lot peu acide en suivant un barème publié, sans improviser",
+   "acquis": false
+  },
+  {
+   "id": "steriliser-acide",
+   "titre": "Stériliser les acides au bain-marie",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "sterilisation-bain-marie"
+   ],
+   "prerequis": [],
+   "cout": null,
+   "acte": "réussir un lot de bocaux acides, couvercles bombés vérifiés à froid",
+   "acquis": true
+  },
+  {
+   "id": "mise-sous-vide",
+   "titre": "Mettre sous vide",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "mise-sous-vide"
+   ],
+   "prerequis": [
+    "machine-sous-vide"
+   ],
+   "cout": null,
+   "acte": "conditionner une sortie sous vide et vérifier la tenue du sachet à J+7",
+   "acquis": false
+  },
+  {
+   "id": "secher",
+   "titre": "Sécher herbes et légumes",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "sechage"
+   ],
+   "prerequis": [
+    "deshydrateur"
+   ],
+   "cout": null,
+   "acte": "sécher une récolte d'herbes du jardin et la mettre en bocal",
+   "acquis": false
+  },
+  {
+   "id": "congeler-en-portions",
+   "titre": "Congeler en portions utiles",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [
+    "congeler"
+   ],
+   "prerequis": [],
+   "cout": null,
+   "acte": "porter une sortie au congélo en portions d'un repas, étiquetées et datées",
+   "acquis": true
+  },
+  {
+   "id": "pate-feuilletee-maison",
+   "titre": "Pâte feuilletée maison",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": null,
+   "acte": "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes",
+   "acquis": false
+  },
+  {
+   "id": "bouillon-maison",
+   "titre": "Bouillon maison",
+   "genre": "savoir-faire",
+   "domaine": "cuisine",
+   "capacites": [],
+   "prerequis": [],
+   "cout": null,
+   "acte": "tirer un bouillon clair de parures et d'os, dégraissé, congelé en portions",
+   "acquis": false
+  }
+ ],
+ "chaines": {
+  "bake": [
+   {
+    "outil": "four-chaleur-tournante",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "blend-smooth": [
+   {
+    "outil": "blender",
+    "possede": false,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "mixeur-plongeur",
+    "possede": true,
+    "reecrit": "au mixeur plongeur, directement dans le récipient",
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "chop-coarse": [
+   {
+    "outil": "food-processor",
+    "possede": false,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "couteau",
+    "possede": true,
+    "reecrit": "au couteau, sur une planche",
+    "deltaMin": 5,
+    "avanceH": null
+   },
+   {
+    "outil": "mini-blender",
+    "possede": true,
+    "reecrit": "au petit blender, en 2–3 fois, par impulsions courtes",
+    "deltaMin": 3,
+    "avanceH": null
+   }
+  ],
+  "decongeler": [
+   {
+    "outil": "micro-ondes",
+    "possede": true,
+    "reecrit": "au micro-ondes, mode décongélation, en remuant à mi-parcours",
+    "deltaMin": 0,
+    "avanceH": 0.5
+   },
+   {
+    "outil": "none",
+    "possede": false,
+    "reecrit": "au frigo, sorti la veille au soir",
+    "deltaMin": 0,
+    "avanceH": 12
+   }
+  ],
+  "gaufrier": [
+   {
+    "outil": "gaufrier",
+    "possede": false,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "gratin": [
+   {
+    "outil": "four-chaleur-tournante",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "grill": [
+   {
+    "outil": "four-chaleur-tournante",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "none",
+    "possede": false,
+    "reecrit": "sans gril : prolonger de 5 min à 210 °C en surveillant la couleur",
+    "deltaMin": 5,
+    "avanceH": null
+   }
+  ],
+  "machine-a-pain": [
+   {
+    "outil": "machine-a-pain",
+    "possede": false,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "pan-fry": [
+   {
+    "outil": "sauteuse-28",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "poele-inox-30",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "poeles-ingenio",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "puree": [
+   {
+    "outil": "mixeur-plongeur",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "presse-puree",
+    "possede": false,
+    "reecrit": "au presse-purée",
+    "deltaMin": 3,
+    "avanceH": null
+   }
+  ],
+  "simmer": [
+   {
+    "outil": "casseroles",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "sauteuse-28",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "simmer-large": [
+   {
+    "outil": "cocotte-7.5l",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ],
+  "steam": [
+   {
+    "outil": "cuit-vapeur",
+    "possede": false,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "cocotte-7.5l",
+    "possede": true,
+    "reecrit": "dans le panier vapeur de la cocotte, 2 cm d'eau au fond",
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "micro-ondes",
+    "possede": true,
+    "reecrit": "au micro-ondes, récipient couvert avec un fond d'eau",
+    "deltaMin": -5,
+    "avanceH": null
+   }
+  ],
+  "weigh": [
+   {
+    "outil": "balance-tefal",
+    "possede": true,
+    "reecrit": null,
+    "deltaMin": 0,
+    "avanceH": null
+   },
+   {
+    "outil": "none",
+    "possede": false,
+    "reecrit": "en volume (voir équivalences)",
+    "deltaMin": 0,
+    "avanceH": null
+   }
+  ]
+ },
+ "capacitesNatives": [
+  "bake",
+  "blend-small",
+  "blend-smooth",
+  "boil",
+  "chop-coarse",
+  "chop-coarse-small",
+  "congeler",
+  "gratin",
+  "gratin-vessel",
+  "oven-transfer",
+  "pan-fry",
+  "puree",
+  "reheat",
+  "roast",
+  "simmer",
+  "simmer-large",
+  "steam",
+  "sterilisation-bain-marie",
+  "weigh"
+ ],
+ "capacitesConnues": [
+  "bake",
+  "blend-small",
+  "blend-smooth",
+  "boil",
+  "chop-coarse",
+  "chop-coarse-small",
+  "congeler",
+  "decongeler",
+  "gaufrier",
+  "gratin",
+  "gratin-vessel",
+  "grill",
+  "lacto-fermentation",
+  "machine-a-pain",
+  "mise-sous-vide",
+  "oven-transfer",
+  "pan-fry",
+  "puree",
+  "reheat",
+  "roast",
+  "sechage",
+  "simmer",
+  "simmer-large",
+  "steam",
+  "sterilisation-bain-marie",
+  "sterilisation-sous-pression",
+  "weigh"
  ],
  "stock": [
   {
