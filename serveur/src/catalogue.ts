@@ -52,7 +52,14 @@ export const mots = (s: string): string[] =>
     .filter((m) => m && !MOTS_VIDES.has(m))
     .map(racine);
 
-type Entree<T> = { valeur: T; mots: string[]; exacts: string[]; longueur: number };
+type Entree<T> = {
+  valeur: T;
+  mots: string[];
+  exacts: string[];
+  longueur: number;
+  /** Les mots dont un au moins doit être dit pour que la fiche sorte. */
+  exige?: string[];
+};
 
 /**
  * Les fiches qui ressemblent le plus : chaque mot demandé trouvé vaut 2 (1 en
@@ -82,6 +89,7 @@ function chercher<T>(fiches: Entree<T>[], texte: string, n: number): T[] {
     }
     // Il faut au moins la moitié des mots demandés.
     if (note === 0 || note < demandes.length) continue;
+    if (f.exige && !f.exige.some((m) => pris.has(m))) continue;
     if (f.exacts.includes(entier)) note += 3;
     notees.push({ f, note, enTrop: f.mots.filter((m) => !pris.has(m)).length });
   }
@@ -99,7 +107,7 @@ export class Catalogue {
   constructor(donnees: unknown) {
     const d = donnees as {
       plats?: PlatBrut[];
-      rayons?: { noms?: Record<string, string>; aliases?: Record<string, string> };
+      rayons?: { noms?: Record<string, string>; aliases?: Record<string, string>; sortes?: Record<string, string[]> };
     };
     for (const p of d.plats ?? []) {
       this.recettes.set(p.id, { id: p.id, titre: p.titre, parts: p.portions ?? 4, ...(p.role && p.role !== "plat" ? { role: p.role } : {}) });
@@ -147,6 +155,23 @@ export class Catalogue {
         exacts: [normaliser(i.nom), normaliser(i.id)],
         longueur: i.nom.length,
       });
+    }
+    // UNE SORTE N'EST PAS UN INGRÉDIENT, MAIS C'EST ELLE QU'ON DIT : « des
+    // spaghettis » doit trouver `pates`. Elle ne sort que si son mot est dit —
+    // sinon « pâtes » rendrait huit sortes de pâtes et rien d'autre.
+    for (const [id, sortes] of Object.entries(d.rayons?.sortes ?? {})) {
+      const base = this.ingredients.get(id);
+      if (!base) continue;
+      for (const sorte of sortes) {
+        const nom = `${base.nom} (${sorte})`;
+        this.fichesIngredients.push({
+          valeur: { id: base.id, nom },
+          mots: [...new Set([...mots(nom), ...mots(base.id.replace(/-/g, " "))])],
+          exacts: [normaliser(nom)],
+          longueur: nom.length,
+          exige: mots(sorte),
+        });
+      }
     }
   }
 

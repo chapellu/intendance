@@ -62,6 +62,20 @@ describe("les outils", () => {
     expect(courgettes.texte).toContain('"id":"courgettes-surgelees"');
   });
 
+  it("chercher_ingredient connaît les sortes, sans qu'elles noient le reste", async () => {
+    const m = await monter({ dev: true });
+    const c = await client(m);
+    const premier = async (texte: string) => (await appeler(c, "chercher_ingredient", { texte })).texte.match(/\{[^}]*\}/)?.[0];
+    expect(await premier("des spaghettis")).toBe('{"id":"pates","nom":"pâtes (spaghetti)"}');
+    expect(await premier("riz basmati")).toContain('"id":"riz"');
+    expect(await premier("pommes")).toContain('"id":"pommes"');
+    expect(await premier("pommes de terre")).toMatch(/"id":"pommes?-de-terre"/);
+    expect(await premier("huile d'olive")).toMatch(/"id":"huile-olive/);
+    const pates = (await appeler(c, "chercher_ingredient", { texte: "pâtes" })).texte;
+    expect(pates).toContain('"id":"pates"');
+    expect(pates).not.toContain("(spaghetti)");
+  });
+
   it("lire_la_liste dit quand l'app n'a rien envoyé", async () => {
     const m = await monter({ dev: true });
     const c = await client(m);

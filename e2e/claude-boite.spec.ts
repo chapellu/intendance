@@ -192,7 +192,7 @@ test("toute la cuisine : le stock, le menu et la cuisson s'écrivent d'un doigt,
 
   // Le reste dit part au frigo ; un autre choix reste sous le doigt.
   const cuit = carte("Cuisiné : Dahl");
-  await expect(cuit.getByRole("button", { name: "Frigo" })).toHaveAttribute("aria-pressed", "true");
+  await expect(cuit.getByRole("radio", { name: "Frigo" })).toBeChecked();
   await expect(cuit).toContainText(/Le reste : .+ au frigo/);
   await cuit.getByRole("button", { name: "Noter la cuisson" }).click();
   await expect(cuit).toHaveCount(0);

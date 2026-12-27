@@ -77,7 +77,7 @@ Pour proposer :
 - « il n'y a plus d'œufs » → proposer_plus_de. « Il reste trois œufs » → proposer_stock.
 - « on a fini le gratin d'hier » → lire_le_stock pour sa ref, puis proposer_reste_fini.
 - « j'ai acheté des poireaux au marché » → proposer_achats.
-Une phrase peut dire plusieurs choses (« on a fait une omelette, du coup il n'y a plus d'œufs ») : une proposition pour chacune.
+Une phrase peut dire plusieurs choses (« on a fait une omelette, du coup il n'y a plus d'œufs » ; « il ne reste qu'un yaourt, rajoutes-en à la liste ») : une proposition pour chacune, même si la seconde semble suffire.
 La phrase vient souvent d'une dictée : rends aux mots mal entendus leur sens de cuisine (« des pattes » → « des pâtes ») avant de proposer.
 Un id (recette, ingrédient, ref d'un reste) vient TOUJOURS d'une recherche ou d'une lecture ; si rien ne correspond, omets l'id et garde le nom. Ne dépose pas deux fois la même chose : propositions_en_attente dit ce qui attend déjà.
 Aujourd'hui, pour le foyer : `;
@@ -232,7 +232,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Chercher un ingrédient",
       description:
-        "Cherche un ingrédient du catalogue (« œufs », « courgettes surgelées »). Rend au plus 5 ingrédients : id, nom. Les ids servent aux remplacements, à « plus de » et aux articles.",
+        "Cherche un ingrédient du catalogue (« œufs », « courgettes surgelées », « spaghetti »). Rend au plus 5 ingrédients : id, nom. Une sorte se dit entre parenthèses, « pâtes (spaghetti) » : passe l'id, et garde la sorte dans « nom ». Les ids servent aux remplacements, à « plus de » et aux articles.",
       inputSchema: { texte: texte(80).describe("Le nom de l'ingrédient, tel que dit.") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

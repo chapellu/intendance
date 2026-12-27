@@ -70,7 +70,7 @@ export function direLeStock(c: InstantaneCuisine, filtre: { cherche?: string | u
   const prets = c.prets.filter(ici);
   if (!stock.length && !prets.length) {
     return filtre.cherche
-      ? `L'app ne compte rien qui s'appelle « ${filtre.cherche} »${filtre.ou ? ` ${LIEU_EN_LETTRES[filtre.ou]}` : ""}.`
+      ? `L'app ne compte rien qui s'appelle « ${filtre.cherche} »${filtre.ou ? ` ${LIEU_EN_LETTRES[filtre.ou]}` : ""} : il n'y en a plus, ou elle ne le suit pas.`
       : "L'app ne compte rien là.";
   }
   const lignes: string[] = [];

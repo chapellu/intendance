@@ -24,7 +24,7 @@ import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import type { Evenement, Rejeu } from "../model/journal";
 import { chemin } from "../nav/routes";
-import { Bouton, LienBouton, Note, Pile, Rangee, Segments } from "../ui/kit";
+import { Bouton, Choix, LienBouton, Note, Pile, Rangee } from "../ui/kit";
 import {
   lignesDArticles,
   lotsFinis,
@@ -299,7 +299,7 @@ function Cuisson({ p, plan, c, g }: { p: De<"cuisson">; plan: PlanDeCuisson; c: 
       ) : null}
       {plan.lots.length ? (
         <>
-          <Segments nom="Où va le reste" valeur={ou} choix={OU_VA_LE_RESTE} onChange={setOu} />
+          <Choix nom="Où va le reste" valeur={ou} choix={OU_VA_LE_RESTE} onChange={setOu} />
           <Note>{phraseDesRestes(plan, ou)}</Note>
         </>
       ) : p.reste && p.reste !== "rien" ? (
