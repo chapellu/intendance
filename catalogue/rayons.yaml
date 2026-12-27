@@ -709,6 +709,31 @@ placard:
 # accentué quand une recette l'écrit exactement comme l'id (« pâte brisée ») ;
 # pour les autres, le stock affichait l'id dé-tiretisé : « huile olive »,
 # « boeuf hache », « porc saute ». Ces noms-là sont écrits ici, et priment.
+# T224 — LES SORTES QU'ON PROPOSE D'UN DOIGT, quand un ingrédient en a
+# plusieurs. Les recettes ne les lisent pas : des pâtes restent des pâtes. La
+# main peut toujours en écrire une autre, et l'app s'en souvient.
+sortes:
+  pates: [spaghetti, coquillettes, penne, fusilli, macaronis, farfalle, tagliatelles, étoiles]
+  riz: [basmati, thaï, long, complet]
+  farine: [T45, T55, T65, T80, T110, T150]
+  thon-boite: [au naturel, "à l'huile d'olive"]
+  sardines-boite: ["à l'huile d'olive", à la tomate, au citron]
+  compote: [pommes, pommes-poires, pommes-bananes]
+  semoule: [fine, moyenne]
+
+# T224 — CE QUI SE COMPTE UN PAR UN, même acheté par seize : le mot, et ce que
+# pèse l'un d'eux quand une recette le demande en grammes. Des ordres de
+# grandeur, comme les pièces de `unites.ts`.
+pieces:
+  yaourt-nature: {mot: pot, grammes: 125}
+  yaourt-soja: {mot: pot, grammes: 100}
+  yaourt-brebis: {mot: pot, grammes: 125}
+  petits-suisses: {mot: pot, grammes: 60}
+  jambon: {mot: tranche, grammes: 45}
+  jambon-cru: {mot: tranche, grammes: 15}
+  coppa: {mot: tranche, grammes: 8}
+  saumon-fume: {mot: tranche, grammes: 35}
+
 noms:
   abricots-secs: abricots secs
   agar-agar: agar-agar
@@ -893,6 +918,7 @@ noms:
   pate-a-tartiner: pâte à tartiner
   pate-ail-noir: pâte d'ail noir
   pate-amande: pâte d'amande
+  pates: pâtes
   pates-lasagne: pâtes à lasagne
   patidou: patidou
   pectine: pectine de fruits

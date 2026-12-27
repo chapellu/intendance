@@ -559,6 +559,7 @@ function denree(v: unknown, ou: string): Denree {
       };
     }),
     garde: texteOuNull(o["garde"] ?? null, `${ou}.garde`),
+    variete: texteOuNull(o["variete"] ?? null, `${ou}.variete`),
     note: note === undefined || note === null ? null : texte(note, `${ou}.note`),
   };
 }
@@ -919,6 +920,15 @@ export function lireCatalogue(brut: unknown): Catalogue {
       aliases,
       rayons: rayonsParNom,
       placard: listeDeTextes(rayonsBruts["placard"] ?? [], "rayons.placard"),
+      pieces: Object.fromEntries(
+        Object.entries(obj(rayonsBruts["pieces"] ?? {}, "rayons.pieces")).map(([id, v]) => {
+          const p = obj(v, `rayons.pieces.${id}`);
+          return [id, { mot: texte(p["mot"], `rayons.pieces.${id}.mot`), grammes: nombre(p["grammes"], `rayons.pieces.${id}.grammes`) }];
+        }),
+      ),
+      sortes: Object.fromEntries(
+        Object.entries(obj(rayonsBruts["sortes"] ?? {}, "rayons.sortes")).map(([id, l]) => [id, listeDeTextes(l, `rayons.sortes.${id}`)]),
+      ),
       noms: Object.fromEntries(
         Object.entries(obj(rayonsBruts["noms"] ?? {}, "rayons.noms")).map(([id, n]) => [id, texte(n, `rayons.noms.${id}`)]),
       ),

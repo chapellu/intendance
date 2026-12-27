@@ -60,6 +60,7 @@ import {
   Rangee,
   Recherche,
   Section,
+  TexteACopier,
   Titre,
   Vide,
   type Fait,
@@ -455,17 +456,7 @@ function CopierPourCarrefour({ articles, refs }: { articles: Article[]; refs: Re
         </div>
       ) : null}
       {etat === "echec" ? (
-        <>
-          <Note>La copie a été refusée : sélectionne le texte ci-dessous.</Note>
-          <textarea
-            className="k-champ"
-            aria-label="liste pour Carrefour"
-            readOnly
-            rows={8}
-            value={texte}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-        </>
+        <TexteACopier nom="liste pour Carrefour" texte={texte} />
       ) : null}
     </Pile>
   );

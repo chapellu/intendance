@@ -264,10 +264,10 @@ test("relever une zone remet le placard à ce que l'œil voit", async ({ page })
   const n = await lignes.count();
   expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i += 1) {
-    const compte = lignes.nth(i).locator("b");
-    for (let reste = Number(await compte.innerText()); reste > 0; reste -= 1) {
+    const compte = lignes.nth(i).getByRole("textbox");
+    for (let reste = Number(await compte.inputValue()); reste > 0; reste -= 1) {
       await lignes.nth(i).getByRole("button", { name: "−" }).dispatchEvent("click");
-      await expect(compte).toHaveText(String(reste - 1));
+      await expect(compte).toHaveValue(String(reste - 1));
     }
   }
 

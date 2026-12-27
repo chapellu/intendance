@@ -7341,3 +7341,18 @@ Lancer l'eau, passer à la sauce : le minuteur de l'eau disparaissait avec son �
 - [x] Le plat terminé, ses minuteurs s'arrêtent
 - [x] La fin de recette : les réponses restent sous le pouce, et l'écran est au catalogue, avec `Choix`
 - [ ] Au réveil de l'app, le son ne se réarme pas sans un doigt (limite du navigateur) : seul le bandeau revient
+
+## T224 — Le stock dit la sorte et l'unité, là où on range
+
+Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, ni l'unité ni la sorte ne se choisissaient, l'étagère ouverte n'était pas celle où l'on ajoutait, et rien ne permettait de partager le stock.
+
+- [x] Le doublon : l'écran dessinait une ligne par ligne du relevé et y écrivait le total de l'ingrédient. Les lignes viennent maintenant des lots, une par sorte ; « Fini » sur l'une ne touche plus l'autre
+- [x] La sorte (`variete`) : proposée d'un doigt (`rayons.yaml:sortes`) ou écrite, retenue ensuite. « spaghetti » trouve les pâtes. Les recettes n'y regardent pas
+- [x] L'unité : paquet, bocal, pièce… avec son contenu, ou en vrac (kg, L). Le plancher compte alors le contenu, pas l'emballage
+- [x] Les yaourts se comptent en pots et le jambon en tranches (`rayons.yaml:pieces`) : un pack de seize valait 1. Une recette qui pèse retire des tranches ; le nombre se tape
+- [x] Un compte fait aujourd’hui gagne sur la ration du jour : seize pots comptés le soir en affichaient douze
+- [x] « Sorte, unité » sur une ligne déjà là ; deux lignes de la même sorte n'en font plus qu'une (événement `precision`)
+- [x] « + Ajouter ici » sous l'étagère ouverte ; le bouton du haut suit aussi, une fois un meuble touché
+- [x] « Tout recompter » compte par sorte, et seulement cette étagère
+- [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
+- [ ] La liste de courses et les tickets ne disent pas encore la sorte

@@ -170,12 +170,15 @@ export async function ajouterAuStock(
   base: Base,
   // T180 — `zone` : où on vient de le ranger. Absente, la course attend sous
   // « Rentrés, à ranger », comme avant.
-  ligne: { ingredient: string; unites: number; parUnite: LigneEntree["parUnite"]; zone?: string | null },
+  ligne: Pick<LigneEntree, "ingredient" | "unites" | "parUnite" | "variete" | "mot"> & { zone?: string | null },
   cles: readonly string[] = [],
 ): Promise<{ evenement: number; cles: string[] }> {
   return base.transaction("rw", base.evenements, base.courses, async () => {
     const evenement = await journaliserEntree(base, [
-      { ingredient: ligne.ingredient, unites: ligne.unites, parUnite: ligne.parUnite, zone: ligne.zone ?? null, etat: "sec" },
+      { ingredient: ligne.ingredient, unites: ligne.unites, parUnite: ligne.parUnite, zone: ligne.zone ?? null, etat: "sec",
+        ...(ligne.variete ? { variete: ligne.variete } : {}),
+        ...(ligne.mot !== undefined ? { mot: ligne.mot } : {}),
+      },
     ]);
     const maj = Date.now();
     await base.courses.bulkPut(cles.map((cle) => ({ cle, coche: false, rentre: true, maj })));

@@ -68,7 +68,8 @@
 import { POIDS_PIECE } from "./unites";
 import { classeDe, contexte } from "./journal";
 import type { Classe, EtatIngredient, Rejeu } from "./journal";
-import type { Catalogue, Usage } from "./types";
+import type { Catalogue, Quantite, Usage } from "./types";
+import { contenuDUnite } from "./paquet";
 import { deSaison } from "./saisons";
 
 /* ════════════════════════════════════════════ ce que l'app sait compter (T46) */
@@ -374,12 +375,12 @@ export function sousLeurPlancher(
 
   for (const p of planchers) {
     const e = rejeu.parIngredient.get(p.ingredient) ?? rejeu.vus.get(p.ingredient) ?? null;
+    const d = fond.get(p.ingredient);
     // T150 — L'ENTAME À SA FRACTION (`unitesReelles`).
-    const a = unitesReelles(e);
+    const a = unitesReelles(e, d ? contenuDUnite(d.unite) : null, catalogue.rayons.pieces?.[p.ingredient]?.grammes);
     if (a >= p.niveau - 1e-9) continue;
     // T142 — LE MINIMUM DÉCLENCHE, `jusqua` CHIFFRE. Sous le plancher, on
     // remonte jusqu'où le fond le dit, jamais en dessous du plancher posé.
-    const d = fond.get(p.ingredient);
     const cible = Math.max(p.niveau, d?.jusqua ?? 0);
     lignes.push({
       ingredient: p.ingredient,
@@ -418,10 +419,21 @@ export function sousLeurPlancher(
  * Le sachet de pommes entamé valait un sachet plein jusqu'à sa dernière pomme.
  * Quand le lot est pesé, son entame compte pour sa fraction ; sinon, pour un.
  */
-export function unitesReelles(e: Pick<EtatIngredient, "lots" | "unites"> | null): number {
+export function unitesReelles(
+  e: Pick<EtatIngredient, "lots" | "unites"> | null,
+  /** T224 — l'unité d'achat du fond : 200 g comptés au poids ne valent pas un
+   *  paquet d'un kilo. Ne sert qu'aux lots dont la main a choisi l'emballage. */
+  achat: Quantite | null = null,
+  /** Le poids d'un pot, d'une tranche, quand le fond achète au poids. */
+  poidsPiece: number | null = null,
+): number {
   if (!e) return 0;
   if (!e.lots.length) return e.unites;
   return e.lots.reduce((n, l) => {
+    if (l.mot !== undefined && achat && l.parUnite && l.parUnite.unit === achat.unit)
+      return n + (l.unites * l.parUnite.amount + (l.entame ?? 0)) / achat.amount;
+    if (l.mot !== undefined && achat?.unit === "g" && poidsPiece && l.parUnite?.unit === "pièce")
+      return n + ((l.unites * l.parUnite.amount + (l.entame ?? 0)) * poidsPiece) / achat.amount;
     if (l.entame == null) return n + l.unites;
     // T198 — une boîte de pièces entamée aussi : 14 sacs sur 20, 2 œufs sur 6.
     // Une pièce qui a un poids s'entame en grammes (`journal.contenuUnite`).
@@ -481,7 +493,7 @@ export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: numb
     if (!fruitHebdo(catalogue, ctx, id, e, !!d.hebdo)) continue;
     if (deSaison(catalogue, id, mois) === false) continue;
     // T149 — le sachet entamé à sa fraction (`unitesReelles`).
-    const a = unitesReelles(e);
+    const a = unitesReelles(e, contenuDUnite(d.unite), catalogue.rayons.pieces?.[id]?.grammes);
     if (a >= d.minimum - 1e-9) continue;
     lignes.push({
       ingredient: id,

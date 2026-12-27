@@ -29,22 +29,22 @@ test("corriger puis retirer une ligne des paquets ouverts", async ({ page }) => 
   await expect(page.locator(".co-lot").filter({ hasText: "pressé" })).toHaveCount(0);
 
   // CORRIGER : un tap ouvre le compte, prérempli de ce que le rejeu croit.
-  const pates = carte(page, "pates");
-  await pates.getByRole("button", { name: "corriger : pates" }).click();
+  const pates = carte(page, "pâtes");
+  await pates.getByRole("button", { name: "corriger : pâtes" }).click();
   // Relevé du 21/10 (T143) : un paquet neuf, deux entamés.
-  await expect(pates.locator("b")).toHaveText("3");
+  await expect(pates.getByRole("textbox")).toHaveValue("3");
   await pates.getByRole("button", { name: "−" }).click();
   await pates.getByRole("button", { name: "OK" }).click();
-  await pates.getByRole("button", { name: "corriger : pates" }).click();
-  await expect(pates.locator("b")).toHaveText("2");
+  await pates.getByRole("button", { name: "corriger : pâtes" }).click();
+  await expect(pates.getByRole("textbox")).toHaveValue("2");
   // Toucher la ligne la referme, sans rien écrire.
-  await pates.getByRole("button", { name: "corriger : pates" }).click();
-  await expect(pates.locator("b")).toHaveCount(0);
+  await pates.getByRole("button", { name: "corriger : pâtes" }).click();
+  await expect(pates.getByRole("textbox")).toHaveCount(0);
 
   // T222 — UN DOIGT DE TROP SE RATTRAPE : « Annuler » rend le compte d'avant.
   await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
-  await pates.getByRole("button", { name: "corriger : pates" }).click();
-  await expect(pates.locator("b")).toHaveText("3");
+  await pates.getByRole("button", { name: "corriger : pâtes" }).click();
+  await expect(pates.getByRole("textbox")).toHaveValue("3");
   await carte(page, "biscottes").getByRole("button", { name: "je n’en ai plus : biscottes" }).click();
   await expect(carte(page, "biscottes")).toHaveCount(0);
   await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
@@ -56,8 +56,9 @@ test("corriger puis retirer une ligne des paquets ouverts", async ({ page }) => 
   await expect(carte(page, "biscottes")).toHaveCount(0);
   const dessus = await zone(page, "dessus de l");
   await expect(dessus.locator(".co-lot").filter({ hasText: /^biscottes/ })).toHaveCount(0);
-  // Deux lignes de cracottes au relevé du 21/10 : le fond et le paquet neuf.
-  await expect(dessus.locator(".co-lot").filter({ hasText: /^cracotte/ })).toHaveCount(2);
+  // T224 — deux paquets de cracottes au relevé, UNE ligne qui les compte.
+  await expect(dessus.locator(".co-lot").filter({ hasText: /^cracotte/ })).toHaveCount(1);
+  await expect(dessus.locator(".co-lot").filter({ hasText: /^cracotte/ }).locator(".q")).toHaveText("2");
   // T142 — on finit ce qu'on a, on ne le rachète pas.
   await expect(dessus.locator(".co-lot").filter({ hasText: /^cracotte/ }).first()).toContainText("industriel — à ne pas racheter");
 });
@@ -72,7 +73,6 @@ test("ajouter à une zone ce que le relevé ne connaît pas", async ({ page }) =
   await dessus.getByRole("button", { name: /^Valider/ }).click();
   const ligne = dessus.locator(".co-lot").filter({ hasText: /^lentilles corail/ });
   await expect(ligne).toHaveCount(1);
-  await expect(ligne).toContainText("ajouté au relevé");
 
   // T222 — le relevé entier se rattrape aussi.
   await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();

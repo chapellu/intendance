@@ -20,7 +20,7 @@ import type { BilanEspace, Calcul } from "../model/calcul";
 import type { Depot, LigneDepot } from "../model/depot";
 import { idsDuReleve, type Jeu } from "../model/jeu";
 import { aSauver } from "../model/gardeManger";
-import { mesurer, placeDuLot, placesDuReleve, type Evenement, type LotPlacard, type Rejeu } from "../model/journal";
+import { contenuDUnite, mesurer, placeDuLot, placesDuReleve, varieteDe, type Evenement, type LotPlacard, type Rejeu } from "../model/journal";
 import { estFroid, limiteAuFroid, seCongele, type Limite } from "../model/froid";
 import {
   etatDuCongelo,
@@ -38,7 +38,7 @@ import {
   type Posable,
 } from "../model/plancherGardeManger";
 import type {
-  Catalogue, Denree, Espace, GardeManger, PlanCuisine, RangementDuPlan, Urgence, Zone,
+  Catalogue, Denree, Espace, GardeManger, PlanCuisine, Quantite, RangementDuPlan, Urgence, Zone,
 } from "../model/types";
 import { fmt } from "../ui/format";
 import { echelle, ecrireQuantite } from "../model/calcul";
@@ -694,6 +694,8 @@ export interface DenreeVue {
   /** Ce qui abîme cette denrée ICI, et rien quand la zone lui convient. */
   alerte: string;
   note: string | null;
+  /** T224 — la sorte du relevé, `""` sans. */
+  variete: string;
   /** T142 — « industriel — à ne pas racheter », ou vide. */
   industriel?: string;
 }
@@ -758,6 +760,7 @@ function denreeVue(d: Denree, z: Zone, i: number): DenreeVue {
     etat: ETIQUETTE_ETAT[d.etat],
     alerte: agressions(d, z).join(" · "),
     note: d.note,
+    variete: d.variete ?? "",
     industriel: d.industriel ? PHRASE_INDUSTRIEL : "",
   };
 }
@@ -1013,6 +1016,8 @@ export interface ResteAuPlacard {
    * DANS CETTE ZONE — T107. Un ingrédient absent n'a pas d'entrée.
    */
   parZone: Map<string, Map<string, MesureZone>>;
+  /** T224 — les lignes de chaque zone, une par ingrédient ET par sorte. */
+  lignes: Map<string, LigneZone[]>;
   /** Par zone, le poids de ce qui y reste et se pèse de bout en bout. */
   poidsParZone: Map<string, string>;
 }
@@ -1039,6 +1044,78 @@ export interface MesureZone {
   /** T182 — le compte en pièces, quand il se tient : « Modifier » compte
    *  alors des œufs, pas des boîtes. */
   pieces: number | null;
+}
+
+/**
+ * Une ligne d'étagère — T224.
+ *
+ * ELLE VIENT DES LOTS, PLUS DU RELEVÉ. L'écran dessinait une ligne par ligne du
+ * relevé et y écrivait le total de l'ingrédient : deux lignes de spaghetti au
+ * catalogue, un seul paquet au placard, et il se lisait deux fois — « Fini » sur
+ * l'une effaçait l'autre.
+ */
+export interface LigneZone extends MesureZone {
+  ingredient: string;
+  nom: string;
+  /** La sorte, `""` quand personne ne l'a dite. */
+  variete: string;
+  /** Une autre sorte du même ingrédient est à côté : celle-ci est à dire. */
+  aPreciser: boolean;
+  alerte: string;
+  industriel: boolean;
+  /** L'emballage du premier lot, pour préremplir « Préciser ». */
+  mot: string | undefined;
+  parUnite: Quantite | null;
+}
+
+/** Le nom et sa sorte, pour une annonce ou un partage : « pâtes (spaghetti) ». */
+export const nomEtSorte = (nom: string, variete: string): string => (variete ? `${nom} (${variete})` : nom);
+
+/** « 500 g », « 1 kg », « 40 cl », « 6 pièces » — vide quand on n'en sait rien. */
+export function contenuDit(q: Quantite | null): string {
+  if (!q) return "";
+  if (q.unit === "g") return enPoids(q.amount);
+  if (q.unit === "ml") return q.amount >= 1000 ? `${fmt(q.amount / 1000)} L` : q.amount % 10 ? `${fmt(q.amount)} ml` : `${fmt(q.amount / 10)} cl`;
+  return `${fmt(q.amount)} ${auPluriel(q.unit, q.amount)}`;
+}
+
+/** Un contenu écrit à la main : « 500 g », « 1,5 L », « 6 », « 6 pièces ».
+ *  `null` : l'app ne sait pas le lire, et ne devine pas. */
+export function lireContenu(texte: string): Quantite | null {
+  const t = texte.trim().replace(/(\d)[\s\u202f\u00a0]+(?=\d{3}\b)/g, "$1");
+  const m = /^(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml|pi[eè]ces?|pots?|tranches?)?$/i.exec(t);
+  if (!m || !(Number(m[1]!.replace(",", ".")) > 0)) return null;
+  return !m[2] || /^[pt]/i.test(m[2]) ? { amount: Number(m[1]!.replace(",", ".")), unit: "pièce" } : contenuDUnite(t);
+}
+
+/** Les unités qu'on propose, après l'habituelle et le vrac. */
+export const EMBALLAGES = ["paquet", "sachet", "boîte", "bocal", "pot", "tranche", "pièce", "bouteille", "brique", "tube"] as const;
+
+/** Le mot d'UN : « pot », « tranche », à défaut le nom de la chose (« œuf »). */
+export const motDUnePiece = (catalogue: Catalogue, id: string): string =>
+  catalogue.rayons.pieces?.[id]?.mot ?? nomDeLaDenree(id);
+
+/** Cette unité se compte-t-elle un par un ? Une tranche, une pièce, toujours ;
+ *  un pot, seulement pour ce qui se mange au pot (un pot de miel se pèse). */
+export const unParUn = (catalogue: Catalogue, id: string, mot: string | undefined): boolean =>
+  mot === "pièce" || mot === "tranche" || (mot === "pot" && catalogue.rayons.pieces?.[id]?.mot === "pot");
+
+/**
+ * Les sortes qu'on a déjà dites d'un ingrédient, puis celles du catalogue —
+ * T224. Ce qui est au stock passe devant : c'est ce qu'on rachète.
+ */
+export function sortesDe(catalogue: Catalogue, journal: readonly Evenement[], id: string): string[] {
+  const alias = (x: string): string => catalogue.rayons.aliases[x] ?? x;
+  const cible = alias(id);
+  const vues = new Set<string>();
+  for (let i = journal.length - 1; i >= 0; i -= 1) {
+    const e = journal[i]!;
+    if (e.sorte === "entree") for (const l of e.lignes) if (alias(l.ingredient) === cible && l.variete) vues.add(l.variete);
+    if (e.sorte === "precision" && alias(e.ingredient) === cible && e.devient.variete) vues.add(e.devient.variete);
+  }
+  for (const d of catalogue.gardeManger.denrees) if (alias(d.ingredient) === cible && d.variete) vues.add(d.variete);
+  for (const v of catalogue.rayons.sortes?.[cible] ?? []) vues.add(v);
+  return [...vues];
 }
 
 const enPoids = (g: number): string => (g >= 1000 ? `${fmt(g / 1000)} kg` : `${fmt(g)} g`);
@@ -1083,12 +1160,35 @@ export function motDuPaquet(catalogue: Catalogue, id: string): string | null {
  * boutons − / + : on corrige le nombre qu'on lit.
  */
 export function enPaquets(lots: readonly LotPlacard[], mot: string | null, piece?: string): string {
+  // T182 — « 1 boîte · 1 entamée » quand il reste deux œufs : la boîte ne sert à
+  // rien, le nombre d'œufs si.
+  // CE QUI SE COMPTE UN PAR UN S'ADDITIONNE, quel que soit l'emballage : un pack
+  // de seize et trois pots font dix-neuf pots.
+  const total = piecesDe(lots);
+  const mange = lots.find((l) => l.mot === "pot" || l.mot === "tranche")?.mot;
+  if (total !== null && (piece || mange)) return `${fmt(total)} ${accorder(mange ?? piece!, total)}`;
+  // T224 — L'EMBALLAGE CHOISI À LA MAIN SE DIT AVEC SON CONTENU, et à part :
+  // « 2 paquets · 1 bocal de 750 g » ne s'additionnent pas.
+  const choisis = lots.filter((l) => l.mot !== undefined);
+  if (choisis.length) {
+    const groupes = new Map<string, LotPlacard[]>();
+    for (const l of choisis) {
+      const cle = l.mot ? `${l.mot}|${contenuDit(l.parUnite)}` : "";
+      groupes.set(cle, [...(groupes.get(cle) ?? []), l]);
+    }
+    const habituels = lots.filter((l) => l.mot === undefined);
+    return [
+      ...(habituels.length ? [enPaquets(habituels, mot, piece)] : []),
+      ...[...groupes.values()].map((g) => {
+        const nus = g.map(({ mot: _, ...l }) => l);
+        const l = g[0]!;
+        const contenu = contenuDit(l.parUnite);
+        const dit = enPaquets(nus, l.mot || null);
+        return l.mot && contenu && nus.some((x) => x.unites > 0) ? dit.replace(/^(\d+ \S+)/, `$1 de ${contenu}`) : dit;
+      }),
+    ].join(" · ");
+  }
   const m = mesurer(lots);
-  // T182 — CE QUI SE COMPTE À LA PIÈCE SE DIT EN PIÈCES. « 1 boîte · 1
-  // entamée » quand il reste deux œufs : la boîte ne sert à rien, le nombre
-  // d'œufs si.
-  const n = piecesDe(lots);
-  if (n !== null && piece) return `${fmt(n)} ${accorder(piece, n)}`;
   if (!mot) return m.grammes != null ? enPoids(m.grammes) : `${m.unites}`;
   // UN LOT EN SERVICE NE SE COMPTE QU'UNE FOIS. Son unité ouverte (`entame`)
   // porte déjà son état « entame » : additionner les deux faisait lire
@@ -1167,7 +1267,7 @@ export function resteAuPlacard(catalogue: Catalogue, rejeu: Rejeu): ResteAuPlaca
   const pesees = la.filter((e) => e.grammes != null);
   const g = pesees.reduce((s, e) => s + (e.grammes ?? 0), 0);
   const [, mm, jj] = (catalogue.gardeManger.releve ?? "").split("-");
-  const { parZone, poidsParZone } = parZoneDu(catalogue, rejeu);
+  const { parZone, lignes, poidsParZone } = parZoneDu(catalogue, rejeu);
   return {
     restent: la.length,
     relevees: ids.length,
@@ -1175,6 +1275,7 @@ export function resteAuPlacard(catalogue: Catalogue, rejeu: Rejeu): ResteAuPlaca
     pesees: pesees.length,
     poids: pesees.length ? enPoids(g) : "",
     parZone,
+    lignes,
     poidsParZone,
   };
 }
@@ -1207,7 +1308,7 @@ export function resteAuPlacard(catalogue: Catalogue, rejeu: Rejeu): ResteAuPlaca
 function parZoneDu(
   catalogue: Catalogue,
   rejeu: Rejeu,
-): { parZone: Map<string, Map<string, MesureZone>>; poidsParZone: Map<string, string> } {
+): Pick<ResteAuPlacard, "parZone" | "lignes" | "poidsParZone"> {
   const gm = catalogue.gardeManger;
   const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
   const places = placesDe(catalogue, rejeu);
@@ -1226,11 +1327,13 @@ function parZoneDu(
     ...mesurer(l),
     zone: (horsIci.get(id)?.size ?? 0) > 1 ? z : null,
     ajoute,
-    quantite: enPaquets(l, motDuPaquet(catalogue, id), nomDeLaDenree(id)),
+    quantite: enPaquets(l, motDuPaquet(catalogue, id), motDUnePiece(catalogue, id)),
     pieces: piecesDe(l),
   });
   const parZone = new Map<string, Map<string, MesureZone>>();
   const poidsParZone = new Map<string, string>();
+  const lignes = new Map<string, LigneZone[]>();
+  const industriels = new Set(gm.denrees.filter((d) => d.industriel).map((d) => `${alias(d.ingredient)}|${d.variete ?? ""}`));
   for (const z of gm.zones) {
     const dedans = new Map<string, MesureZone>();
     const vus = new Set<string>();
@@ -1247,10 +1350,30 @@ function parZoneDu(
       if (!vus.has(id) && l?.length) dedans.set(id, mesure(z.id, id, l, true));
     }
     parZone.set(z.id, dedans);
+    lignes.set(
+      z.id,
+      [...dedans].flatMap(([ingredient, m]) => {
+        const id = alias(ingredient);
+        const parSorte = new Map<string, LotPlacard[]>();
+        for (const l of lots.get(`${z.id}|${id}`) ?? []) parSorte.set(varieteDe(l), [...(parSorte.get(varieteDe(l)) ?? []), l]);
+        const releve = gm.denrees.find((d) => d.zone === z.id && alias(d.ingredient) === id);
+        return [...parSorte].map(([variete, l]): LigneZone => ({
+          ...mesure(z.id, id, l, m.ajoute),
+          ingredient,
+          nom: nomDeLaDenree(id),
+          variete,
+          aPreciser: !variete && parSorte.size > 1,
+          alerte: releve ? agressions(releve, z).join(" · ") : "",
+          industriel: industriels.has(`${id}|${variete}`),
+          mot: l[0]!.mot,
+          parUnite: l[0]!.parUnite,
+        }));
+      }),
+    );
     const g = [...dedans.values()].reduce((s, m) => s + (m.grammes ?? 0), 0);
     poidsParZone.set(z.id, g > 0 ? enPoids(g) : "");
   }
-  return { parZone, poidsParZone };
+  return { parZone, lignes, poidsParZone };
 }
 
 /** Les zones où chaque ingrédient se range : celles du relevé, à défaut celle
@@ -1571,6 +1694,10 @@ const PORTE_DU_RAYON: Record<string, Porte> = {
 export interface HorsReleve {
   id: string;
   nom: string;
+  /** T224 — la sorte, `""` quand personne ne l'a dite. */
+  variete: string;
+  mot: string | undefined;
+  parUnite: Quantite | null;
   unites: number;
   /** T182 — le compte en pièces, quand il se tient (voir `piecesDe`). */
   pieces: number | null;
@@ -1609,21 +1736,28 @@ export function horsDuReleve(catalogue: Catalogue, rejeu: Rejeu, aujourdhui = jo
     // chiches sur trois la fait passer dans sa zone, les deux autres attendent.
     // T187 — ET CEUX DU FROID : le frigo et le congélateur ne sont pas des
     // zones du relevé, ce qui y est rangé se montre derrière leur porte.
-    const groupes = new Map<string | null, LotPlacard[]>();
+    // T224 — ET UNE LIGNE PAR SORTE, comme sur les étagères.
+    const groupes = new Map<string, { de: string | null; ici: LotPlacard[] }>();
     for (const l of e.lots) {
       const ou = placeDuLot(l, places.get(id));
       if (ou !== null && !estFroid(ou)) continue;
-      groupes.set(ou, [...(groupes.get(ou) ?? []), l]);
+      const cle = `${ou ?? ""}|${varieteDe(l)}`;
+      const g = groupes.get(cle) ?? { de: ou, ici: [] };
+      g.ici.push(l);
+      groupes.set(cle, g);
     }
-    for (const [de, ici] of groupes) {
+    for (const { de, ici } of groupes.values()) {
       const m = mesurer(ici);
       if (m.unites <= 0 && m.grammes == null) continue;
       const porte: Porte = de === "frigo" || de === "congelo" ? de : (PORTE_DU_RAYON[rayonDe.get(id) ?? ""] ?? "placard");
       out.push({
         id,
         nom: nomDeLaDenree(id),
+        variete: varieteDe(ici[0]!),
+        mot: ici[0]!.mot,
+        parUnite: ici[0]!.parUnite,
         unites: m.unites,
-        quantite: enPaquets(ici, motDuPaquet(catalogue, id), nomDeLaDenree(id)),
+        quantite: enPaquets(ici, motDuPaquet(catalogue, id), motDUnePiece(catalogue, id)),
         pieces: piecesDe(ici),
         porte,
         de,
@@ -1633,4 +1767,37 @@ export function horsDuReleve(catalogue: Catalogue, rejeu: Rejeu, aujourdhui = jo
     }
   }
   return out.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+}
+
+/* ═══════════════════════════════════════════════════ le stock, à partager — T224 */
+
+/**
+ * Tout ce qu'il y a, en texte : pour en parler avec Claude, ou le lire ailleurs.
+ *
+ * CE QUI EST LÀ, ET RIEN D'AUTRE : ni prix, ni repas prévus. Rien ne part tout
+ * seul, c'est la main qui choisit où coller.
+ */
+export function texteDuStock(
+  zones: readonly { id: string; nom: string }[],
+  reste: Pick<ResteAuPlacard, "lignes">,
+  hors: readonly HorsReleve[],
+  lots: readonly LotVue[],
+  jour: string,
+): string {
+  const [a, m, j] = jour.split("-");
+  const blocs: [string, string[]][] = [];
+  const horsDe = (p: Porte) => hors.filter((h) => h.porte === p).map((h) => `- ${nomEtSorte(h.nom, h.variete)} : ${h.quantite}`);
+  // SEULS LES LOTS CONSTATÉS : ce que la semaine prévoit de cuisiner n'est pas là.
+  const cuisines = (e: Espace) =>
+    lots.filter((l) => l.espace === e && l.ref).map((l) => `- ${l.nom} : ${l.quantite}${l.marque ? ` (${l.marque})` : ""}`);
+  blocs.push(["Frigo", [...cuisines("frigo"), ...horsDe("frigo")]]);
+  blocs.push(["Congélateur", [...cuisines("congelo"), ...horsDe("congelo")]]);
+  for (const z of zones)
+    blocs.push([
+      z.nom,
+      (reste.lignes.get(z.id) ?? []).map((l) => `- ${nomEtSorte(l.nom, l.variete)} : ${l.quantite}${l.industriel ? " (à ne pas racheter)" : ""}`),
+    ]);
+  blocs.push(["Fruits et légumes", horsDe("fruits")]);
+  blocs.push(["À ranger", [...cuisines("placard"), ...horsDe("placard")]]);
+  return [`Mon stock au ${j}/${m}/${a}`, ...blocs.filter(([, l]) => l.length).map(([t, l]) => `${t}\n${l.join("\n")}`)].join("\n\n");
 }
