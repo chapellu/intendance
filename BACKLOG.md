@@ -7367,3 +7367,13 @@ Vu le 27/12 : branché sur l'ordinateur, pas sur le téléphone. Sans clé, l'é
 - [x] Dans Safari sur iPhone, une phrase dit d'ouvrir l'app par son icône
 - [x] Un seul appareil allumé : l'écran le dit (une boîte, mais une cuisine par appareil)
 - [x] L'écran « Claude » n'a plus rien dessiné à la main ; les propositions passent avant les réglages
+
+## T229 — Un placard plein nourrit toujours quelqu'un
+
+Vu le 27/12, un jour sans courses : « Aucun dîner ne se fait ce soir » devant une cuisine fournie. Il manquait un oignon, et aucune recette n'emploie la sauce en bocal, la ratatouille en boîte ni les légumes surgelés.
+
+- [x] Sans plat faisable, « Il ne manque qu'une chose » : trois plats au plus, à un article secondaire, prêts à l'heure. La règle de T185 tient : dès qu'un plat se fait sans achat, ils repassent derrière « Voir plus »
+- [x] « Sans recette » : jusqu'à trois repas rapprochés de ce qui est là (un féculent, un légume, de quoi tenir), quand la main n'est pas pleine. Rien n'entre au catalogue (T197) : ni étapes, ni durée
+- [x] Le cockpit nomme la même chose que l'écran qu'il ouvre
+- [ ] Un repas sans recette ne se décompte pas du stock : « il en manque ? » dit ce qu'on a fini
+- [ ] Le jambon et les œufs n'y entrent pas : deux tranches ne nourrissent pas la table, et le compte n'est pas toujours en pièces

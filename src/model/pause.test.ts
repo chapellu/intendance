@@ -906,3 +906,83 @@ describe("T207 — ce sur quoi la carte compte, pour qu'un doigt dise « pas là
     for (const a of c!.compteSur) expect(catalogue.rayons.placard).not.toContain(a.id);
   });
 });
+
+/* ═══════════════════════ T229 — un placard plein nourrit toujours quelqu'un */
+
+describe("T229 — il ne manque qu'un oignon, et l'écran n'est pas vide", () => {
+  /** Un stock fourni, sans oignon, œufs ni citron, un jour sans courses. */
+  const STOCK = [
+    "beurre", "carottes", "creme", "parmesan", "colin-surgele", "courgettes-surgelees", "haricots-verts-surgeles",
+    "legumes-surgeles", "maquereaux-boite", "thon-boite", "ratatouille-boite", "sauce-bolognaise-bocal", "pates",
+    "couscous", "riz", "lentilles-corail", "ail", "pomme-de-terre",
+  ];
+  const placard = (ingredients: readonly string[], grammes: Record<string, number> = {}): Evenement => ({
+    sorte: "entree", jour: iso(LUNDI), saisi: iso(LUNDI), maj: 1,
+    lignes: ingredients.map((ingredient) => ({
+      ingredient, unites: 1, zone: null, etat: "sec" as const,
+      parUnite: grammes[ingredient] ? { amount: grammes[ingredient]!, unit: "g" } : null,
+    })),
+  });
+  // Le relevé du catalogue ne compte pas : ce placard-ci, et rien d'autre.
+  const vide: Catalogue = { ...catalogue, gardeManger: { ...catalogue.gardeManger, denrees: [] } };
+  const soir = (evt: Evenement, maintenant = LUNDI) => {
+    const rejeu = rejouer(vide, [evt], contexte(vide), iso(maintenant));
+    const jeu = creerJeu(vide, 7, maintenant);
+    jeu.stock = [];
+    jeu.gardeManger = [];
+    return proposerCeSoir({
+      jeu, savoir: { rejeu, passe: PASSE_VIDE, cuisinesRecemment: new Set(), planchers: [] }, recents: new Set(), maintenant,
+    });
+  };
+  const denrees = (p: PropositionDuSoir) => p.depannages.map((d) => d.denrees.map((x) => x.id));
+
+  test("les plats à qui il ne manque que l'oignon se montrent, et le disent", () => {
+    const p = soir(placard(STOCK));
+    expect(p.cartes).toEqual([]);
+    expect(ids(p.presque)).toContain("dahl-riz-lentilles-corail-carottes");
+    for (const c of p.presque) {
+      expect(c.manque).toHaveLength(1);
+      expect(c.manqueCentral, c.plat.id).toBe(false);
+      expect(c.tient, c.plat.id).toBe(true);
+      expect(ids(p.plus)).not.toContain(c.plat.id);
+    }
+  });
+
+  test("et de quoi manger sans recette, chaque denrée une seule fois", () => {
+    const p = soir(placard(STOCK));
+    expect(denrees(p)).toEqual([
+      ["pates", "sauce-bolognaise-bocal"],
+      ["couscous", "ratatouille-boite", "maquereaux-boite"],
+      ["riz", "haricots-verts-surgeles", "colin-surgele"],
+    ]);
+  });
+
+  test("un fond de paquet ne nourrit pas la table", () => {
+    const p = soir(placard(["pates", "sauce-bolognaise-bocal"], { pates: 50 }));
+    expect(p.depannages).toEqual([]);
+  });
+
+  test("rien dans la cuisine : rien d'inventé", () => {
+    const p = soir(placard(["miel"]));
+    expect(p.cartes).toEqual([]);
+    expect(p.presque).toEqual([]);
+    expect(p.depannages).toEqual([]);
+  });
+
+  test("l'oignon là, le plat reprend sa place et « presque » s'efface", () => {
+    const p = soir(placard([...STOCK, "oignon"]));
+    expect(ids(p.cartes)).toContain("dahl-riz-lentilles-corail-carottes");
+    expect(p.presque).toEqual([]);
+  });
+
+  test("le fond en place, la main est pleine : pas de secours à l'écran", () => {
+    const { proposition } = monde({ evts: [fondRentre(veille(LUNDI))] });
+    expect(proposition.presque).toEqual([]);
+    expect(proposition.depannages).toEqual([]);
+  });
+
+  test("les denrées d'un repas sans recette existent au catalogue des rayons", () => {
+    const connus = new Set(Object.values(catalogue.rayons.rayons).flat());
+    for (const d of soir(placard(STOCK)).depannages) for (const x of d.denrees) expect(connus.has(x.id), x.id).toBe(true);
+  });
+});

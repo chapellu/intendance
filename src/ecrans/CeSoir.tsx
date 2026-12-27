@@ -15,6 +15,8 @@ import { base, jourISO, poserCeMidi, poserCeSoir } from "../db";
 import { useCatalogue, useJournal, useSavoir, useSemaine } from "../db/hooks";
 import { jeNenAiPlus } from "../db/journal";
 import { useSortisLaVeille } from "../db/reglages";
+import type { Depannage } from "../model/depannage";
+import type { Article } from "../model/ici";
 import { joue, type Jeu } from "../model/jeu";
 import { cuissonsRecentes, SACS, sacsEnReserve } from "../model/journal";
 import { HEURE } from "../model/heures";
@@ -37,6 +39,7 @@ import {
   ligneHeure,
   nomCourt,
   raison,
+  titreDepannage,
 } from "./ceSoir.vue";
 import { ligneDeFournee, ligneMidi, partsPourDemain } from "./repas.vue";
 import { contenantsLibres } from "./sortie.vue";
@@ -130,7 +133,7 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
     lancer: async (plat: string) => {
       // CE QUE LA CARTE DISAIT LÀ PART AVEC LE PLAT : la liste de courses ne
       // demandera que ce qu'elle disait manquer (`DecisionCreneau.ici`).
-      const c = [...proposition.cartes, ...proposition.plus].find((x) => x.plat.id === plat);
+      const c = [...proposition.cartes, ...proposition.presque, ...proposition.plus].find((x) => x.plat.id === plat);
       // CE SOIR SE LIT SUR L'HORLOGE AU DOIGT, pas sur la fenêtre en cache
       // (T134) : un onglet resté ouvert trois jours posait sur avant-hier.
       // T142 — ET DEMAIN MIDI, quand les boîtes le permettent : le dîner
@@ -246,11 +249,21 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
   const carte = (c: CarteDuSoir) => (
     <CarteSoir key={c.plat.id} c={c} creneau={creneau} jouer={jouer} enCours={enCours} />
   );
+  const { cartes, presque, depannages } = proposition;
   const choix = (
     <>
-      {proposition.cartes.length ? (
-        proposition.cartes.map(carte)
-      ) : (
+      {cartes.map(carte)}
+      {/* T229 — UN PLACARD PLEIN NOURRIT TOUJOURS QUELQU'UN. Sans plat faisable,
+          l'écran disait « aucun dîner » pour un oignon manquant. */}
+      {depannages.length ? (
+        <Section titre={cartes.length ? "Ou sans recette" : "Sans recette, rien à acheter"}>
+          {depannages.map((d) => (
+            <CarteSansRecette key={d.denrees.map((x) => x.id).join("|")} d={d} creneau={creneau} />
+          ))}
+        </Section>
+      ) : null}
+      {presque.length ? <Section titre="Il ne manque qu’une chose">{presque.map(carte)}</Section> : null}
+      {cartes.length || depannages.length || presque.length ? null : (
         <Vide>
           {auMidi ? "Aucun déjeuner ne se fait avec ce qui est là." : "Aucun dîner ne se fait ce soir avec ce qui est là."}
         </Vide>
@@ -340,39 +353,13 @@ function CarteSoir({
   const pourquoi = raison(c);
   const aCote = ligneACote(c);
   const midi = ligneMidi(c);
-  const [verifier, setVerifier] = useState(false);
   return (
     <div className="co-soir">
       <div className="tete">
         <span className="nom">{c.plat.titre}</span>
         <span className="meta">{duree(c.parRattrapage ? c.horaire.rattrape : c.horaire.total)}</span>
       </div>
-      <div className={`achats ${classeAchats(c)}`}>
-        {ligneAchats(c)}
-        {/* T207 — « RIEN À ACHETER », ET LE BAC EST VIDE. C'est ici qu'on le
-            découvre : la carte nomme ce sur quoi elle compte, un doigt dit ce
-            qui n'est plus là, et elle se recalcule sous lui. */}
-        {c.compteSur.length ? (
-          <button className="co-verifier" aria-expanded={verifier} onClick={() => setVerifier(!verifier)}>
-            {verifier ? "fermer" : "il en manque ?"}
-          </button>
-        ) : null}
-      </div>
-      {verifier && c.compteSur.length ? (
-        <div className="co-pese" role="group" aria-label="Ce qui n’est plus là">
-          <span className="k">Elle compte sur ceci — touche ce qui n’est plus là&nbsp;:</span>
-          {c.compteSur.map((a) => (
-            <button
-              key={a.id}
-              className="co-avec-puce"
-              aria-label={`${nomCourt(a.nom)} : je n’en ai plus`}
-              onClick={() => void jeNenAiPlus(base, a.id, `${creneau.jour}|${creneau.repas}`)}
-            >
-              {nomCourt(a.nom)}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      <LigneAchats classe={classeAchats(c)} texte={ligneAchats(c)} compteSur={c.compteSur} creneau={creneau} />
       <div className="heure">{ligneHeure(c)}</div>
       {aCote ? <div className="heure">{aCote}</div> : null}
       {midi ? <div className="midi">{midi}</div> : null}
@@ -387,5 +374,67 @@ function CarteSoir({
         </LienBouton>
       </div>
     </div>
+  );
+}
+
+/**
+ * Un repas sans recette — T229. Rien à lancer ni à lire : on sort ce qui est
+ * nommé. Le même « il en manque ? » que les autres cartes, qui dit aussi ce
+ * qu'on vient de finir.
+ */
+function CarteSansRecette({ d, creneau }: { d: Depannage; creneau: CleCreneau }) {
+  return (
+    <div className="co-soir sans-recette">
+      <div className="tete">
+        <span className="nom">{titreDepannage(d)}</span>
+      </div>
+      <LigneAchats classe="zero" texte="Rien à acheter" compteSur={d.denrees} creneau={creneau} />
+    </div>
+  );
+}
+
+/**
+ * T207 — « RIEN À ACHETER », ET LE BAC EST VIDE. C'est ici qu'on le découvre :
+ * la carte nomme ce sur quoi elle compte, un doigt dit ce qui n'est plus là, et
+ * elle se recalcule sous lui.
+ */
+function LigneAchats({
+  classe,
+  texte,
+  compteSur,
+  creneau,
+}: {
+  classe: string;
+  texte: string;
+  compteSur: readonly Article[];
+  creneau: CleCreneau;
+}) {
+  const [verifier, setVerifier] = useState(false);
+  return (
+    <>
+      <div className={`achats ${classe}`}>
+        {texte}
+        {compteSur.length ? (
+          <button className="co-verifier" aria-expanded={verifier} onClick={() => setVerifier(!verifier)}>
+            {verifier ? "fermer" : "il en manque ?"}
+          </button>
+        ) : null}
+      </div>
+      {verifier && compteSur.length ? (
+        <div className="co-pese" role="group" aria-label="Ce qui n’est plus là">
+          <span className="k">Elle compte sur ceci — touche ce qui n’est plus là&nbsp;:</span>
+          {compteSur.map((a) => (
+            <button
+              key={a.id}
+              className="co-avec-puce"
+              aria-label={`${nomCourt(a.nom)} : je n’en ai plus`}
+              onClick={() => void jeNenAiPlus(base, a.id, `${creneau.jour}|${creneau.repas}`)}
+            >
+              {nomCourt(a.nom)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
   );
 }
