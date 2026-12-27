@@ -17,6 +17,7 @@ import {
   accepterALaListe,
   accepterAchats,
   activerClaude,
+  allumerAvecCle,
   deconnecterClaude,
   eteindreClaude,
   noterFait,
@@ -41,7 +42,9 @@ import {
 import type { Evenement } from "../model/journal";
 import type { Catalogue } from "../model/types";
 import { chemin } from "../nav/routes";
+import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
+import { Bouton, Depliant, LienBouton, Note, Pile, Rangee, Titre, Vide } from "../ui/kit";
 import { nomLisible } from "../ui/noms";
 import { chercherIngredient, idDuNom, ingredientsConnus, pluriel } from "./stock.vue";
 
@@ -62,7 +65,7 @@ export function phraseDeLaBoite(i: IssueBoite): string {
     case "eteint":
       return "";
     case "sans-cle":
-      return "Pas de clé sur ce téléphone : collez-la dans Courses › Références du magasin.";
+      return "Pas de clé sur ce téléphone.";
     case "refusee":
       return "La boîte refuse la clé de ce téléphone.";
     case "absente":
@@ -91,114 +94,163 @@ function Contenu({ catalogue, etat, journal }: { catalogue: Catalogue; etat: Eta
 
   return (
     <Corps plat>
-      <div className="st-tete">
-        <div className="co-h">Claude</div>
-      </div>
-      <Reglage etat={etat} />
-      {etat.actif ? (
-        <>
-          {etat.enAttente.length === 0 ? (
-            <div className="co-vide" style={{ marginTop: "var(--space-3)" }}>
-              Rien en attente. Dites à Claude « ajoute du lait à la liste » ou « ce midi on a fait une omelette ».
-            </div>
-          ) : (
-            <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-3)" }}>
-              {etat.enAttente.map((p) => (
+      <Pile>
+        <Titre>Claude</Titre>
+        {etat.actif ? (
+          <>
+            <Releve etat={etat} />
+            {etat.enAttente.length === 0 ? (
+              <Vide>
+                Rien en attente. Dites à Claude « ajoute du lait à la liste » ou « ce midi on a fait une omelette ».
+              </Vide>
+            ) : (
+              etat.enAttente.map((p) => (
                 <Carte key={p.id} p={p} aujourdhui={aujourdhui} resolu={resolu} nomDuPlat={nomDuPlat} />
-              ))}
-            </div>
-          )}
-        </>
-      ) : null}
+              ))
+            )}
+            <Reglages />
+          </>
+        ) : (
+          <Allumer aUneCle={etat.aUneCle} />
+        )}
+      </Pile>
     </Corps>
   );
 }
 
-function Reglage({ etat }: { etat: EtatClaude }) {
-  const [confirmer, setConfirmer] = useState(false);
+/**
+ * Safari et l'icône de l'écran d'accueil ne partagent rien sur iPhone : ni la
+ * clé, ni le stock. `standalone` n'existe que là ; ailleurs, on ne dit rien.
+ */
+const dansSafari = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone === false;
+
+/** Ce qui accroche, dit une fois. Un succès se lit déjà dans « Relevé à … ». */
+function usePhrase() {
   const [phrase, setPhrase] = useState<string | null>(null);
-  // Un succès se lit déjà dans « Relevé à … » : on ne dit que ce qui accroche.
-  const dire = (i: IssueBoite) => setPhrase(i.sorte === "ok" ? null : phraseDeLaBoite(i) || null);
-  const adresse = `${location.origin}/mcp`;
-
-  if (!etat.actif) {
-    return (
-      <div className="co-note" style={{ display: "grid", gap: "var(--space-2)" }}>
-        <p style={{ margin: 0 }}>
-          Claude lit la liste de courses et propose ce qu’il entend — « ajoute des pâtes », « on a fait une omelette » —
-          dans une boîte aux lettres que l’app relève. Rien n’entre sans votre doigt.
-        </p>
-        <p style={{ margin: 0 }}>
-          <b>Une seule boîte pour le foyer :</b> toute conversation connectée voit la liste et les propositions des
-          autres.
-        </p>
-        {etat.aUneCle ? (
-          <button className="btn btn-primary" onClick={() => void activerClaude(true).then(() => relever()).then(dire)}>
-            Allumer Claude
-          </button>
-        ) : (
-          <p style={{ margin: 0 }}>
-            Il faut d’abord la clé de ce téléphone :{" "}
-            <a href={chemin({ ecran: "courses" })}>Courses › Références du magasin</a>.
-          </p>
-        )}
+  return {
+    dire: (i: IssueBoite) => setPhrase(i.sorte === "ok" ? null : phraseDeLaBoite(i) || null),
+    accroc: phrase ? (
+      <div role="status">
+        <Note>{phrase}</Note>
       </div>
-    );
-  }
+    ) : null,
+  };
+}
 
-  const derniere = etat.derniere ? phraseDeLaBoite(etat.derniere) : "";
+function CleDeLaBoite({ geste }: { geste: string }) {
+  const { dire, accroc } = usePhrase();
   return (
-    <div style={{ display: "grid", gap: "var(--space-2)" }}>
-      {!etat.aUneCle ? (
-        // Allumé, mais la clé a été retirée : le relais s'est tu, on le dit.
-        <div className="co-note" role="alert">
-          La clé de ce téléphone a disparu : rien ne se relève. Collez-la dans{" "}
-          <a href={chemin({ ecran: "courses" })}>Courses › Références du magasin</a>.
-        </div>
+    <>
+      <CleDuTelephone
+        nom="Clé de ce téléphone"
+        geste={geste}
+        primaire
+        onCle={async (cle) => {
+          const i = await allumerAvecCle(cle);
+          dire(i);
+          if (i.sorte !== "ok") return false;
+          void relever();
+          return true;
+        }}
+      />
+      {accroc}
+    </>
+  );
+}
+
+function Allumer({ aUneCle }: { aUneCle: boolean }) {
+  return (
+    <Pile espace="s">
+      <Note>
+        Claude lit la liste de courses et propose ce qu’il entend, « ajoute des pâtes », « on a fait une omelette », dans
+        une boîte aux lettres que l’app relève. Rien n’entre sans votre doigt.
+      </Note>
+      <Note>
+        <b>Une seule boîte pour le foyer :</b> toute conversation connectée voit la liste et les propositions des autres.
+        Allumez Claude sur un seul appareil, celui où vous tenez la cuisine.
+      </Note>
+      {dansSafari() ? (
+        <Note>
+          <b>Vous êtes dans Safari.</b> L’icône de l’écran d’accueil garde sa cuisine à part : si vous l’utilisez, ouvrez
+          l’app par elle et allumez Claude là.
+        </Note>
       ) : null}
-      <div className="co-note" data-testid="claude-etat">
-        {etat.releve ? `Relevé à ${heureDe(etat.releve.le)}` : "Pas encore relevé"}
-        {" · "}
-        {etat.envoi ? `liste envoyée à ${heureDe(etat.envoi.le)}` : "liste pas encore envoyée"}
-        {etat.derniere && etat.derniere.sorte !== "ok" ? ` · ${derniere}` : ""}
-        {etat.releve?.ecartees ? ` · ${pluriel(etat.releve.ecartees, "proposition illisible")} écartée(s)` : ""}
-      </div>
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-        <button className="btn btn-secondary" onClick={() => void relever().then(dire)}>
-          Relever
-        </button>
-        <details className="cl-reglages">
-          <summary className="btn btn-ghost">Réglages</summary>
-          <div className="co-note" style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
-            <p style={{ margin: 0 }}>
-              Pour brancher une conversation : dans l’app Claude, ajoutez un connecteur personnalisé à l’adresse{" "}
-              <code>{adresse}</code>, puis collez la clé de ce téléphone quand la page la demande.
-            </p>
-            <button className="btn btn-ghost" onClick={() => void deconnecterClaude().then(dire)}>
-              Déconnecter les conversations
-            </button>
-            <button className="btn btn-ghost" onClick={() => void activerClaude(false)}>
-              Éteindre sur ce téléphone
-            </button>
-            <button
-              className="btn btn-ghost"
-              onClick={() => {
-                if (!confirmer) return setConfirmer(true);
-                setConfirmer(false);
-                void eteindreClaude().then(dire);
-              }}
-            >
-              {confirmer ? "Vraiment ? Toucher encore pour tout effacer" : "Vider la boîte et couper Claude"}
-            </button>
+      {aUneCle ? (
+        <Bouton variante="primaire" onClick={() => void activerClaude(true).then(() => relever())}>
+          Allumer Claude
+        </Bouton>
+      ) : (
+        <CleDeLaBoite geste="Allumer Claude" />
+      )}
+    </Pile>
+  );
+}
+
+function Releve({ etat }: { etat: EtatClaude }) {
+  const { dire, accroc } = usePhrase();
+  const sansCle = !etat.aUneCle || etat.derniere?.sorte === "refusee";
+  const derniere = etat.derniere && etat.derniere.sorte !== "ok" ? phraseDeLaBoite(etat.derniere) : "";
+  return (
+    <Pile espace="s">
+      {sansCle ? (
+        // Allumé, mais la clé manque ou ne passe plus : le relais s'est tu, on
+        // le dit, et on la redemande ici.
+        <>
+          <div role="alert">
+            <Note>{derniere || "Pas de clé sur ce téléphone."} Rien ne se relève.</Note>
           </div>
-        </details>
-      </div>
-      {phrase ? (
-        <div className="co-note" role="status">
-          {phrase}
-        </div>
+          <CleDeLaBoite geste="Enregistrer la clé" />
+        </>
       ) : null}
-    </div>
+      <div data-testid="claude-etat">
+        <Note>
+          {etat.releve ? `Relevé à ${heureDe(etat.releve.le)}` : "Pas encore relevé"}
+          {" · "}
+          {etat.envoi ? `liste envoyée à ${heureDe(etat.envoi.le)}` : "liste pas encore envoyée"}
+          {derniere && !sansCle ? ` · ${derniere}` : ""}
+          {etat.releve?.ecartees ? ` · ${pluriel(etat.releve.ecartees, "proposition illisible")} écartée(s)` : ""}
+        </Note>
+      </div>
+      {sansCle ? null : (
+        <Rangee>
+          <Bouton onClick={() => void relever().then(dire)}>Relever</Bouton>
+        </Rangee>
+      )}
+      {sansCle ? null : accroc}
+    </Pile>
+  );
+}
+
+function Reglages() {
+  const [confirmer, setConfirmer] = useState(false);
+  const { dire, accroc } = usePhrase();
+  return (
+    <Depliant titre="Réglages">
+      <Pile espace="s">
+        <Note>
+          Pour brancher une conversation : sur claude.ai, ajoutez un connecteur personnalisé à l’adresse{" "}
+          <code className="cl-adresse">{`${location.origin}/mcp`}</code>, puis collez la clé de ce téléphone quand la page
+          la demande. L’app Claude du téléphone, sur le même compte, le trouve alors toute seule.
+        </Note>
+        <Bouton variante="discret" onClick={() => void deconnecterClaude().then(dire)}>
+          Déconnecter les conversations
+        </Bouton>
+        <Bouton variante="discret" onClick={() => void activerClaude(false)}>
+          Éteindre sur ce téléphone
+        </Bouton>
+        <Bouton
+          variante="discret"
+          onClick={() => {
+            if (!confirmer) return setConfirmer(true);
+            setConfirmer(false);
+            void eteindreClaude().then(dire);
+          }}
+        >
+          {confirmer ? "Vraiment ? Toucher encore pour tout effacer" : "Vider la boîte et couper Claude"}
+        </Bouton>
+        {accroc}
+      </Pile>
+    </Depliant>
   );
 }
 
@@ -222,14 +274,14 @@ function Carte({
     void geste().finally(() => setOccupe(false));
   };
   const non = (
-    <button className="btn btn-ghost" disabled={occupe} onClick={() => agir(() => refuser(p.id))}>
+    <Bouton variante="discret" inactif={occupe} onClick={() => agir(() => refuser(p.id))}>
       Non
-    </button>
+    </Bouton>
   );
   const fait = (libelle = "C’est noté") => (
-    <button className="btn btn-secondary" disabled={occupe} onClick={() => agir(() => noterFait(p.id))}>
+    <Bouton inactif={occupe} onClick={() => agir(() => noterFait(p.id))}>
       {libelle}
-    </button>
+    </Bouton>
   );
 
   let corps: React.ReactNode = null;
@@ -257,66 +309,54 @@ function Carte({
       const liste = articles.map(({ r }) => r);
       gestes =
         p.type === "a-la-liste" ? (
-          <button
-            className="btn btn-primary"
-            disabled={occupe}
-            onClick={() => agir(() => accepterALaListe(p.id, liste))}
-          >
+          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterALaListe(p.id, liste))}>
             Ajouter à la liste
-          </button>
+          </Bouton>
         ) : (
-          <button
-            className="btn btn-primary"
-            disabled={occupe}
-            onClick={() => agir(() => accepterAchats(p.id, liste))}
-          >
+          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterAchats(p.id, liste))}>
             Noter au stock
-          </button>
+          </Bouton>
         );
       break;
     }
     case "plus-de": {
       const liste = p.ingredients.map((a) => resolu(a));
-      corps = <div className="co-note">Le stock se corrige dans Stock ; ici, on peut les remettre sur la liste.</div>;
+      corps = <Note>Le stock se corrige dans Stock ; ici, on peut les remettre sur la liste.</Note>;
       gestes = (
         <>
-          <button
-            className="btn btn-primary"
-            disabled={occupe}
-            onClick={() => agir(() => accepterALaListe(p.id, liste))}
-          >
+          <Bouton variante="primaire" inactif={occupe} onClick={() => agir(() => accepterALaListe(p.id, liste))}>
             Mettre sur la liste
-          </button>
+          </Bouton>
           {fait()}
         </>
       );
       break;
     }
     case "pas-ce-midi":
-      corps = <div className="co-note">À dire dans l’app sur le repas du midi ; « C’est noté » range la carte.</div>;
+      corps = <Note>À dire dans l’app sur le repas du midi ; « C’est noté » range la carte.</Note>;
       gestes = fait();
       break;
     case "cuisson": {
       const recette = p.recette && nomDuPlat(p.recette) ? p.recette : null;
       corps = (
         <>
-          {p.parts ? <div className="co-note">{pluriel(p.parts, "part")}</div> : null}
+          {p.parts ? <Note>{pluriel(p.parts, "part")}</Note> : null}
           {p.remplacements?.length ? (
-            <div className="co-note">
+            <Note>
               {p.remplacements.map((r) => `${r.par} au lieu de ${r.de}`).join(" · ")}
-            </div>
+            </Note>
           ) : null}
-          {p.note ? <div className="co-note">{p.note}</div> : null}
-          <div className="co-note">
+          {p.note ? <Note>{p.note}</Note> : null}
+          <Note>
             La cuisson se note dans la recette, où l’on dit ce qui reste.
-          </div>
+          </Note>
         </>
       );
       gestes = (
         <>
           {recette ? (
-            <a
-              className="btn btn-primary"
+            <LienBouton
+              variante="primaire"
               href={chemin({
                 ecran: "cuisiner",
                 creneau: { jour: p.jour >= aujourdhui ? p.jour : aujourdhui, repas: p.repas ?? "diner" },
@@ -324,7 +364,7 @@ function Carte({
               })}
             >
               Ouvrir la recette
-            </a>
+            </LienBouton>
           ) : null}
           {fait()}
         </>
@@ -342,10 +382,10 @@ function Carte({
         <span className="co-note">
           {p.par} · {heureDe(p.creeeLe)}
         </span>
-        <span style={{ display: "flex", gap: "var(--space-1)", flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <Rangee>
           {gestes}
           {non}
-        </span>
+        </Rangee>
       </div>
     </div>
   );

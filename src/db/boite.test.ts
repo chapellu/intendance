@@ -19,6 +19,7 @@ import {
   accepterAchats,
   accepterALaListe,
   activerClaude,
+  allumerAvecCle,
   CLE_TRAITEES,
   eteindreClaude,
   envoyerLaListe,
@@ -215,6 +216,44 @@ describe("le relais", () => {
     await allumer();
     expect((await relever(base, fauxServeur({ [`GET ${URL_BOITE}/propositions`]: () => ({ status: 401, json: {} }) }).f)).sorte).toBe("refusee");
     expect((await relever(base, fauxServeur({ [`GET ${URL_BOITE}/propositions`]: () => ({ status: 200 }) }).f)).sorte).toBe("illisible");
+  });
+});
+
+describe("la clé se vérifie avant de se garder", () => {
+  const boite = (status: number, json?: unknown) => fauxServeur({ [`GET ${URL_BOITE}/etat`]: () => ({ status, json }) });
+  const gardee = async () => (await base.reglages.get(CLE_CLE))?.valeur;
+
+  test("acceptée : gardée sans ses blancs, et Claude allumé d'un coup", async () => {
+    const { f, appels } = boite(200, {});
+    expect((await allumerAvecCle(`  ${CLE}\n`, base, f)).sorte).toBe("ok");
+    expect(appels).toMatchObject([{ url: `${URL_BOITE}/etat`, cle: CLE }]);
+    expect(await gardee()).toBe(CLE);
+    expect((await lireEtatClaude()).actif).toBe(true);
+  });
+
+  test("refusée, injoignable, ou page d'accueil : rien ne s'écrit, l'ancienne clé reste", async () => {
+    await base.reglages.put({ cle: CLE_CLE, valeur: "l-ancienne", maj: 1 });
+    const coupe = (async () => {
+      throw new TypeError("réseau coupé");
+    }) as typeof fetch;
+    for (const [f, sorte] of [
+      [boite(401, {}).f, "refusee"],
+      [boite(404).f, "absente"],
+      [boite(503, {}).f, "hors-ligne"],
+      [boite(200).f, "illisible"],
+      [coupe, "hors-ligne"],
+    ] as const) {
+      expect((await allumerAvecCle("une-autre", base, f)).sorte).toBe(sorte);
+      expect(await gardee()).toBe("l-ancienne");
+      expect((await lireEtatClaude()).actif).toBe(false);
+    }
+  });
+
+  test("un texte collé par erreur ne part pas", async () => {
+    const { f, appels } = boite(200, {});
+    expect((await allumerAvecCle("  ", base, f)).sorte).toBe("sans-cle");
+    expect((await allumerAvecCle("ma clé à moi", base, f)).sorte).toBe("refusee");
+    expect(appels).toEqual([]);
   });
 });
 

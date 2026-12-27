@@ -33,6 +33,7 @@ import type { LigneAAcheter } from "../model/aAcheter";
 import { useListeDeCourses } from "./useListe";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
+import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
 import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
 import { listeParIngredient } from "./ticket.vue";
@@ -51,7 +52,6 @@ import {
   Annulable,
   BarreDAction,
   Bouton,
-  Champ,
   Depliant,
   LienBouton,
   Note,
@@ -371,7 +371,6 @@ function ReferencesDuMagasin({
   setIssue: (i: Issue) => void;
 }) {
   const etat = useReferences();
-  const [saisie, setSaisie] = useState("");
   const aUneCle = etat?.aUneCle ?? false;
   if (!etat) return null;
   const copie = etat.copie;
@@ -385,30 +384,16 @@ function ReferencesDuMagasin({
           : "Aucune référence sur ce téléphone."}
         {issue ? ` ${phraseDIssue(issue)}` : ""}
       </Note>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void poserCle(saisie)
-            .then(() => rafraichirReferences())
-            .then((i) => {
-              setIssue(i);
-              setSaisie("");
-            });
+      <CleDuTelephone
+        nom="Clé du magasin"
+        geste="Enregistrer"
+        invite={aUneCle ? "Remplacer la clé" : "Coller la clé"}
+        onCle={async (cle) => {
+          await poserCle(cle);
+          setIssue(await rafraichirReferences());
+          return true;
         }}
-      >
-        <Rangee>
-          <Champ
-            secret
-            nom="Clé du magasin"
-            invite={aUneCle ? "Remplacer la clé" : "Coller la clé"}
-            valeur={saisie}
-            onChange={setSaisie}
-          />
-          <Bouton envoie inactif={!saisie.trim()}>
-            Enregistrer
-          </Bouton>
-        </Rangee>
-      </form>
+      />
       {aUneCle ? (
         <Rangee>
           <Bouton variante="discret" onClick={() => void rafraichirReferences().then(setIssue)}>

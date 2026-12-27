@@ -7357,3 +7357,13 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
 - [ ] La liste de courses et les tickets ne disent pas encore la sorte
 - [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
+
+## T227 — La clé se colle là où l'on allume Claude
+
+Vu le 27/12 : branché sur l'ordinateur, pas sur le téléphone. Sans clé, l'écran « Claude » renvoyait aux courses, dans un bloc replié, et rien ne disait que Safari et l'icône de l'écran d'accueil ne partagent pas leurs données.
+
+- [x] L'écran « Claude » demande la clé lui-même : la coller et allumer, un seul geste. La boîte l'essaie d'abord (`GET /api/boite/etat`) ; refusée ou injoignable, rien ne s'écrit et la clé d'avant reste
+- [x] Une clé que la boîte ne prend plus se redemande au même endroit
+- [x] Dans Safari sur iPhone, une phrase dit d'ouvrir l'app par son icône
+- [x] Un seul appareil allumé : l'écran le dit (une boîte, mais une cuisine par appareil)
+- [x] L'écran « Claude » n'a plus rien dessiné à la main ; les propositions passent avant les réglages
