@@ -7354,7 +7354,7 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « Tout recompter » compte par sorte, et seulement cette étagère
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
 - [ ] La liste de courses et les tickets ne disent pas encore la sorte
-- [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
+- [x] L'année simulée relancée (T230)
 
 ## T227 — La clé se colle là où l'on allume Claude
 
@@ -7384,3 +7384,17 @@ Reste ouvert :
 - [ ] La liste : passer la sorte et l'unité à « Ajouter à la liste » quand T225 (#131) sera fusionnée
 - [ ] Poser un reste ou un plat du congélo au menu depuis Claude : seul un plat à cuisiner se pose
 - [ ] Une recette hors catalogue ne décompte rien ; la carte le dit
+
+## T230 — L'année simulée, relancée
+
+Huit trimestres (deux graines, foyer parfait et réaliste) et une année entière.
+
+- [x] Le téléphone simulé se rallume le matin : sans ce réveil, un midi sur huit ouvrait « Ce repas n'est plus là ». Un défaut du banc, pas de l'app
+- [x] Le banc compte les pots comme l'app : vingt-quatre pots valent six packs
+- [x] Un sachet que nulle recette ne nomme se comptait 750 fois au prix d'un : la dépense simulée d'avant était fausse
+- [x] Elle a trouvé une régression de T225 avant sa fusion : des pots rentrés par la liste sautaient la ration du jour. Corrigée, les manques reviennent au niveau d'avant
+
+Une année entière : aucun plantage, aucun soir sans rien, 98 % des dîners par l'app (foyer parfait). Ce qu'un trimestre ne montrait pas :
+
+- [ ] D'avril à fin mai, la banane est le seul fruit de la semaine : la pomme sort de saison fin mars, la pêche et l'abricot n'entrent qu'en juin
+- [ ] Les trois quarts du gaspillage sont des denrées de garde, d'abord les carottes, les pommes de terre et les oignons : le fond remonte plus haut que ce qui se mange

@@ -238,6 +238,10 @@ const capture = async (nom) => { try { await page.screenshot({ path: `${OUT}/cap
 
 async function ouvrirJour(j, heure = "07:30") {
   await page.clock.setFixedTime(new Date(`${j}T${heure}:00`));
+  // LE TÉLÉPHONE QU'ON RALLUME prévient l'app (`nav/reveil.ts`) ; l'horloge
+  // simulée, non. Sans ce réveil, le cockpit gardait la veille et un midi sur
+  // huit ouvrait « Ce repas n'est plus là ».
+  await page.evaluate(() => window.dispatchEvent(new Event("focus"))).catch(() => {});
   await aller("cockpit");
   await attendre(".co-barre", 30_000);
 }
@@ -286,6 +290,9 @@ for (const p of cat.plats) for (const i of p.ingredients) for (const r of i.remp
 // de ces denrées, et l'app paraissait croire à tort. Ce qu'un contenant tient,
 // en unité du placard réel.
 const CONTENANT = { "olives-noires": 40, cornichons: 40, vinaigre: 50, "haricots-verts-surgeles": 750, "legumes-surgeles": 750 };
+// Un contenant pesé qu'aucune recette ne nomme se compte en grammes : sans unité,
+// un sachet acheté comptait 750 et son prix valait pour 1.
+for (const id of Object.keys(CONTENANT)) if (!UNITE_RECETTE.has(id)) UNITE_RECETTE.set(id, "g");
 function versBase(id, qty, unit) {
   const base = UNITE_RECETTE.get(id) ?? unit;
   if (!unit || unit === base) return qty;
@@ -777,8 +784,10 @@ async function cuisiner(j, ev, stats, { autrement = false, parts = 2.75, deja = 
     const rate = ev.some((e) => e.type === "rate");
     for (let k = 0; k < ng; k++) await tap(groupes.nth(k).getByRole("radio", { name: rate ? "Pas gardé" : "Au frigo" }));
     const noter = page.getByRole("button", { name: "Noter" });
-    if (await noter.count()) { await tap(noter); await page.waitForTimeout(400); }
+    if (await noter.count()) await tap(noter);
+    // L'écriture prend son temps sur une machine chargée : on attend le bouton.
     const fin = page.getByRole("button", { name: "Terminer" });
+    await fin.waitFor({ timeout: 10_000 }).catch(() => {});
     if (await fin.count()) await tap(fin);
     else note(j, "sortie", "« J'ai fait autrement » : pas de « Terminer » après « Noter »");
     if (rate) lots.length = 0;
@@ -1490,6 +1499,7 @@ async function dejeuner(j, ev, stats, weekend, sansApp = false) {
       const t = (await lien.innerText()).replace(/^Midi : /, "").replace(/ \(Chioca\)/, "").replace(/ — .*$/, "").trim();
       await tap(lien);
       const fait = await cuisiner(j, ev, stats, { parts: MIDI_PARTS, deja: t }).catch((e) => { note(j, "midi", `cuisson du midi échouée : ${String(e).slice(0, 120)}`); return null; });
+      if (!fait) note(j, "midi", `à l'écran (${page.url().split("#")[1]}) : ${(await texte()).slice(0, 200).replace(/\n/g, " / ")}`);
       if (fait) { stats.repas = { ...stats.repas, midi: `cuisiné : ${fait}` }; etat.compte.midisCuisines = (etat.compte.midisCuisines ?? 0) + 1; return; }
     }
   }
