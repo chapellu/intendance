@@ -462,6 +462,23 @@ export interface Noeud {
   acte: string;
   /** Déjà possédé d'après l'équipement du foyer (déduit à l'export). */
   acquis: boolean;
+  /** Ce qu'un savoir-faire AMÉLIORE plutôt qu'il n'ouvre : l'ingrédient acheté
+   *  qu'il rend inutile. Absent pour un outil et pour un savoir-faire qui ouvre. */
+  remplace?: Remplacement;
+}
+
+/**
+ * L'ingrédient acheté qu'un savoir-faire remplace, et la recette de base du
+ * catalogue qui le produit à la place (bouillon-cube → bouillon maison).
+ */
+export interface Remplacement {
+  /** L'id d'achat des recettes (`bouillon-legumes`). */
+  ingredient: string;
+  /** L'id de la recette `role: base` qui le produit. */
+  base: string;
+  /** Ce qu'UNE unité de la ligne de recette devient en base, par unité de la
+   *  ligne : `pièce` → 50 cl. Une unité absente ne se convertit pas. */
+  pour: Record<string, Quantite>;
 }
 
 /** Un maillon d'une chaîne de repli (`rules.yaml`) : l'outil candidat, et ce que

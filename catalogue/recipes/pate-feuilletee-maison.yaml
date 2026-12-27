@@ -1,0 +1,72 @@
+# Recette du foyer, rédigée pour ce dépôt le 2026-12-27 — aucune source
+# extérieure. LA BASE QUE REMPLACE LE ROULEAU ACHETÉ : une pâte feuilletée au
+# beurre, faite en trois doubles tours, pour deux abaisses. Le savoir-faire
+# « pâte feuilletée maison » (`noeuds.yaml`, `remplace`) la met à la place du
+# rouleau du commerce dans les tartes et les galettes.
+#
+# LE FROID FAIT LE FEUILLETAGE : le beurre doit rester plastique, jamais fondu ni
+# cassant. Entre deux tours, la pâte se repose au frais — c'est de l'attente, pas
+# du travail.
+
+recipe:
+  id: pate-feuilletee-maison
+  title: Pâte feuilletée maison
+  role: base
+  lang: fr
+  yields:
+    portions_eq: 8          # deux abaisses de tarte
+  lot_entier: true
+  time_min_total: 200
+  active_min: 35
+
+  apports:
+    proteine: aucune
+    feculent: farine
+    legumes: []
+    profil: four
+    origine: francais
+
+  ingredients:
+    - {id: farine-complete, name: "farine blanche ou semi-complète", qty: 300, unit: g}
+    - {id: beurre, name: "beurre bien froid", qty: 250, unit: g}
+    - {id: gros-sel, name: "sel", qty: 1, unit: pincée, seasoning: true}
+    - {id: eau, name: "eau glacée", qty: 15, unit: cl}
+
+  steps:
+    - id: detrempe
+      action: "Mélanger la farine, le sel et l'eau glacée en une détrempe souple, sans la pétrir ; la former en carré et la laisser reposer au frais"
+      needs: []
+      uses: [farine-complete, gros-sel, eau]
+      time_min: 10
+      attente_min: 30
+      attente_raison: "30 minutes de repos au frais"
+    - id: beurrer
+      action: "Aplatir le beurre en carré entre deux feuilles de papier, l'enfermer dans la détrempe étalée, comme une enveloppe"
+      needs: []
+      uses: [beurre]
+      time_min: 10
+    - id: tours
+      action: "Étaler en rectangle, plier en trois, tourner d'un quart, étaler et plier encore : un double tour, puis 30 minutes au frais"
+      astuce: "Si le beurre ramollit ou perce la pâte, retour au frais avant de continuer."
+      needs: []
+      uses: []
+      time_min: 5
+      attente_min: 30
+      attente_raison: "30 minutes au frais"
+    - id: encore
+      action: "Refaire deux fois un double tour avec 30 minutes de frais entre chacun, puis filmer les deux abaisses"
+      needs: []
+      uses: []
+      time_min: 10
+      attente_min: 60
+      attente_raison: "deux repos de 30 minutes entre les doubles tours"
+
+  emits:
+    - kind: base
+      type: pate-feuilletee-maison
+      qty_band: 3-repas
+      qty: {amount: 2, unit: pièce}
+      keeps: {frigo_days: 3, congelo: true}
+      note: "deux abaisses, filmées ; au congélateur jusqu'à trois mois"
+
+  plan_b: []

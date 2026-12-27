@@ -6,13 +6,15 @@
 // recettes qui se rendent faisables.
 //
 // UN NŒUD QUI N'OUVRE RIEN N'EST PAS MONTRÉ. L'écran ne propose rien qui ne
-// serve pas. Un nœud dont un prérequis manque est jugé comme si ses prérequis
+// serve pas. Améliorer sert : un savoir-faire qui remplace un ingrédient acheté
+// (le bouillon maison, le cube) ouvre aucune recette mais en rend meilleures, et
+// le dit — sans quoi il ne figurerait nulle part. Un nœud dont un prérequis manque est jugé comme si ses prérequis
 // étaient acquis — c'est ce qu'il ouvrirait « après » — et dit d'abord ce qui
 // manque (`ceQuOuvre` ne rend alors que ce « d'abord »).
 
 import { jourISO } from "../db";
 import type { Jeu } from "../model/jeu";
-import { ceQuOuvre } from "../model/noeuds";
+import { ceQuOuvre, recettesAmeliorees } from "../model/noeuds";
 import type { Catalogue, GenreNoeud, Noeud } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { creneauDeLecture } from "./repertoire.vue";
@@ -27,6 +29,8 @@ export interface LignePasEncore {
   /** « environ 20–30 € », ou `null` quand c'est gratuit. */
   cout: string | null;
   recettes: { id: string; titre: string }[];
+  /** Les recettes qu'il rend meilleures sans les ouvrir (cf. `Noeud.remplace`). */
+  ameliore: { id: string; titre: string }[];
   conservations: string[];
   /** « d'abord : … », ou `null`. */
   dAbord: string | null;
@@ -44,13 +48,32 @@ export const genreEnClair = (g: GenreNoeud): string => (g === "outil" ? "un outi
 
 const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
-/** « ouvre 4 recettes, garde au congélateur ». */
-export function phraseOuvre(recettes: number, conservations: string[]): string {
+/** « ouvre 4 recettes, garde au congélateur, rend meilleures 7 recettes ». */
+export function phraseOuvre(recettes: number, conservations: string[], ameliore = 0): string {
   const morceaux: string[] = [];
   if (recettes) morceaux.push(`ouvre ${pluriel(recettes, "recette")}`);
   if (conservations.length) morceaux.push(`garde ${conservations.join(", ")}`);
+  if (ameliore) morceaux.push(phraseAmeliore(ameliore));
   return morceaux.join(", ");
 }
+
+/** « rend meilleure 1 recette » / « rend meilleures 7 recettes » : l'accord suit. */
+export function phraseAmeliore(n: number): string {
+  return `rend meilleure${n > 1 ? "s" : ""} ${pluriel(n, "recette")}`;
+}
+
+/**
+ * Le poids d'un nœud dans le classement du prochain pas.
+ *
+ * UNE RECETTE OUVERTE VAUT PLUS QU'UNE RECETTE AMÉLIORÉE : l'une passe de
+ * « impossible » à « faisable », l'autre de « bien » à « mieux ». Une recette
+ * améliorée compte donc le quart d'une recette ouverte — quatre pour une —, de
+ * sorte qu'un savoir-faire qui en améliore sept ne passe pas devant un outil qui
+ * en ouvre trois.
+ */
+export const POIDS_AMELIORE = 0.25;
+export const poidsDuPas = (recettes: number, conservations: number, ameliore: number): number =>
+  recettes + conservations + ameliore * POIDS_AMELIORE;
 
 /** « environ 20–30 € » (« environ 20 € » si la fourchette est un point). */
 export function phraseCout(cout: Noeud["cout"]): string | null {
@@ -68,20 +91,24 @@ export function vueSavoirFaire(catalogue: Catalogue): VueSavoirFaire {
     const apres = ici.dAbord.length
       ? ceQuOuvre(n, catalogue, new Set([...acquis, ...ici.dAbord.map((p) => p.id)]))
       : ici;
-    if (!apres.recettes.length && !apres.conservations.length) continue;
+    if (!apres.recettes.length && !apres.conservations.length && !apres.ameliore.length) continue;
     const conservations = apres.conservations.map((c) => c.label);
     pasEncore.push({
       id: n.id,
       titre: n.titre,
       genre: genreEnClair(n.genre),
-      ouvre: phraseOuvre(apres.recettes.length, conservations),
+      ouvre: phraseOuvre(apres.recettes.length, conservations, apres.ameliore.length),
       cout: phraseCout(n.cout),
       recettes: apres.recettes,
+      ameliore: apres.ameliore,
       conservations,
       dAbord: ici.dit,
       acte: n.genre === "savoir-faire" ? n.acte : null,
     });
   }
+  // Le plus utile d'abord ; à poids égal, l'ordre du catalogue (le tri est stable).
+  const poids = (l: LignePasEncore) => poidsDuPas(l.recettes.length, l.conservations.length, l.ameliore.length);
+  pasEncore.sort((a, b) => poids(b) - poids(a));
   return { acquis: ceQuOnA(catalogue, acquis), pasEncore };
 }
 
@@ -113,7 +140,12 @@ function ceQuOnA(catalogue: Catalogue, acquis: ReadonlySet<string>): string[] {
     } else dire(o.id, majuscule(o.label));
   }
   for (const n of catalogue.noeuds) if (n.genre === "outil" && acquis.has(n.id)) dire(n.id, n.titre);
-  for (const n of catalogue.noeuds) if (n.genre === "savoir-faire" && acquis.has(n.id)) dire(n.id, n.titre);
+  for (const n of catalogue.noeuds) {
+    if (n.genre !== "savoir-faire" || !acquis.has(n.id)) continue;
+    // Un savoir-faire acquis dit aussi ce qu'il améliore, pas seulement ce qu'il ouvre.
+    const mieux = recettesAmeliorees(n, catalogue).length;
+    dire(n.id, mieux ? `${n.titre} — ${phraseAmeliore(mieux)}` : n.titre);
+  }
   return titres;
 }
 

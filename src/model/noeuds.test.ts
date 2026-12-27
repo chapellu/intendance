@@ -91,7 +91,7 @@ describe("ceQuOuvre", () => {
   test("un nœud déjà acquis n'ouvre rien de nouveau", () => {
     for (const n of catalogue.noeuds.filter((x) => x.acquis)) {
       const o = ceQuOuvre(n, catalogue, acquisSans());
-      expect(o).toEqual({ dAbord: [], recettes: [], conservations: [], dit: null });
+      expect(o).toEqual({ dAbord: [], recettes: [], conservations: [], ameliore: [], dit: null });
     }
   });
 
@@ -130,5 +130,34 @@ describe("le chargeur valide les nœuds à la frontière", () => {
   });
   test("c'est bien une CatalogueInvalide", () => {
     expect(avec((n) => { n[0]!["genre"] = "x"; })).toThrow(CatalogueInvalide);
+  });
+});
+
+describe("un savoir-faire qui améliore", () => {
+  test("l'export dit l'ingrédient acheté qu'il remplace et la base du catalogue", () => {
+    expect(noeud("bouillon-maison").remplace).toMatchObject({ ingredient: "bouillon-legumes", base: "bouillon-legumes-maison" });
+    expect(noeud("pate-feuilletee-maison").remplace).toMatchObject({ ingredient: "pate-feuilletee", base: "pate-feuilletee-maison" });
+    for (const id of ["bouillon-legumes-maison", "pate-feuilletee-maison"])
+      expect(catalogue.plats.find((p) => p.id === id)?.role).toBe("base");
+    expect(noeud("gaufrier").remplace).toBeUndefined();
+  });
+
+  test("il n'ouvre rien mais rend meilleures les recettes qui employaient l'achat", () => {
+    const o = ceQuOuvre(noeud("bouillon-maison"), catalogue, acquisSans());
+    expect(o.recettes).toEqual([]);
+    expect(o.ameliore.length).toBeGreaterThan(3);
+    for (const r of o.ameliore) {
+      const p = catalogue.plats.find((x) => x.id === r.id)!;
+      expect(p.ingredients.some((x) => x.id === "bouillon-legumes")).toBe(true);
+    }
+    expect(ids(ceQuOuvre(noeud("pate-feuilletee-maison"), catalogue, acquisSans()).ameliore)).toContain("tarte-tomates-meme");
+  });
+
+  test("une base que le catalogue n'a pas est refusée au chargement", () => {
+    const b = brut();
+    const noeuds = (b["noeuds"] as { id: string; remplace?: object }[]).map((n) =>
+      n.id === "bouillon-maison" ? { ...n, remplace: { ...n.remplace, base: "bouillon-inconnu" } } : n,
+    );
+    expect(() => lireCatalogue({ ...b, noeuds })).toThrow(CatalogueInvalide);
   });
 });

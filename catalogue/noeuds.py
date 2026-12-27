@@ -35,10 +35,60 @@ def vocabulaire(rules: dict, foyer: dict, conserv: dict) -> set:
     return vocab
 
 
-def verifier(noeuds: list, vocab: set, conserv: dict) -> tuple:
+def _verifier_remplace(ou: str, n: dict, cat: dict, alias: dict) -> list:
+    """Le `remplace` d'un savoir-faire : l'ingrédient acheté, la recette de base
+    du catalogue qui le produit, et de quoi convertir chaque unité employée."""
+    err = []
+    r = n.get("remplace")
+    if r is None:
+        return err
+    if n.get("genre") != "savoir-faire":
+        err.append(f"{ou} : `remplace` n'appartient qu'à un savoir-faire")
+    ing, base = r.get("ingredient"), r.get("base")
+    pour = r.get("pour") or {}
+    if not ing:
+        err.append(f"{ou} : `remplace.ingredient` manquant")
+    if not base:
+        err.append(f"{ou} : `remplace.base` manquant")
+    elif cat is not None:
+        rec = cat.get(base)
+        if rec is None:
+            err.append(f"{ou} : base inconnue « {base} » (aucune recette de ce nom au catalogue)")
+        else:
+            if rec.get("role") != "base":
+                err.append(f"{ou} : « {base} » n'est pas une recette `role: base`")
+            sorties = [e for e in rec.get("emits") or [] if e.get("kind") == "base"]
+            q = (sorties[0].get("qty") or {}) if sorties else {}
+            if not sorties or q.get("amount") is None:
+                err.append(f"{ou} : « {base} » n'émet aucune base chiffrée (`emits` kind base + `qty`)")
+            else:
+                for u, v in pour.items():
+                    if (v or {}).get("unit") != q.get("unit"):
+                        err.append(f"{ou} : `pour.{u}` doit se dire en « {q.get('unit')} », "
+                                   f"l'unité de la base « {base} »")
+    for u, v in pour.items():
+        if not isinstance(v, dict) or not isinstance(v.get("amount"), (int, float)) \
+                or isinstance(v.get("amount"), bool) or v["amount"] <= 0 or not v.get("unit"):
+            err.append(f"{ou} : `pour.{u}` doit être {{amount: > 0, unit: …}}")
+    if ing and cat is not None:
+        unites = set()
+        for rid, rec in cat.items():
+            for i in rec.get("ingredients") or []:
+                if alias.get(i.get("id"), i.get("id")) == ing:
+                    unites.add(i.get("unit"))
+        if not unites:
+            err.append(f"{ou} : aucune recette n'emploie « {ing} » — rien à remplacer")
+        for u in sorted(x for x in unites if x not in pour):
+            err.append(f"{ou} : une recette emploie « {ing} » en « {u} », absent de `pour`")
+    return err
+
+
+def verifier(noeuds: list, vocab: set, conserv: dict, cat: dict = None, alias: dict = None) -> tuple:
     """(erreurs, avertissements). Un prérequis ou une capacité inconnus, un cycle,
-    une méthode de conservation qui renvoie à un nœud absent."""
+    une méthode de conservation qui renvoie à un nœud absent, et — avec le
+    catalogue `cat` — un `remplace` dont la base est inconnue."""
     err, warn = [], []
+    alias = alias or {}
     ids = {}
     for i, n in enumerate(noeuds):
         nid = n.get("id")
@@ -68,6 +118,7 @@ def verifier(noeuds: list, vocab: set, conserv: dict) -> tuple:
                 err.append(f"{ou} : `cout` doit être null ou une fourchette [min, max] en euros")
         elif n.get("genre") == "outil":
             warn.append(f"{ou} : un outil sans `cout` — null est réservé au savoir-faire gratuit")
+        err.extend(_verifier_remplace(ou, n, cat, alias))
         for c in n.get("capacites") or []:
             if c not in vocab:
                 err.append(f"{ou} : capacité inconnue « {c} » "
@@ -200,7 +251,16 @@ def exporter(noeuds: list, foyer: dict) -> list:
         "cout": ({"min": n["cout"][0], "max": n["cout"][1]} if n.get("cout") else None),
         "acte": n["acte"],
         "acquis": n["id"] in a,
+        **({"remplace": _remplace_exporte(n["remplace"])} if n.get("remplace") else {}),
     } for n in noeuds]
+
+
+def _remplace_exporte(r: dict) -> dict:
+    return {
+        "ingredient": r["ingredient"],
+        "base": r["base"],
+        "pour": {u: {"amount": v["amount"], "unit": v["unit"]} for u, v in (r.get("pour") or {}).items()},
+    }
 
 
 def chaines(rules: dict, foyer: dict, noeuds: list) -> dict:

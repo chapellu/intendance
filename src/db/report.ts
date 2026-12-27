@@ -165,6 +165,8 @@ export async function reporterLesPoses(base: Base, jeu: Jeu): Promise<Report> {
         ...(d.ici ? { ici: d.ici } : {}),
         // Et le lot nommé pour lui : c'est toujours ce bocal-là qu'on attend.
         ...(d.lot ? { lot: d.lot } : {}),
+        // Et ce qu'il fait maison.
+        ...(d.maison ? { maison: d.maison } : {}),
         maj: Date.now(),
       });
       await base.creneaux.delete(d.cle);

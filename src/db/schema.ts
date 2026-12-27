@@ -119,6 +119,14 @@ export interface DecisionCreneau {
    * indexé, donc sans migration, comme `ici`.
    */
   lot?: LotVise;
+  /**
+   * LES LIGNES QUE CE REPAS FAIT MAISON : des ids d'achat (alias résolus), un
+   * doigt par ligne sur la fiche — « bouillon : fait maison ». Elles ne valent
+   * que si un savoir-faire acquis remplace encore l'ingrédient (`Noeud.remplace`) :
+   * sans lui, le champ dort et rien ne change. Suit le plat comme `lot`, et tombe
+   * avec lui. Optionnel et non indexé, donc sans migration.
+   */
+  maison?: string[];
   maj: number;
 }
 

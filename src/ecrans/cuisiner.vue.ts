@@ -9,8 +9,9 @@
 import { POIDS_PIECE } from "../model/unites";
 import { retenir } from "../model/remplacants";
 import { commeIngredient, echelleTexte, quantiteACuire } from "../model/calcul";
-import { dejaLaPour, ROLES, type Choix, type Jeu } from "../model/jeu";
-import type { Catalogue, Espace, Etape, Foyer, Ingredient, Outil, Plat } from "../model/types";
+import { dejaLaPour, maisonPour, ROLES, type Choix, type Jeu } from "../model/jeu";
+import { enBase, maisons } from "../model/noeuds";
+import type { Catalogue, Espace, Etape, Foyer, Ingredient, Outil, Plat, Quantite } from "../model/types";
 import { fmt } from "../ui/format";
 import { phraseDesBoites, quantiteDuLot, vueDeLaSortie } from "./sortie.vue";
 
@@ -297,6 +298,33 @@ export function provenanceIngredient(
   const r = retenir(ing, (cid) => ou1(cid) !== null, alias, choisi);
   const p = ou1(alias(r.id)) ?? { label: "à acheter", acheter: true };
   return r.remplacant ? { ...p, avec: { id: r.id, nom: r.remplacant.nom, ratio: r.ratio } } : p;
+}
+
+/**
+ * « FAIT MAISON » À CÔTÉ D'UNE LIGNE ACHETÉE : ce que la fiche propose, ou rien.
+ *
+ * Rien tant qu'aucun savoir-faire acquis ne remplace l'ingrédient (`maisons`) :
+ * sans lui, la fiche est celle d'avant. Rien non plus pour une fiche qu'on LIT
+ * sans que le créneau porte ce plat — le choix se range sur un repas, pas sur
+ * une recette feuilletée pour décider.
+ */
+export interface MaisonDeLaLigne {
+  /** L'id d'achat, alias résolu : ce que `DecisionCreneau.maison` range. */
+  id: string;
+  /** Le titre de la base qui le remplace : « Bouillon de légumes maison ». */
+  base: string;
+  /** Ce que la ligne devient en base, à l'échelle du plat. */
+  quantite: Quantite;
+  choisi: boolean;
+}
+
+export function maisonDeLaLigne(jeu: Jeu, i: number, p: Plat, x: Ingredient, f: number): MaisonDeLaLigne | null {
+  if (i < 0 || jeu.choix[i] !== p.id || x.base) return null;
+  const id = jeu.catalogue.rayons.aliases[x.id] ?? x.id;
+  const m = maisons(jeu.catalogue).get(id);
+  const quantite = m && enBase(m, x.qty * f, x.unit);
+  if (!m || !quantite) return null;
+  return { id, base: m.base.titre, quantite, choisi: maisonPour(jeu, i, p.id).includes(id) };
 }
 
 /**

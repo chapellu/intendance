@@ -25,6 +25,7 @@
   "blinis-epeautre-son-avoine": "blinis d'épeautre au son d'avoine",
   "bolognaise-seitan-spaghettis": "spaghettis d'épeautre, bolognaise végétale au seitan",
   "bouillabaisse": "la fameuse bouillabaisse",
+  "bouillon-legumes-maison": "bouillon de légumes maison",
   "bouillon-os-boeuf": "bouillon d'os de bœuf",
   "bouillon-os-poisson": "bouillon d'arêtes de poisson",
   "bouillon-os-volaille": "bouillon d'os de volaille",
@@ -243,6 +244,7 @@
   "pate-brisee-portion": "pâte brisée",
   "pate-croute-saumon-fenouil": "pâté en croûte de saumon au fenouil",
   "pate-epatant-courgettes-pistou": "« pâté épatant » aux courgettes et pistou",
+  "pate-feuilletee-maison": "pâte feuilletée maison",
   "pate-vegetal": "pâté de lentilles",
   "pate-magique-bredele": "pâte « magique » pour bredele et petits sablés de Noël",
   "pate-tartiner-choco-noisette": "pâte à tartiner choco-noisettes maison",
@@ -8529,6 +8531,232 @@
     "id": "cocotte-7.5l",
     "label": "cocotte 7,5 L",
     "facteurMax": 1.5
+   },
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
+   "id": "bouillon-legumes-maison",
+   "titre": "Bouillon de légumes maison",
+   "minutes": 65,
+   "minutesSurPlace": 65,
+   "avanceMin": 70,
+   "anticipations": [],
+   "portions": 6,
+   "source": null,
+   "apports": {
+    "proteine": "aucune",
+    "feculent": "aucun",
+    "legumes": [
+     "allium",
+     "racine"
+    ],
+    "profil": "soupe",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "oignon",
+     "ref": "oignon",
+     "nom": "oignon",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "carottes",
+     "ref": "carottes",
+     "nom": "carottes",
+     "qty": 2,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "poireau",
+     "ref": "poireau",
+     "nom": "poireau (le vert aussi)",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false,
+     "remplacants": [
+      {
+       "id": "poireaux-surgeles",
+       "nom": "poireaux émincés surgelés",
+       "ratio": 1
+      }
+     ]
+    },
+    {
+     "id": "celeri-branche",
+     "ref": "celeri-branche",
+     "nom": "branches de céleri",
+     "qty": 2,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "ail",
+     "ref": "ail",
+     "nom": "gousses d'ail",
+     "qty": 2,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "thym",
+     "ref": "thym",
+     "nom": "thym",
+     "qty": 1,
+     "unit": "pincée",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "laurier",
+     "ref": "laurier",
+     "nom": "feuille de laurier",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "gros-sel",
+     "ref": "gros-sel",
+     "nom": "gros sel",
+     "qty": 1,
+     "unit": "pincée",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "eau",
+     "ref": "eau",
+     "nom": "eau",
+     "qty": 2,
+     "unit": "l",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    }
+   ],
+   "role": "base",
+   "format": null,
+   "avec": [],
+   "steps": [
+    {
+     "id": "couper",
+     "action": "Couper les légumes en gros morceaux, sans les éplucher plus que nécessaire",
+     "minutes": 10,
+     "needs": [
+      "chop-coarse"
+     ],
+     "surveille": true,
+     "astuce": null,
+     "uses": [
+      "oignon",
+      "carottes",
+      "poireau",
+      "celeri-branche",
+      "ail"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": "rincer les légumes et casser le céleri en morceaux",
+     "enfantDes": 60,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "mijoter",
+     "action": "Couvrir d'eau avec le thym, le laurier et le sel, porter à frémissement et laisser frémir environ 45 minutes",
+     "minutes": 5,
+     "needs": [
+      "simmer-large"
+     ],
+     "surveille": true,
+     "astuce": "Un frémissement, pas un bouillon : l'eau reste claire.",
+     "uses": [
+      "thym",
+      "laurier",
+      "gros-sel",
+      "eau"
+     ],
+     "enParallele": null,
+     "attente": 45,
+     "attenteRaison": "45 minutes de frémissement",
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "filtrer",
+     "action": "Passer au chinois, laisser refroidir, puis verser par demi-litre dans des boîtes ou des sachets et congeler",
+     "minutes": 10,
+     "needs": [],
+     "surveille": true,
+     "astuce": null,
+     "uses": [],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 15,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner",
+    "diner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [
+    {
+     "type": "bouillon-legumes-maison",
+     "kind": "base",
+     "qty": {
+      "amount": 150.0,
+      "unit": "cl"
+     },
+     "band": "3-repas",
+     "espace": "congelo",
+     "note": "par demi-litre, congelé : on l'emploie à la place d'un cube",
+     "gardeFrigo": 4,
+     "congelo": true,
+     "horsTable": false
+    }
+   ],
+   "lotEntier": true,
+   "calibreMax": null,
+   "vaisselle": {
+    "id": "cocotte-7.5l",
+    "label": "cocotte 7,5 L",
+    "facteurMax": 2.0
    },
    "gainChainage": 0,
    "cuisinable": true
@@ -83353,6 +83581,176 @@
    "cuisinable": true
   },
   {
+   "id": "pate-feuilletee-maison",
+   "titre": "Pâte feuilletée maison",
+   "minutes": 200,
+   "minutesSurPlace": 200,
+   "avanceMin": 155,
+   "anticipations": [],
+   "portions": 8,
+   "source": null,
+   "apports": {
+    "proteine": "aucune",
+    "feculent": "farine",
+    "legumes": [],
+    "profil": "four",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "farine-complete",
+     "ref": "farine-complete",
+     "nom": "farine blanche ou semi-complète",
+     "qty": 300,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "beurre",
+     "ref": "beurre",
+     "nom": "beurre bien froid",
+     "qty": 250,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "gros-sel",
+     "ref": "gros-sel",
+     "nom": "sel",
+     "qty": 1,
+     "unit": "pincée",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "eau",
+     "ref": "eau",
+     "nom": "eau glacée",
+     "qty": 15,
+     "unit": "cl",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    }
+   ],
+   "role": "base",
+   "format": null,
+   "avec": [],
+   "steps": [
+    {
+     "id": "detrempe",
+     "action": "Mélanger la farine, le sel et l'eau glacée en une détrempe souple, sans la pétrir ; la former en carré et la laisser reposer au frais",
+     "minutes": 10,
+     "needs": [],
+     "surveille": true,
+     "astuce": null,
+     "uses": [
+      "farine-complete",
+      "gros-sel",
+      "eau"
+     ],
+     "enParallele": null,
+     "attente": 30,
+     "attenteRaison": "30 minutes de repos au frais",
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "beurrer",
+     "action": "Aplatir le beurre en carré entre deux feuilles de papier, l'enfermer dans la détrempe étalée, comme une enveloppe",
+     "minutes": 10,
+     "needs": [],
+     "surveille": true,
+     "astuce": null,
+     "uses": [
+      "beurre"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "tours",
+     "action": "Étaler en rectangle, plier en trois, tourner d'un quart, étaler et plier encore : un double tour, puis 30 minutes au frais",
+     "minutes": 5,
+     "needs": [],
+     "surveille": true,
+     "astuce": "Si le beurre ramollit ou perce la pâte, retour au frais avant de continuer.",
+     "uses": [],
+     "enParallele": null,
+     "attente": 30,
+     "attenteRaison": "30 minutes au frais",
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "encore",
+     "action": "Refaire deux fois un double tour avec 30 minutes de frais entre chacun, puis filmer les deux abaisses",
+     "minutes": 10,
+     "needs": [],
+     "surveille": true,
+     "astuce": null,
+     "uses": [],
+     "enParallele": null,
+     "attente": 60,
+     "attenteRaison": "deux repos de 30 minutes entre les doubles tours",
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 35,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner",
+    "diner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [
+    {
+     "type": "pate-feuilletee-maison",
+     "kind": "base",
+     "qty": {
+      "amount": 2.0,
+      "unit": "pièce"
+     },
+     "band": "3-repas",
+     "espace": "congelo",
+     "note": "deux abaisses, filmées ; au congélateur jusqu'à trois mois",
+     "gardeFrigo": 3,
+     "congelo": true,
+     "horsTable": false
+    }
+   ],
+   "lotEntier": true,
+   "calibreMax": null,
+   "vaisselle": null,
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
    "id": "pate-lentilles-noisette",
    "titre": "Pâté de lentilles à la noisette grillée",
    "minutes": 12,
@@ -130857,7 +131255,17 @@
    "prerequis": [],
    "cout": null,
    "acte": "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes",
-   "acquis": false
+   "acquis": false,
+   "remplace": {
+    "ingredient": "pate-feuilletee",
+    "base": "pate-feuilletee-maison",
+    "pour": {
+     "pièce": {
+      "amount": 1,
+      "unit": "pièce"
+     }
+    }
+   }
   },
   {
    "id": "bouillon-maison",
@@ -130868,7 +131276,21 @@
    "prerequis": [],
    "cout": null,
    "acte": "tirer un bouillon clair de parures et d'os, dégraissé, congelé en portions",
-   "acquis": false
+   "acquis": false,
+   "remplace": {
+    "ingredient": "bouillon-legumes",
+    "base": "bouillon-legumes-maison",
+    "pour": {
+     "pièce": {
+      "amount": 50,
+      "unit": "cl"
+     },
+     "l": {
+      "amount": 100,
+      "unit": "cl"
+     }
+    }
+   }
   }
  ],
  "chaines": {

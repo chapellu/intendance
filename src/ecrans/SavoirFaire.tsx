@@ -45,25 +45,26 @@ export function SavoirFaire() {
 
 function Ligne({ l, jeu }: { l: LignePasEncore; jeu: Jeu }) {
   const detail = [l.genre, l.ouvre, l.cout].filter(Boolean).join(" · ");
+  // Une recette, un lien vers sa fiche. Une fenêtre sans aucun créneau n'a pas de
+  // fiche à ouvrir : la recette ne s'y affiche pas plutôt que de s'y lire sans lien.
+  const liens = (rs: { id: string; titre: string }[]) =>
+    rs.map((r) => {
+      const creneau = creneauDeLaFiche(jeu, r.id);
+      return creneau ? (
+        <LienBouton key={r.id} variante="discret" href={chemin({ ecran: "cuisiner", creneau, plat: r.id })}>
+          {r.titre}
+        </LienBouton>
+      ) : null;
+    });
   return (
     <Depliant titre={l.titre} detail={detail}>
       <Pile espace="s">
         {l.dAbord ? <Note>{l.dAbord}</Note> : null}
         {l.acte ? <Note>On sait le faire quand on sait : {l.acte}.</Note> : null}
         {l.recettes.length ? (
-          <Section titre="Recettes ouvertes">
-            {l.recettes.map((r) => {
-              // Une fenêtre sans aucun créneau n'a pas de fiche à ouvrir : la
-              // recette ne s'y affiche pas plutôt que de s'y lire sans lien.
-              const creneau = creneauDeLaFiche(jeu, r.id);
-              return creneau ? (
-                <LienBouton key={r.id} variante="discret" href={chemin({ ecran: "cuisiner", creneau, plat: r.id })}>
-                  {r.titre}
-                </LienBouton>
-              ) : null;
-            })}
-          </Section>
+          <Section titre="Recettes ouvertes">{liens(l.recettes)}</Section>
         ) : null}
+        {l.ameliore.length ? <Section titre="Recettes rendues meilleures">{liens(l.ameliore)}</Section> : null}
         {l.conservations.length ? <Note>Conservations : {l.conservations.join(", ")}.</Note> : null}
       </Pile>
     </Depliant>

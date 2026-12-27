@@ -925,7 +925,7 @@ def main() -> int:
         # Les nœuds de savoir-faire : un prérequis ou une capacité inconnus, un
         # cycle, ou une méthode de conservation qui renvoie à un nœud absent.
         err, warn = nd.verifier(nd.charger(), nd.vocabulaire(rules, foyer, rc.load(HERE / "conservation.yaml")),
-                                rc.load(HERE / "conservation.yaml"))
+                                rc.load(HERE / "conservation.yaml"), cat, rayons.get("aliases"))
         n_err += len(err); n_warn += len(warn)
         if err or warn:
             print("\nnoeuds.yaml")

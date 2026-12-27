@@ -32,7 +32,7 @@ test("le répertoire mène à ce qu'on sait faire : ce qu'on a, puis ce qui manq
 
   const ligne = page.locator(".k-depliant").first();
   await expect(ligne).toContainText(/un outil|un savoir-faire/);
-  await expect(ligne).toContainText(/ouvre|garde/);
+  await expect(ligne).toContainText(/ouvre|garde|rend meilleure/);
   await ligne.getByRole("button").click();
   await expect(ligne.locator(".k-depliant-corps")).toBeVisible();
   await rienQuiSeCompte(page);
@@ -83,4 +83,19 @@ test.describe("un outil qu'on n'a pas encore", () => {
     await ouvrir(page);
     await rienQuiSeCompte(page);
   });
+});
+
+test("un savoir-faire qui améliore le dit, et sans lui la fiche ne propose rien de plus", async ({ page }) => {
+  await ouvrir(page);
+  const ligne = page.locator(".k-depliant", { hasText: "Bouillon maison" });
+  await expect(ligne).toContainText(/rend meilleures \d+ recettes/);
+  await ligne.getByRole("button").click();
+  const recette = ligne.locator(".k-depliant-corps").getByRole("link").first();
+  const titre = (await recette.innerText()).trim();
+  await recette.click();
+  await expect(page.locator(".co-fiche-tete .t")).toHaveText(titre, { timeout: 30_000 });
+  // Le savoir-faire n'est pas acquis : la fiche est celle d'avant.
+  await expect(page.locator(".co-ing")).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: /d’où/ })).toHaveCount(0);
+  await expect(page.getByText("fait maison")).toHaveCount(0);
 });

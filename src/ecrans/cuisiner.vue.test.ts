@@ -828,10 +828,12 @@ describe("la quantité de chaque étape — T113", () => {
   // petit-déjeuner, le goûter et le midi sans reste disent ce que le foyer
   // mange, ce ne sont pas des plats inventés, et ils ne se proposent pas
   // (`estUneRation`). C'est le compte des plats qui doit baisser.
+  // 34 depuis les deux bases des savoir-faire (bouillon et pâte feuilletée
+  // maison) : rédigées pour ce dépôt, sans reprendre le texte d'un ouvrage.
   test("tous les plats du foyer disent ce que prend chaque étape", () => {
     const sansSource = catalogue.plats.filter((p) => p.source === null);
     const foyer = sansSource.filter((p) => !estUneRation(catalogue, p.id));
-    expect(foyer).toHaveLength(32);
+    expect(foyer).toHaveLength(34);
     expect(sansSource.length - foyer.length).toBe(3);
     for (const p of sansSource) for (const e of p.steps) expect(e.uses, `${p.id} ${e.id}`).not.toBeNull();
   });

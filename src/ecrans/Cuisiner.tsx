@@ -14,7 +14,7 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCuisine`).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { cleDuCreneau, indexDuCreneau } from "../db";
+import { cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
@@ -55,12 +55,14 @@ import {
   miseEnPlace,
   minuteursAilleurs,
   ligneAvecRemplacant,
+  maisonDeLaLigne,
   montrerMiseEnPlace,
   outilDe,
   phraseAussi,
   phraseDuRole,
   pourLire,
   provenanceIngredient,
+  type Provenance,
   resteCourt,
   quantitesDeLEtape,
   sansRecette,
@@ -181,6 +183,7 @@ function Fiche({
   // c'est la sortie qui le range.
   const midi = (i >= 0 && !lecture ? jeu.midi?.[i] : null) ?? 0;
   const pSoir = platDuSoir(p, midi);
+  const maisonFaite = new Set(i >= 0 && !lecture ? calc.maison.filter((m) => m.creneau === i).map((m) => m.ingredient) : []);
 
   /**
    * Terminer une recette JOURNALISE la cuisson — T26.
@@ -222,7 +225,11 @@ function Fiche({
       horsCreneau,
       jour: horsCreneau ? aujourdhui : creneau.jour,
       repas: creneau.repas,
-      plat: pSoir,
+      // Une ligne faite maison n'a pas touché au placard : le cube qui n'a pas servi
+      // ne descend pas du stock.
+      plat: maisonFaite.size
+        ? { ...pSoir, ingredients: pSoir.ingredients.filter((x) => !maisonFaite.has(jeu.catalogue.rayons.aliases[x.id] ?? x.id)) }
+        : pSoir,
       parts,
       midi,
       rangement,
@@ -327,6 +334,7 @@ function Fiche({
         parts={parts}
         f={f}
         jeu={jeu}
+        calc={calc}
         choix={choix}
         choisir={choisir}
         geste={
@@ -361,6 +369,7 @@ function Fiche({
         parts={parts}
         f={f}
         jeu={jeu}
+        calc={calc}
         choix={choix}
         choisir={choisir}
         geste={
@@ -384,7 +393,7 @@ function Fiche({
     return (
       <>
         {tete}
-        <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} />
+        <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} calc={calc} />
         <Pied>
           <Bouton large onClick={() => setIngr(false)}>
             Revenir à l’étape {etape + 1}
@@ -459,10 +468,12 @@ function Preparer({
   parts,
   f,
   jeu,
+  calc,
   choix,
   choisir,
   geste,
 }: {
+  calc: Calcul;
   /** « Revenir » quand on est allé voir ; « Sortir » quand on cuisine. */
   retour: "Revenir" | "Sortir";
   /** Le créneau de la fiche — pour ce que la carte de 15 h disait là. */
@@ -491,7 +502,7 @@ function Preparer({
           <span>{muet.long}</span>
         </div>
       ) : null}
-      <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir}>
+      <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} calc={calc}>
         {m.rien ? null : (
           <div className="co-mep">
             <Section titre="Pour ranger à la fin">
@@ -833,8 +844,11 @@ function Ingredients({
   tient,
   choix = {},
   choisir,
+  calc,
   children,
 }: {
+  /** Le calcul de la semaine : d'où sort la base d'une ligne faite maison. */
+  calc?: Calcul;
   /** T167 — la farine prise, par `ref`, et le geste qui la change. */
   choix?: Readonly<Record<string, string>>;
   choisir?: (ref: string, id: string) => void;
@@ -922,7 +936,13 @@ function Ingredients({
       )}
       <div className="co-ing">
         {p.ingredients.map((x) => {
-          const prov = provenanceIngredient(jeu, x, { i, plat: p.id }, enStock, choix[x.ref]);
+          const maison = maisonDeLaLigne(jeu, i, p, x, f);
+          const faite = maison?.choisi ? calc?.maison.find((m) => m.creneau === i && m.ingredient === maison.id) : undefined;
+          // UNE LIGNE FAITE MAISON N'EST PLUS À ACHETER NI À VÉRIFIER : la base la
+          // remplace, prise au stock ou à préparer. Les remplaçants ne s'y mêlent pas.
+          const prov: Provenance = faite
+            ? { label: faite.depuis === "stock" ? "fait maison · du stock" : "fait maison · à préparer", acheter: false }
+            : provenanceIngredient(jeu, x, { i, plat: p.id }, enStock, choix[x.ref]);
           const pris = prov.avec?.id ?? x.id;
           // La quantité DU REMPLAÇANT : 3 c. à s. de miel pour 2 de sirop ; et
           // T198, en grammes quand la pièce sort d'un sachet surgelé.
@@ -945,7 +965,7 @@ function Ingredients({
                 )
               : [];
           const complete = parts.length > 1;
-          const court = prov.acheter || complete
+          const court = prov.acheter || complete || faite
             ? null
             : resteCourt(placard?.parIngredient.get(jeu.catalogue.rayons.aliases[pris] ?? pris), {
                 qty: xq.qty * f,
@@ -977,6 +997,23 @@ function Ingredients({
                       </button>
                     ))}
                   </span>
+                ) : null}
+                {/* « FAIT MAISON », D'UN DOIGT, à côté de la ligne achetée : un
+                    savoir-faire acquis l'a rendu possible, et le choix se range
+                    sur ce repas. Muet sans lui. */}
+                {maison ? (
+                  <Choix
+                    nom={`${x.nom} : d’où`}
+                    valeur={maison.choisi ? "maison" : "achete"}
+                    choix={[
+                      { valeur: "achete", nom: "acheté" },
+                      { valeur: "maison", nom: "fait maison" },
+                    ]}
+                    onChange={(v) => void faireMaison(base, jeu, i, maison.id, v === "maison")}
+                  />
+                ) : null}
+                {faite && maison ? (
+                  <span className="co-complete">{`${maison.base} : ${fmt(maison.quantite.amount)} ${maison.quantite.unit}`}</span>
                 ) : null}
                 {complete ? (
                   <span className="co-complete">

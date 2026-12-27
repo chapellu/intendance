@@ -8,7 +8,7 @@ import { creerJeu, type Jeu } from "../model/jeu";
 import type { Catalogue, Noeud } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { creneauDeLecture } from "./repertoire.vue";
-import { creneauDeLaFiche, genreEnClair, phraseCout, phraseOuvre, vueSavoirFaire } from "./savoirFaire.vue";
+import { creneauDeLaFiche, genreEnClair, phraseAmeliore, phraseCout, phraseOuvre, poidsDuPas, vueSavoirFaire } from "./savoirFaire.vue";
 
 const noeud = (o: Partial<Noeud> & { id: string }): Noeud => ({
   titre: o.id,
@@ -135,5 +135,56 @@ describe("chaque recette ouverte mène à sa fiche", () => {
     jeu.creneaux = [];
     jeu.choix = [];
     expect(creneauDeLaFiche(jeu, plat.id)).toBeNull();
+  });
+});
+
+describe("ce qu'un savoir-faire améliore", () => {
+  const remplace = { ingredient: "cube", base: "bouillon", pour: { pièce: { amount: 50, unit: "cl" } } };
+  const platAvec = (id: string, ingredient: string) => ({
+    id, titre: `Plat ${id}`, steps: [{ needs: [] }], ingredients: [{ id: ingredient }],
+  });
+  const cat = (noeuds: Noeud[], plats: unknown[]): Catalogue =>
+    ({ noeuds, plats, conservation: [], chaines: {}, capacitesNatives: [], rayons: { aliases: {} }, foyer: { outils: {} } }) as unknown as Catalogue;
+
+  test("la phrase s'accorde", () => {
+    expect(phraseAmeliore(1)).toBe("rend meilleure 1 recette");
+    expect(phraseAmeliore(7)).toBe("rend meilleures 7 recettes");
+    expect(phraseOuvre(2, [], 7)).toBe("ouvre 2 recettes, rend meilleures 7 recettes");
+    expect(phraseOuvre(0, [], 3)).toBe("rend meilleures 3 recettes");
+  });
+
+  test("une recette améliorée pèse moins qu'une recette ouverte", () => {
+    expect(poidsDuPas(1, 0, 0)).toBeGreaterThan(poidsDuPas(0, 0, 3));
+    expect(poidsDuPas(0, 0, 4)).toBe(poidsDuPas(1, 0, 0));
+  });
+
+  const sf = noeud({ id: "sf", titre: "Bouillon", genre: "savoir-faire", capacites: [], remplace });
+  const plats = [
+    ...["a", "b", "c", "d", "e", "f", "g"].map((x) => platAvec(`p${x}`, "cube")),
+    platAvec("autre", "sel"),
+    { ...plat("ouvert", ["gaufrier"]), ingredients: [] },
+  ];
+
+  test("il figure dans « Pas encore » en disant ce qu'il améliore, sans rien ouvrir", () => {
+    const vue = vueSavoirFaire(cat([sf], plats));
+    expect(vue.pasEncore).toHaveLength(1);
+    expect(vue.pasEncore[0]).toMatchObject({ ouvre: "rend meilleures 7 recettes", recettes: [] });
+    expect(vue.pasEncore[0]!.ameliore).toHaveLength(7);
+  });
+
+  test("le prochain pas : une recette ouverte passe devant sept améliorées", () => {
+    const gaufrier = noeud({ id: "gaufrier", titre: "Gaufrier", capacites: ["gaufrier"] });
+    const vue = vueSavoirFaire(cat([sf, gaufrier], plats));
+    expect(vue.pasEncore.map((l) => l.id)).toEqual(["sf", "gaufrier"]);
+    const deux = [...plats, ...["ouvert2", "ouvert3"].map((id) => ({ ...plat(id, ["gaufrier"]), ingredients: [] }))];
+    expect(vueSavoirFaire(cat([sf, gaufrier], deux)).pasEncore.map((l) => l.id)).toEqual(["gaufrier", "sf"]);
+  });
+
+  test("acquis, il le dit aussi dans « On a » ; sans ingrédient remplacé, rien de plus", () => {
+    const vue = vueSavoirFaire(cat([{ ...sf, acquis: true }], plats));
+    expect(vue.acquis).toEqual(["Bouillon — rend meilleures 7 recettes"]);
+    expect(vue.pasEncore).toEqual([]);
+    const nu = noeud({ id: "nu", titre: "Nu", genre: "savoir-faire", capacites: [], acquis: true });
+    expect(vueSavoirFaire(cat([nu], plats)).acquis).toEqual(["Nu"]);
   });
 });
