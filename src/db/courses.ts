@@ -62,19 +62,34 @@ export async function rentrer(
   if (ligne) await entrerAuStock(base, [ligne]);
 }
 
+/** Ce qu'il faut pour défaire « Ranger au stock » : l'entrée au journal, et
+ *  les lignes telles qu'elles étaient dans le sac. */
+export interface Rangement {
+  evenement: number | null;
+  avant: EtatCourse[];
+  /** L'instant du geste : ce qui a bougé depuis ne se défait pas. */
+  maj: number;
+}
+
 /** Rentre d'un coup tout ce qui est coché : le geste de vider le sac. */
-export async function rentrerLesCoches(
-  base: Base,
-  panier?: Map<string, LignePanier>,
-): Promise<number> {
-  const coches = await base.courses.filter((e) => e.coche && !e.rentre).toArray();
-  const maj = Date.now();
-  await base.courses.bulkPut(coches.map((e) => ({ ...e, coche: false, rentre: true, maj })));
-  if (panier) {
-    const lignes = coches.map((e) => panier.get(e.cle)).filter((l): l is LignePanier => !!l);
-    if (lignes.length) await entrerAuStock(base, lignes);
-  }
-  return coches.length;
+export async function rentrerLesCoches(base: Base, panier?: Map<string, LignePanier>): Promise<Rangement> {
+  return base.transaction("rw", base.evenements, base.courses, async () => {
+    const avant = await base.courses.filter((e) => e.coche && !e.rentre).toArray();
+    const maj = Date.now();
+    await base.courses.bulkPut(avant.map((e) => ({ ...e, coche: false, rentre: true, maj })));
+    const lignes = avant.map((e) => panier?.get(e.cle)).filter((l): l is LignePanier => !!l);
+    return { avant, maj, evenement: lignes.length ? await entrerAuStock(base, lignes) : null };
+  });
+}
+
+/** Le retour en arrière de `rentrerLesCoches` : tout revient dans le sac, sauf
+ *  une ligne touchée depuis — le dernier doigt a raison. */
+export async function annulerRangement(base: Base, r: Rangement): Promise<void> {
+  await base.transaction("rw", base.evenements, base.courses, async () => {
+    if (r.evenement != null) await base.evenements.delete(r.evenement);
+    const ici = await base.courses.bulkGet(r.avant.map((e) => e.cle));
+    await base.courses.bulkPut(r.avant.filter((_, i) => ici[i]?.maj === r.maj));
+  });
 }
 
 /**
@@ -90,8 +105,8 @@ export async function rentrerLesCoches(
  * serait inventer un conditionnement que personne n'a vu — et le mode non
  * chiffré de T28 est fait exactement pour ce genre d'honnêteté.
  */
-async function entrerAuStock(base: Base, lignes: readonly LignePanier[]): Promise<void> {
-  await journaliserEntree(
+async function entrerAuStock(base: Base, lignes: readonly LignePanier[]): Promise<number> {
+  return journaliserEntree(
     base,
     lignes.map((l) => ({
       ingredient: l.id,
@@ -124,8 +139,22 @@ const EN_MASSE = new Set(["g", "ml"]);
  * rentré la semaine dernière rendrait invisible le même article cette semaine,
  * et la liste mentirait par omission, ce qui est la pire façon de mentir pour
  * une liste de courses.
+ *
+ * Rend ce qu'elle efface : `remettreCourses` le repose.
  */
-export const viderCourses = (base: Base): Promise<void> => base.courses.clear();
+export const viderCourses = (base: Base): Promise<EtatCourse[]> =>
+  base.transaction("rw", base.courses, async () => {
+    const avant = await base.courses.toArray();
+    await base.courses.clear();
+    return avant;
+  });
+
+export const remettreCourses = async (base: Base, avant: readonly EtatCourse[]): Promise<void> => {
+  await base.transaction("rw", base.courses, async () => {
+    const ici = await base.courses.bulkGet(avant.map((e) => e.cle));
+    await base.courses.bulkPut(avant.filter((_, i) => !ici[i]));
+  });
+};
 
 /**
  * « J'ai acheté ça » — l'entrée à la main, hors liste comme dans la liste.

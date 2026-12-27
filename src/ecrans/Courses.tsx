@@ -15,7 +15,16 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCourses`).
 
 import { useEffect, useMemo, useState } from "react";
-import { base, cocher, jourISO, rentrer, rentrerLesCoches, viderCourses } from "../db";
+import {
+  annulerRangement,
+  base,
+  cocher,
+  jourISO,
+  remettreCourses,
+  rentrer,
+  rentrerLesCoches,
+  viderCourses,
+} from "../db";
 import { redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { useClaude } from "../db/boite";
@@ -37,7 +46,24 @@ import {
 } from "./courses.vue";
 import { correspond, pluriel } from "./stock.vue";
 import { nomLisibleDe } from "../ui/noms";
-import { AjouterAuStock, type Ajout } from "../ui/Ajouter";
+import { AjouterAuStock } from "../ui/Ajouter";
+import {
+  Annulable,
+  BarreDAction,
+  Bouton,
+  Champ,
+  Depliant,
+  LienBouton,
+  Note,
+  Partage,
+  Pile,
+  Rangee,
+  Recherche,
+  Section,
+  Titre,
+  Vide,
+  type Fait,
+} from "../ui/kit";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import { ageDuReleve, phraseDeReference, referenceDe, type References } from "../model/references";
 import { phraseDIssue, poserCle, rafraichirReferences, useReferences, type Issue } from "../db/references";
@@ -67,8 +93,6 @@ function Contenu({
   // T138 — la photo du ticket vit ici, en mémoire, le temps de la revue.
   // T160 — ou la facture PDF du drive, au même titre.
   const [photo, setPhoto] = useState<File | null>(null);
-  const [importer, setImporter] = useState(false);
-  const [voirRanges, setVoirRanges] = useState(false);
   // CHERCHER DANS LA LISTE — demandé le 12/12 : au retour des courses, ranger
   // vingt articles voulait dire défiler vingt fois dans tous les rayons. La
   // frappe AMINCIT la liste, rayons gardés, sans rien réordonner ; elle passe
@@ -76,16 +100,19 @@ function Contenu({
   const [cherche, setCherche] = useState("");
   // UN SEUL « ANNULER » POUR L'ÉCRAN : ce qu'on vient d'acheter, de mettre
   // sur la liste ou d'en retirer. Deux toasts se poseraient au même endroit.
-  const [dernier, setDernier] = useState<Ajout | null>(null);
-  useEffect(() => {
-    if (!dernier) return;
-    const t = setTimeout(() => setDernier(null), 6000);
-    return () => clearTimeout(t);
-  }, [dernier]);
+  const [dernier, setDernier] = useState<Fait | null>(null);
   const aVerifier = useMemo(() => aVerifierParRaison(calc.aVerifier), [calc.aVerifier]);
   // T179 — LES RÉFÉRENCES DU MAGASIN, quand le téléphone en a une copie. Elles
   // annotent la ligne ; elles ne la font ni n'en retirent aucune.
-  const refs = useReferences()?.copie?.refs ?? null;
+  const references = useReferences();
+  const refs = references?.copie?.refs ?? null;
+  // À L'OUVERTURE DE L'ÉCRAN, pas du dépliant : les prix se rafraîchissent même
+  // si personne ne va voir les réglages.
+  const [issue, setIssue] = useState<Issue | null>(null);
+  const aUneCle = references?.aUneCle ?? false;
+  useEffect(() => {
+    if (aUneCle) void rafraichirReferences().then(setIssue);
+  }, [aUneCle]);
 
   // UN SEUL GESTE SUR LA LISTE : toucher = dans le sac. Le stock ne bouge qu'au
   // bouton « Ranger », en rentrant — il n'y a plus de mode à deviner. Toucher
@@ -109,7 +136,23 @@ function Contenu({
     setDernier({ texte: `${m.nom} retiré de la liste`, annuler: () => remettreALaListe(base, m.ingredient, m) });
   };
 
+  // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
+  // un pouce de trop faisait entrer tout le sac au stock, ou oubliait la liste.
+  const ranger = async () => {
+    const fait = await rentrerLesCoches(base, vue.panier);
+    const n = fait.avant.length;
+    setDernier({
+      texte: `${pluriel(n, "article")} rangé${n > 1 ? "s" : ""} au stock`,
+      annuler: () => annulerRangement(base, fait),
+    });
+  };
+  const remettreAZero = async () => {
+    const avant = await viderCourses(base);
+    setDernier({ texte: "Liste remise à zéro", annuler: () => remettreCourses(base, avant) });
+  };
+
   const restants = vue.articles.filter((a) => !a.rentre);
+  const aPrendre = restants.filter((a) => !a.coche);
   const ranges = vue.articles.filter((a) => a.rentre);
   const filtre = cherche.trim().length > 0;
   const garde = (a: Article) => correspond([a.ligne.nom, nomLisibleDe(a.ligne.id)], cherche);
@@ -136,176 +179,139 @@ function Contenu({
 
   return (
     <Corps plat>
-      <div className="st-tete">
-        <div className="co-h">Courses</div>
-      </div>
-      <div className="co-gestes">
-        <AjouterAuStock
-          catalogue={jeu.catalogue}
-          vers="liste"
-          aLaMain={ouvertes}
-          voulues={aLaMain}
-          libelle="+ À acheter"
-          className="btn btn-secondary"
-          onAjoute={setDernier}
-        />
-        <AjouterAuStock
-          catalogue={jeu.catalogue}
-          panier={vue.panier}
-          suggestions={suggestions}
-          libelle="+ J’ai acheté"
-          className="btn btn-secondary"
-          onAjoute={setDernier}
-        />
-      </div>
-      <div className="co-note" style={{ margin: "0 var(--space-1) var(--space-3)" }}>
-        {restants.length
-          ? `${pluriel(restants.length, "article")} à acheter${vue.coches ? ` · ${vue.coches} dans le sac` : ""}`
-          : "Rien à acheter."}
-      </div>
-
-      {restants.length + ranges.length > 0 ? (
-        <div className="co-chercher">
-          <input
-            type="search"
-            value={cherche}
-            onChange={(e) => setCherche(e.target.value)}
-            // Taper un deuxième nom remplace le premier : pas d'« Effacer »
-            // entre chaque article qu'on range.
-            onFocus={(e) => e.currentTarget.select()}
-            placeholder="Chercher dans la liste…"
-            aria-label="chercher un article de la liste"
+      <Pile>
+        <Titre>Courses</Titre>
+        <Partage>
+          {/* T215 — LES DEUX GESTES, et le verbe dit lequel : mettre sur la liste
+              ce qui manque, ou rentrer ce qui est déjà acheté. */}
+          <AjouterAuStock
+            catalogue={jeu.catalogue}
+            vers="liste"
+            aLaMain={ouvertes}
+            voulues={aLaMain}
+            libelle="+ À acheter"
+            variante="secondaire"
+            onAjoute={setDernier}
           />
-          {cherche ? (
-            <button className="btn btn-ghost" onClick={() => setCherche("")}>
-              Effacer
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {filtre && trouves + rangesVus.length === 0 ? (
-        <div className="co-vide" data-testid="courses-rien">
-          Rien de tel sur la liste. Il en faut ? « + À acheter ». Déjà acheté ? « + J’ai acheté ».
-        </div>
-      ) : null}
+          <AjouterAuStock
+            catalogue={jeu.catalogue}
+            panier={vue.panier}
+            suggestions={suggestions}
+            libelle="+ J’ai acheté"
+            variante="secondaire"
+            onAjoute={setDernier}
+          />
+        </Partage>
+        {/* CE QUI RESTE À PRENDRE, sans ce qui est déjà dans le sac : c'est le
+            compte qu'on lit en marchant, et celui que « Copier » emporte. */}
+        <Note>
+          {restants.length === 0
+            ? "Rien à acheter."
+            : aPrendre.length === 0
+              ? `Tout est pris · ${vue.coches} dans le sac`
+              : `${pluriel(aPrendre.length, "article")} à acheter${vue.coches ? ` · ${vue.coches} dans le sac` : ""}`}
+        </Note>
 
-      {restants.length === 0 && ranges.length === 0 ? (
-        <div className="co-vide">Les plats prévus tiennent avec ce qu’il y a déjà.</div>
-      ) : null}
-
-      {vue.rayons.map((r) => {
-        const arts = r.articles.filter((a) => !a.rentre && garde(a));
-        if (!arts.length) return null;
-        return (
-          <div key={r.nom} style={{ marginBottom: "var(--space-3)" }}>
-            <div className="co-kicker" style={{ marginBottom: "var(--space-1)" }}>
-              {r.nom}
-            </div>
-            {arts.map((a) => (
-              <Ligne
-                key={a.cle}
-                a={a}
-                refs={refs}
-                onClick={() => toucher(a)}
-                // Le ✕ seulement sur ce qui n'existe QUE par la main : sur une
-                // ligne que la semaine ou le plancher portent, il mentirait.
-                {...(a.aLaMain && a.ligne.n === 0 && !a.plancher ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
-              />
-            ))}
-          </div>
-        );
-      })}
-
-      {/* DEUX RAISONS DE NE PAS ACHETER : on en a sûrement (va voir combien),
-          ou c'est du fond de placard qu'on a toujours. */}
-      {!filtre && (aVerifier.stock.length || aVerifier.fond.length) ? (
-        <div className="co-vide" style={{ marginBottom: "var(--space-3)" }}>
-          {aVerifier.stock.length ? (
-            <>
-              <b>Vous en avez sûrement — jetez un œil</b>
-              <br />
-              {aVerifier.stock.join(" · ")}
-            </>
-          ) : null}
-          {aVerifier.stock.length && aVerifier.fond.length ? <div style={{ height: "var(--space-2)" }} /> : null}
-          {aVerifier.fond.length ? (
-            <>
-              <b>Normalement au placard</b>
-              <br />
-              {aVerifier.fond.join(" · ")}
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
-      {rangesVus.length ? (
-        <div style={{ marginBottom: "var(--space-3)" }}>
-          <button
-            className="btn btn-ghost"
-            aria-expanded={voirRanges || filtre}
-            onClick={() => setVoirRanges(!voirRanges)}
-          >
-            {voirRanges || filtre ? "▾" : "▸"} Déjà rangés ({rangesVus.length})
-          </button>
-          {voirRanges || filtre ? rangesVus.map((a) => <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />) : null}
-        </div>
-      ) : null}
-
-      {/* T199 — LE PANIER DU DRIVE, REMPLI PAR UN ASSISTANT. L'app ne parle pas
-          au magasin ; elle copie la liste sous une forme qu'on colle sans
-          retoucher : EAN du relevé, paquets, et ce qui s'achète ailleurs. */}
-      <CopierPourCarrefour articles={restants.filter((a) => !a.coche)} refs={refs} />
-
-      {/* T138 / T160 — le ticket photographié ou la facture du drive : l'autre
-          façon de vider le sac, pour les grosses courses. */}
-      <div style={{ marginTop: "var(--space-4)" }}>
-        <button className="btn btn-ghost" aria-expanded={importer} onClick={() => setImporter(!importer)}>
-          {importer ? "▾" : "▸"} Importer un ticket ou une facture drive
-        </button>
-        {importer ? (
-          <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
-            <BoutonScanner onImage={setPhoto} />
-            <BoutonFacture onFichier={setPhoto} />
+        {restants.length + ranges.length > 0 ? (
+          <Recherche
+            nom="chercher un article de la liste"
+            invite="Chercher dans la liste…"
+            valeur={cherche}
+            onChange={setCherche}
+          />
+        ) : null}
+        {filtre && trouves + rangesVus.length === 0 ? (
+          <div data-testid="courses-rien">
+            <Vide>Rien de tel sur la liste. Il en faut ? « + À acheter ». Déjà acheté ? « + J’ai acheté ».</Vide>
           </div>
         ) : null}
-      </div>
 
-      <ReferencesDuMagasin />
-      <LienClaude />
+        {restants.length === 0 && ranges.length === 0 ? (
+          <Vide>Les plats prévus tiennent avec ce qu’il y a déjà.</Vide>
+        ) : null}
 
-      {vue.orphelins > 0 || vue.coches + vue.rentres > 0 ? (
-        <div className="co-note" style={{ marginTop: "var(--space-3)" }}>
-          <button
-            className="btn btn-ghost st-petit"
-            onClick={() => void viderCourses(base)}
-          >
-            Remettre la liste à zéro
-          </button>
-        </div>
-      ) : null}
+        {vue.rayons.map((r) => {
+          const arts = r.articles.filter((a) => !a.rentre && garde(a));
+          if (!arts.length) return null;
+          return (
+            <Section key={r.nom} titre={r.nom}>
+              <div>
+                {arts.map((a) => (
+                  <Ligne
+                    key={a.cle}
+                    a={a}
+                    refs={refs}
+                    onClick={() => toucher(a)}
+                    // Seule une ligne que RIEN d'autre ne demande se retire : le ✕
+                    // d'un article dû à un plat ferait croire que le plat s'en passe.
+                    {...(a.aLaMain && a.ligne.n === 0 && !a.plancher ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
+                  />
+                ))}
+              </div>
+            </Section>
+          );
+        })}
 
-      {dernier ? (
-        <div className="aj-toast" role="status">
-          <span>{dernier.texte}</span>
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              void dernier.annuler();
-              setDernier(null);
-            }}
-          >
-            Annuler
-          </button>
-        </div>
-      ) : null}
+        {rangesVus.length ? (
+          <Depliant discret titre={`Déjà rangés (${rangesVus.length})`} force={filtre}>
+            {rangesVus.map((a) => (
+              <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />
+            ))}
+          </Depliant>
+        ) : null}
+
+        {/* DEUX RAISONS DE NE PAS ACHETER : on en a sûrement (va voir combien),
+            ou c'est du fond de placard qu'on a toujours. */}
+        {!filtre && aVerifier.stock.length ? (
+          <Section titre="Vous en avez sûrement — jetez un œil">
+            <Note>{aVerifier.stock.join(" · ")}</Note>
+          </Section>
+        ) : null}
+        {!filtre && aVerifier.fond.length ? (
+          <Section titre="Normalement au placard">
+            <Note>{aVerifier.fond.join(" · ")}</Note>
+          </Section>
+        ) : null}
+
+        {/* T199 — LE PANIER DU DRIVE, REMPLI PAR UN ASSISTANT. L'app ne parle pas
+            au magasin ; elle copie la liste sous une forme qu'on colle sans
+            retoucher : EAN du relevé, paquets, et ce qui s'achète ailleurs.
+            Il reste à vue : c'est le geste des grosses courses. */}
+        <CopierPourCarrefour articles={aPrendre} refs={refs} />
+
+        {/* T220 — LE RESTE DERRIÈRE UNE SEULE LIGNE. Le ticket, la clé du magasin,
+            Claude et la remise à zéro servent une fois par course au plus ;
+            quatre lignes pareilles, sous la liste, se lisaient comme quatre
+            choses à faire. */}
+        <Depliant discret titre="Ticket, magasin et réglages">
+          <Pile espace="l">
+            {/* T138 / T160 — le ticket photographié ou la facture du drive :
+                l'autre façon de vider le sac, pour les grosses courses. */}
+            <Section titre="Importer un ticket ou une facture">
+              <BoutonScanner onImage={setPhoto} />
+              <BoutonFacture onFichier={setPhoto} />
+            </Section>
+            <ReferencesDuMagasin issue={issue} setIssue={setIssue} />
+            <LienClaude />
+            {vue.orphelins > 0 || vue.coches + vue.rentres > 0 ? (
+              <Section titre="Nouvelle liste">
+                <Note>Oublie ce qui est coché ou rangé. Le stock ne bouge pas.</Note>
+                <Bouton onClick={() => void remettreAZero()}>Remettre la liste à zéro</Bouton>
+              </Section>
+            ) : null}
+          </Pile>
+        </Depliant>
+      </Pile>
+
+      <Annulable fait={dernier} onFini={() => setDernier(null)} />
 
       {/* LE GESTE DE VIDER LE SAC, toujours au même endroit, sous le pouce. */}
       {vue.coches > 0 ? (
-        <div className="cs-barre">
-          <button className="btn btn-primary btn-block" onClick={() => void rentrerLesCoches(base, vue.panier)}>
+        <BarreDAction>
+          <Bouton variante="primaire" large onClick={() => void ranger()}>
             Ranger au stock — {pluriel(vue.coches, "article")}
-          </button>
-        </div>
+          </Bouton>
+        </BarreDAction>
       ) : null}
     </Corps>
   );
@@ -356,66 +362,60 @@ function PhraseDeReference({ refs, id }: { refs: References; id: string }) {
  * fois. À l'ouverture de l'écran, la copie se rafraîchit d'elle-même si une
  * clé est là ; sans réseau, l'ancienne reste.
  */
-function ReferencesDuMagasin() {
+function ReferencesDuMagasin({
+  issue,
+  setIssue,
+}: {
+  issue: Issue | null;
+  setIssue: (i: Issue) => void;
+}) {
   const etat = useReferences();
-  const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState("");
-  const [issue, setIssue] = useState<Issue | null>(null);
   const aUneCle = etat?.aUneCle ?? false;
-  useEffect(() => {
-    if (aUneCle) void rafraichirReferences().then(setIssue);
-  }, [aUneCle]);
   if (!etat) return null;
   const copie = etat.copie;
   const aujourdhui = jourISO(new Date());
   const age = copie ? ageDuReleve(copie.refs, aujourdhui) : null;
   return (
-    <div style={{ marginTop: "var(--space-4)" }}>
-      <button className="btn btn-ghost" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
-        {ouvert ? "▾" : "▸"} Références du magasin
-        {copie ? ` · relevées ${age === 0 ? "aujourd’hui" : `il y a ${pluriel(age ?? 0, "jour")}`}` : ""}
-      </button>
-      {ouvert ? (
-        <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
-          <div className="co-note">
-            {copie
-              ? `${pluriel(Object.keys(copie.refs.articles).length, "référence")} sur ce téléphone.`
-              : "Aucune référence sur ce téléphone."}
-            {issue ? ` ${phraseDIssue(issue)}` : ""}
-          </div>
-          <form
-            style={{ display: "flex", gap: "var(--space-2)" }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void poserCle(saisie)
-                .then(() => rafraichirReferences())
-                .then((i) => {
-                  setIssue(i);
-                  setSaisie("");
-                });
-            }}
-          >
-            <input
-              type="password"
-              autoComplete="off"
-              aria-label="Clé du magasin"
-              placeholder={aUneCle ? "Remplacer la clé" : "Coller la clé"}
-              value={saisie}
-              onChange={(e) => setSaisie(e.target.value)}
-              style={{ flex: 1 }}
-            />
-            <button className="btn btn-secondary" type="submit" disabled={!saisie.trim()}>
-              Enregistrer
-            </button>
-          </form>
-          {aUneCle ? (
-            <button className="btn btn-ghost st-petit" onClick={() => void rafraichirReferences().then(setIssue)}>
-              Actualiser
-            </button>
-          ) : null}
-        </div>
+    <Section titre="Références du magasin">
+      <Note>
+        {copie
+          ? `${pluriel(Object.keys(copie.refs.articles).length, "référence")} sur ce téléphone, relevées ${age === 0 ? "aujourd’hui" : `il y a ${pluriel(age ?? 0, "jour")}`}.`
+          : "Aucune référence sur ce téléphone."}
+        {issue ? ` ${phraseDIssue(issue)}` : ""}
+      </Note>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void poserCle(saisie)
+            .then(() => rafraichirReferences())
+            .then((i) => {
+              setIssue(i);
+              setSaisie("");
+            });
+        }}
+      >
+        <Rangee>
+          <Champ
+            secret
+            nom="Clé du magasin"
+            invite={aUneCle ? "Remplacer la clé" : "Coller la clé"}
+            valeur={saisie}
+            onChange={setSaisie}
+          />
+          <Bouton envoie inactif={!saisie.trim()}>
+            Enregistrer
+          </Bouton>
+        </Rangee>
+      </form>
+      {aUneCle ? (
+        <Rangee>
+          <Bouton variante="discret" onClick={() => void rafraichirReferences().then(setIssue)}>
+            Actualiser
+          </Bouton>
+        </Rangee>
       ) : null}
-    </div>
+    </Section>
   );
 }
 
@@ -442,30 +442,32 @@ function CopierPourCarrefour({ articles, refs }: { articles: Article[]; refs: Re
     }
   };
   return (
-    <div style={{ marginTop: "var(--space-4)" }}>
-      <button className="btn btn-secondary btn-block" onClick={() => void copier()}>
+    <Pile espace="s">
+      <Bouton large onClick={() => void copier()}>
         Copier pour Carrefour — {pluriel(articles.length, "article")}
-      </button>
+      </Bouton>
       {etat === "copie" ? (
-        <div className="co-note" role="status" style={{ marginTop: "var(--space-1)" }}>
-          Copié. Colle-le à Claude pour remplir le panier
-          {refs ? "" : " — sans relevé de références, il cherchera chaque article"}.
+        <div role="status">
+          <Note>
+            Copié. Colle-le à Claude pour remplir le panier
+            {refs ? "" : " — sans relevé de références, il cherchera chaque article"}.
+          </Note>
         </div>
       ) : null}
       {etat === "echec" ? (
-        <div style={{ marginTop: "var(--space-1)" }}>
-          <div className="co-note">La copie a été refusée : sélectionne le texte ci-dessous.</div>
+        <>
+          <Note>La copie a été refusée : sélectionne le texte ci-dessous.</Note>
           <textarea
+            className="k-champ"
             aria-label="liste pour Carrefour"
             readOnly
             rows={8}
             value={texte}
             onFocus={(e) => e.currentTarget.select()}
-            style={{ width: "100%", fontSize: "0.8em" }}
           />
-        </div>
+        </>
       ) : null}
-    </div>
+    </Pile>
   );
 }
 
@@ -475,10 +477,10 @@ function LienClaude() {
   if (!etat) return null;
   const n = etat.enAttente.length;
   return (
-    <div style={{ marginTop: "var(--space-2)" }}>
-      <a className="btn btn-ghost" href={chemin({ ecran: "claude" })}>
-        ▸ Claude{etat.actif ? (n ? ` · ${n} proposition${n > 1 ? "s" : ""}` : " · allumé") : ""}
-      </a>
-    </div>
+    <Section titre="Claude">
+      <LienBouton href={chemin({ ecran: "claude" })}>
+        {etat.actif ? (n ? `${pluriel(n, "proposition")} à relire` : "Allumé — voir") : "Dicter la liste à Claude"}
+      </LienBouton>
+    </Section>
   );
 }

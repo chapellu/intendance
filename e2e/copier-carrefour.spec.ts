@@ -27,7 +27,7 @@ test("la liste se copie pour le drive, et un article dans le sac n'y est plus", 
   await poserUnPlat(page);
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
-  await page.getByRole("button", { name: /Références du magasin/ }).click();
+  await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await page.getByLabel("Clé du magasin").fill("une-cle");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.locator("button.co-art .co-ref").first()).toBeVisible();

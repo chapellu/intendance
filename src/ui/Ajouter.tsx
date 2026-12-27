@@ -19,7 +19,7 @@ import { placesDuReleve } from "../model/journal";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
-import { Feuille as FeuilleDuKit } from "./kit";
+import { Annulable, Bouton, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
 import { nomLisible, pourChercher } from "./noms";
 
 export interface Suggestion {
@@ -28,12 +28,9 @@ export interface Suggestion {
   unites?: number;
 }
 
-export interface Ajout {
-  texte: string;
-  /** Défaire exactement ce qui vient d'être fait — l'entrée au stock, ou la
-   *  ligne de liste (remise telle qu'elle était). */
-  annuler: () => Promise<void>;
-}
+/** Défaire exactement ce qui vient d'être fait — l'entrée au stock, ou la ligne
+ *  de liste (remise telle qu'elle était). */
+export type Ajout = Fait;
 
 export function AjouterAuStock({
   catalogue,
@@ -44,7 +41,7 @@ export function AjouterAuStock({
   nomDepart,
   onFerme,
   libelle = "+ Ajouter",
-  className = "btn btn-primary",
+  variante = "primaire",
   vers = "stock",
   aLaMain = [],
   voulues = [],
@@ -62,7 +59,7 @@ export function AjouterAuStock({
   nomDepart?: string | undefined;
   onFerme?: () => void;
   libelle?: string;
-  className?: string;
+  variante?: VarianteBouton;
   /** T215 — où va ce qu'on ajoute : au stock (c'est rangé), ou sur la liste. */
   vers?: "stock" | "liste";
   /** Les lignes à la main encore à acheter : « Déjà sur la liste : 2 ». */
@@ -81,12 +78,6 @@ export function AjouterAuStock({
     if (ouvrirSur) setOuvert(true);
   }, [ouvrirSur]);
 
-  useEffect(() => {
-    if (!dernier) return;
-    const t = setTimeout(() => setDernier(null), 6000);
-    return () => clearTimeout(t);
-  }, [dernier]);
-
   const fermer = () => {
     setOuvert(false);
     onFerme?.();
@@ -95,9 +86,9 @@ export function AjouterAuStock({
   return (
     <>
       {ouvrirSur === undefined ? (
-        <button className={className} onClick={() => setOuvert(true)}>
+        <Bouton variante={variante} onClick={() => setOuvert(true)}>
           {libelle}
-        </button>
+        </Bouton>
       ) : null}
       {ouvert ? (
         <Feuille
@@ -118,20 +109,7 @@ export function AjouterAuStock({
           }}
         />
       ) : null}
-      {dernier ? (
-        <div className="aj-toast" role="status">
-          <span>{dernier.texte}</span>
-          <button
-            className="btn btn-ghost"
-            onClick={() => {
-              void dernier.annuler();
-              setDernier(null);
-            }}
-          >
-            Annuler
-          </button>
-        </div>
-      ) : null}
+      <Annulable fait={dernier} onFini={() => setDernier(null)} />
     </>
   );
 }

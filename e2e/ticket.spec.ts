@@ -49,7 +49,7 @@ async function scanner(page: Page, lignes: string[]) {
   await attendreLApp(page);
   const photo = await photoDuTicket(page, lignes);
   // Ticket et facture sont repliés sous « Importer » depuis T163.
-  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: /Importer un ticket/ }).click();
+  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await page.getByTestId("ticket-photo").setInputFiles({ name: "ticket.png", mimeType: "image/png", buffer: photo });
   await expect(page.getByTestId("ticket-revue")).toBeVisible({ timeout: 90_000 });
 }
@@ -75,7 +75,7 @@ test("un ticket photographié arrive à la revue, puis rentre au stock", async (
   await page.getByRole("button", { name: "Retour à la liste" }).dispatchEvent("click");
   const photo = await photoDuTicket(page, [...CORPS, `${avantHier()} 16:28`]);
   // Ticket et facture sont repliés sous « Importer » depuis T163.
-  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: /Importer un ticket/ }).click();
+  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await page.getByTestId("ticket-photo").setInputFiles({ name: "ticket.png", mimeType: "image/png", buffer: photo });
   await expect(page.getByTestId("ticket-revue")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId("ticket-rangee").filter({ hasText: "POIREAU VRAC" })).toContainText("reconnu");
@@ -125,7 +125,7 @@ test("un EXIF qui ment (orientation=6 sur une photo droite) n'empêche pas la le
   await attendreLApp(page);
   const photo = await jpegQuiMent(page, [...CORPS, `${avantHier()} 16:28`]);
   // Ticket et facture sont repliés sous « Importer » depuis T163.
-  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: /Importer un ticket/ }).click();
+  if (!(await page.getByTestId("ticket-photo").count())) await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
   await page.getByTestId("ticket-photo").setInputFiles({ name: "ticket.jpg", mimeType: "image/jpeg", buffer: photo });
   await expect(page.getByTestId("ticket-revue")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId("ticket-rangee")).toHaveCount(2);

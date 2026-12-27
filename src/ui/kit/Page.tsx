@@ -29,5 +29,8 @@ export const Pile = ({ espace = "m", children }: { espace?: "s" | "m" | "l"; chi
   </div>
 );
 
+/** Deux gestes de même poids, à parts égales. */
+export const Partage = ({ children }: { children: ReactNode }) => <div className="k-partage">{children}</div>;
+
 /** Des gestes côte à côte, qui passent à la ligne plutôt que de se serrer. */
 export const Rangee = ({ children }: { children: ReactNode }) => <div className="k-rangee">{children}</div>;
