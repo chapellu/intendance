@@ -28,6 +28,7 @@ import chainage as ch
 import compile as rc  # shadows the builtin `compile` in this module only
 import fond as fd
 import garde_manger as gm
+import noeuds as nd
 
 HERE = Path(__file__).parent
 
@@ -916,6 +917,18 @@ def main() -> int:
         n_err += len(err); n_warn += len(warn)
         if err or warn:
             print("\ngarde-manger.yaml")
+            for e in err:
+                print(f"  ✗ {e}")
+            for w in warn:
+                print(f"  ⚠ {w}")
+
+        # Les nœuds de savoir-faire : un prérequis ou une capacité inconnus, un
+        # cycle, ou une méthode de conservation qui renvoie à un nœud absent.
+        err, warn = nd.verifier(nd.charger(), nd.vocabulaire(rules, foyer, rc.load(HERE / "conservation.yaml")),
+                                rc.load(HERE / "conservation.yaml"))
+        n_err += len(err); n_warn += len(warn)
+        if err or warn:
+            print("\nnoeuds.yaml")
             for e in err:
                 print(f"  ✗ {e}")
             for w in warn:

@@ -1,0 +1,153 @@
+# ---------------------------------------------------------------------------
+# LES NŒUDS — ce qu'on possède ou ce qu'on sait faire, dit une seule fois.
+#
+# Un nœud est un OUTIL qu'on a, ou un SAVOIR-FAIRE qu'on maîtrise. Le modèle ne
+# parle ni de cuisine ni de recettes : `domaine` dit à quel métier il sert
+# (`cuisine` aujourd'hui, `jardin` demain — le voile de forçage y viendra tel
+# quel). Ce qu'un nœud ouvre se calcule, jamais ne s'écrit ici : les recettes
+# dont une étape attend l'une de ses `capacites`, les conservations dont le
+# `needs` en est une. D'où l'absence de toute liste de recettes dans ce fichier.
+#
+# - `capacites` : le vocabulaire déjà employé par `rules.yaml` (chaînes de
+#   repli), `household.yaml` (équipement) et `conservation.yaml` (`needs`). Une
+#   capacité inconnue est refusée par `verifier.py`, pas inventée en silence.
+# - `prerequis` : ids d'autres nœuds. Tant qu'ils ne sont pas acquis, le nœud
+#   n'ouvre rien — on ne lacto-fermente pas sans bocaux.
+# - `cout` : fourchette en euros [min, max], un ORDRE DE GRANDEUR générique et
+#   non un prix relevé ; `null` pour un savoir-faire gratuit.
+# - `kit` (outil, facultatif) : comment le nommer quand il manque, plus précis
+#   que le titre court (« machine à mise sous vide (à cloche ou à aspiration) »).
+#   À défaut, le titre en minuscule. C'est le « manque » d'une conservation.
+# - `acte` : à quoi on reconnaît qu'on sait faire. Pour un outil, ce qui prouve
+#   qu'il sert vraiment.
+#
+# ACQUIS N'EST PAS ÉCRIT ICI : l'export le déduit de l'équipement du foyer —
+# l'id d'un outil est celui de l'équipement, et un savoir-faire dont toutes les
+# capacités sont déjà portées par le foyer est acquis avec lui.
+# ---------------------------------------------------------------------------
+
+noeuds:
+  # --- outils ---------------------------------------------------------------
+  - id: gaufrier
+    titre: Gaufrier
+    genre: outil
+    domaine: cuisine
+    capacites: [gaufrier]
+    prerequis: []
+    cout: [20, 80]
+    acte: "sortir une gaufre entière du moule, sans qu'elle colle"
+
+  - id: bocaux-a-joint
+    titre: Bocaux à joint caoutchouc
+    genre: outil
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: [10, 40]
+    acte: "fermer un bocal et vérifier le joint propre et souple, couvercle bien serré"
+
+  - id: autocuiseur
+    titre: Autocuiseur
+    kit: autocuiseur/stérilisateur avec manomètre
+    genre: outil
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: [60, 250]
+    acte: "monter en pression et lire le manomètre jusqu'au palier voulu"
+
+  - id: machine-sous-vide
+    titre: Machine sous vide
+    kit: machine à mise sous vide (à cloche ou à aspiration)
+    genre: outil
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: [30, 200]
+    acte: "souder un sachet qui reste plat vingt-quatre heures"
+
+  - id: deshydrateur
+    titre: Déshydrateur
+    kit: déshydrateur (ou four à très basse température)
+    genre: outil
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: [30, 150]
+    acte: "faire tourner une fournée entière sans rien brûler"
+
+  # --- savoir-faire ---------------------------------------------------------
+  - id: lacto-fermentation
+    titre: Lacto-fermenter un légume
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [lacto-fermentation]
+    prerequis: [bocaux-a-joint]
+    cout: null
+    acte: "réussir un bocal de légumes en saumure, goûté à 3 semaines"
+
+  - id: steriliser-sous-pression
+    titre: Stériliser sous pression
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [sterilisation-sous-pression]
+    prerequis: [autocuiseur, bocaux-a-joint]
+    cout: null
+    acte: "réussir un lot peu acide en suivant un barème publié, sans improviser"
+
+  - id: steriliser-acide
+    titre: Stériliser les acides au bain-marie
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [sterilisation-bain-marie]
+    prerequis: []
+    cout: null
+    acte: "réussir un lot de bocaux acides, couvercles bombés vérifiés à froid"
+
+  - id: mise-sous-vide
+    titre: Mettre sous vide
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [mise-sous-vide]
+    prerequis: [machine-sous-vide]
+    cout: null
+    acte: "conditionner une sortie sous vide et vérifier la tenue du sachet à J+7"
+
+  - id: secher
+    titre: Sécher herbes et légumes
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [sechage]
+    prerequis: [deshydrateur]
+    cout: null
+    acte: "sécher une récolte d'herbes du jardin et la mettre en bocal"
+
+  - id: congeler-en-portions
+    titre: Congeler en portions utiles
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: [congeler]
+    prerequis: []
+    cout: null
+    acte: "porter une sortie au congélo en portions d'un repas, étiquetées et datées"
+
+  # Les deux suivants n'apportent encore aucune capacité : aucune étape de recette
+  # ne les attend (on achète la pâte et le bouillon). Ils existent pour qu'un
+  # savoir-faire se déclare, se coche et se montre, avant que le corpus s'en serve.
+  - id: pate-feuilletee-maison
+    titre: Pâte feuilletée maison
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: null
+    acte: "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes"
+
+  - id: bouillon-maison
+    titre: Bouillon maison
+    genre: savoir-faire
+    domaine: cuisine
+    capacites: []
+    prerequis: []
+    cout: null
+    acte: "tirer un bouillon clair de parures et d'os, dégraissé, congelé en portions"
