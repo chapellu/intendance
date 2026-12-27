@@ -7440,4 +7440,8 @@ Décidé le 27/12, d'après l'année simulée (T230).
 - [x] Carottes et pommes de terre remontent à 1,5 kg au lieu de 2,5 ; toujours 1 kg au moins
 - [x] La pomme de garde s'achète jusqu'en mai ; les fraises de mai à juillet, le melon de juin à septembre, avec les pêches et les abricots
 - [x] Le goûter prend d'abord le fruit le plus fragile, 150 g quel qu'il soit
+- [x] Vérifié sur une année simulée, avec et sans : goûters sans fruit 113 → 65 (avril et mai : 54 → 10), carottes et pommes de terre jetées 25 → 15 kg
+- [x] Les pêches au demi-kilo : au kilo, l'été en jetait trois fois plus sans mieux garnir les goûters
+- [ ] Le melon se jette encore un peu : l'année simulée ne le mange ni en entrée ni au dîner, à revoir à l'usage
+- [ ] De novembre à mars, encore 40 goûters sans fruit, souvent la veille des courses
 - [ ] Les cerises n'y sont pas : le noyau
