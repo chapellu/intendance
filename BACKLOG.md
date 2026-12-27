@@ -7430,5 +7430,14 @@ Huit trimestres (deux graines, foyer parfait et réaliste) et une année entièr
 
 Une année entière : aucun plantage, aucun soir sans rien, 98 % des dîners par l'app (foyer parfait). Ce qu'un trimestre ne montrait pas :
 
-- [ ] D'avril à fin mai, la banane est le seul fruit de la semaine : la pomme sort de saison fin mars, la pêche et l'abricot n'entrent qu'en juin
-- [ ] Les trois quarts du gaspillage sont des denrées de garde, d'abord les carottes, les pommes de terre et les oignons : le fond remonte plus haut que ce qui se mange
+- [x] D'avril à fin mai, la banane est le seul fruit de la semaine : la pomme sort de saison fin mars, la pêche et l'abricot n'entrent qu'en juin
+- [ ] Les trois quarts du gaspillage sont des denrées de garde, d'abord les carottes, les pommes de terre et les oignons : le fond remonte plus haut que ce qui se mange (carottes et pommes de terre baissées en T231 ; restent les oignons)
+
+## T231 — Moins de réserves, plus de fruits
+
+Décidé le 27/12, d'après l'année simulée (T230).
+
+- [x] Carottes et pommes de terre remontent à 1,5 kg au lieu de 2,5 ; toujours 1 kg au moins
+- [x] La pomme de garde s'achète jusqu'en mai ; les fraises de mai à juillet, le melon de juin à septembre, avec les pêches et les abricots
+- [x] Le goûter prend d'abord le fruit le plus fragile, 150 g quel qu'il soit
+- [ ] Les cerises n'y sont pas : le noyau

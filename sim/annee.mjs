@@ -273,7 +273,7 @@ function parUniteDuFond(id) {
 // LES UNITÉS DU MONDE RÉEL. Le placard tient chaque denrée dans UNE unité (la
 // première que le corpus emploie) ; une recette qui la dit autrement se
 // convertit : « 300 g de poireau » ne vide pas un stock compté en pièces.
-const POIDS_PIECE = { courge: 1000, concombre: 300, avocat: 200, "salade-verte": 300, pomelo: 400, anchois: 4, cornichons: 8, radis: 15, "radis-long": 250, ail: 6, "ail-noir": 40, "champignons-paris": 20, pruneaux: 10, "sardines-boite": 25, sardines: 60, saumon: 130, "saucisse-fumee": 250, saucisses: 100, dinde: 3500, "chevre-demi-sec": 60, "petits-suisses": 60, "pate-feuilletee": 230, "pate-brisee": 230, "feuilles-brick": 17, biscottes: 8, "pain-levain": 40, coppa: 15, seitan: 30, betterave: 20, "poudre-a-lever": 11, "levure-boulangere": 25, "bouillon-legumes": 10, "bouillon-volaille": 10, "sucre-vanille": 7.5, "gousse-vanille": 3, cebette: 20, "tomates-roma": 80, fenouil: 250, "chou-frise": 800, "chou-chinois": 800, "chou-romanesco": 600, "ail-des-ours": 2, oseille: 2, orties: 2, "navet-primeur": 80, "navets-roses": 80, topinambours: 60, "patate-douce": 300, patidou: 500, gingembre: 30, "piment-frais": 10, tortillas: 40, "pains-burger": 60, "galettes-sarrasin": 50, "galettes-riz": 10, crevettes: 15, "poisson-entier": 400, canette: 1800, poireau: 200, oignon: 120, "oignon-rouge": 120, carottes: 100, pommes: 150, poires: 150, banane: 120, "pomme-de-terre": 150, potimarron: 1200, courgettes: 200, tomates: 120, citron: 100, oeufs: 55, echalote: 30, navets: 120, panais: 150, brocoli: 400, "chou-fleur": 800, "yaourt-nature": 125, basilic: 1, menthe: 1, persil: 1, "olives-noires": 4, jambon: 40, "jambon-cru": 17, poulet: 1500, "tomates-cerises": 15, champignons: 20, noix: 5 };
+const POIDS_PIECE = { courge: 1000, concombre: 300, avocat: 200, "salade-verte": 300, pomelo: 400, anchois: 4, cornichons: 8, radis: 15, "radis-long": 250, ail: 6, "ail-noir": 40, "champignons-paris": 20, pruneaux: 10, "sardines-boite": 25, sardines: 60, saumon: 130, "saucisse-fumee": 250, saucisses: 100, dinde: 3500, "chevre-demi-sec": 60, "petits-suisses": 60, "pate-feuilletee": 230, "pate-brisee": 230, "feuilles-brick": 17, biscottes: 8, "pain-levain": 40, coppa: 15, seitan: 30, betterave: 20, "poudre-a-lever": 11, "levure-boulangere": 25, "bouillon-legumes": 10, "bouillon-volaille": 10, "sucre-vanille": 7.5, "gousse-vanille": 3, cebette: 20, "tomates-roma": 80, fenouil: 250, "chou-frise": 800, "chou-chinois": 800, "chou-romanesco": 600, "ail-des-ours": 2, oseille: 2, orties: 2, "navet-primeur": 80, "navets-roses": 80, topinambours: 60, "patate-douce": 300, patidou: 500, gingembre: 30, "piment-frais": 10, tortillas: 40, "pains-burger": 60, "galettes-sarrasin": 50, "galettes-riz": 10, crevettes: 15, "poisson-entier": 400, canette: 1800, poireau: 200, oignon: 120, "oignon-rouge": 120, carottes: 100, pommes: 150, poires: 150, peches: 150, abricots: 50, melon: 1000, fraises: 12, banane: 120, "pomme-de-terre": 150, potimarron: 1200, courgettes: 200, tomates: 120, citron: 100, oeufs: 55, echalote: 30, navets: 120, panais: 150, brocoli: 400, "chou-fleur": 800, "yaourt-nature": 125, basilic: 1, menthe: 1, persil: 1, "olives-noires": 4, jambon: 40, "jambon-cru": 17, poulet: 1500, "tomates-cerises": 15, champignons: 20, noix: 5 };
 // LE SUBSTITUT A UNE UNITÉ (19/12). Le congélateur du fond (légumes surgelés,
 // viande en portions, pain congelé…) n'est nommé par aucune ligne de recette :
 // les recettes l'atteignent par leurs remplaçants (`equivalences.yaml`). Sans
@@ -1428,10 +1428,12 @@ function gouter(j, stats) {
 function dessert(j, stats) {
   if (hasard() > Math.min(0.95, 0.6 * ALEA)) { stats.repas = { ...stats.repas, dessert: "pas de dessert" }; return; }
   // Trois desserts (les adultes et le grand) : un yaourt, ou un fruit.
-  const choix = hasard() < 0.5 ? ["yaourt-nature"] : ["pommes", "poires", "banane"];
-  const id = choix.find((x) => (etat.reel[x]?.q ?? 0) >= 3);
-  if (id) { prendre(id, 3); stats.repas = { ...stats.repas, dessert: id }; }
-  else { manqueDuJour(stats, "dessert", choix[0]); stats.repas = { ...stats.repas, dessert: `manque ${choix[0]}` }; }
+  // T231 — un fruit, le plus fragile d'abord, compté en portions de 150 g.
+  const portions = (x) => versBase(x, x === "banane" ? 3 : 450, x === "banane" ? "pièce" : "g");
+  const choix = hasard() < 0.5 ? ["yaourt-nature"] : ["fraises", "abricots", "peches", "melon", "pommes", "poires", "banane"];
+  const id = choix.find((x) => (etat.reel[x]?.q ?? 0) >= (x === "yaourt-nature" ? 3 : portions(x)));
+  if (id) { prendre(id, id === "yaourt-nature" ? 3 : portions(id)); stats.repas = { ...stats.repas, dessert: id }; }
+  else { const m = choix.length > 1 ? "fruit" : choix[0]; manqueDuJour(stats, "dessert", m); stats.repas = { ...stats.repas, dessert: `manque ${m}` }; }
 }
 // L'APÉRO DES LIVRES : pizza « 8 parts en apéro », houmous, rillettes, crackers,
 // madeleines salées, cakes, terrines… Cuisiné par « Recettes » et le guide, comme

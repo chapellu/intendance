@@ -450,7 +450,22 @@ familles:
     conseil: >-
       Une banane tachée n'est pas perdue : c'est le banana bread de la fournée,
       ou le fruit écrasé du porridge de demain matin.
-    ids: [banane, poires, abricots, peches]
+    ids: [banane, poires, abricots, peches, melon]
+
+  # T231 — la fraise ne tient pas la semaine : trois jours au frais.
+  - id: fruit-fragile
+    label: fruits fragiles
+    fond: false
+    espace: frigo
+    rangement: au frigo, dans sa barquette, sans la laver
+    fenetre: {unite: jours, valeur: 3}
+    source: >-
+      ordre de grandeur, non sourcé — deux à trois jours au frais pour des
+      fraises mûres.
+    conseil: >-
+      Les laver juste avant de les manger. Trop mûres, elles finissent en
+      coulis ou au congélateur, équeutées.
+    ids: [fraises]
 
   - id: viande-poisson
     label: viande et poisson frais

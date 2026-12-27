@@ -569,7 +569,7 @@ export function fruitsMurs(catalogue: Catalogue, rejeu: Pick<Rejeu, "parIngredie
  * goûters sans pomme. La compote (1 kg de pommes) se proposait dès qu'il y
  * avait UNE pomme au placard (`ici` ne dit que la présence) ; on la faisait le
  * mercredi, et le sachet de la semaine n'allait pas jusqu'au samedi. La routine
- * du goûter dit ce qu'un goûter prend (`gouter-des-enfants` : une pomme) ;
+ * du goûter dit ce qu'un goûter prend (`gouter-des-enfants` : 150 g, une pomme) ;
  * multipliée par les goûters d'ici les prochaines courses, c'est une réserve.
  * Seul ce qui la dépasse nourrit une fournée.
  *
@@ -585,9 +585,14 @@ export function fruitsAuDelaDuGouter(
   const r = catalogue.creneaux?.routines?.liste.find((x) => x.repas === "gouter");
   const recette = r ? catalogue.plats.find((p) => p.id === r.recette) : undefined;
   for (const i of recette?.ingredients ?? []) {
-    const id = catalogue.rayons.aliases[i.id] ?? i.id;
-    if (!FRUITS.includes(id)) continue;
-    const u = enUniteDeCompte(id, i.qty, i.unit);
+    // T231 — la ligne du goûter nomme d'abord les fruits d'été ; celui qu'elle
+    // dispute à la compote est le premier que la compote prend aussi.
+    const o = [{ id: i.id, ratio: 1 }, ...(i.remplacants ?? [])]
+      .map((x) => ({ id: catalogue.rayons.aliases[x.id] ?? x.id, ratio: x.ratio }))
+      .find((x) => FRUITS.includes(x.id));
+    if (!o) continue;
+    const { id } = o;
+    const u = enUniteDeCompte(id, i.qty * o.ratio, i.unit);
     const g = rejeu.parIngredient.get(id)?.grammes;
     if (u.unit !== "g" || g == null) continue;
     out.set(id, g - u.qty * goutersAvantCourses);
