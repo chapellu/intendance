@@ -289,3 +289,102 @@ describe("T228 — « pas ce midi », dit après le déjeuner, rend le reste au 
     expect(await base.stock.get(id)).toMatchObject({ band: `${2 * PARTS + 2}-repas`, maj: 1 });
   });
 });
+
+describe("T206 — les tartines prennent leur pain", () => {
+  const PAIN = catalogue.creneaux.midiSansReste!.duDepot!.types[0]!;
+  const pain = (band: string, born = "2026-12-20"): LotStock =>
+    ({ type: PAIN, kind: "base", location: "congelo", espace: "congelo", band, qty: null, unite: null, born, origine: null, maj: 1 }) as LotStock;
+  const bande = async (id: number) => (await base.stock.get(id))?.band;
+
+  beforeEach(async () => {
+    // Les petits-déjeuners d'avant lundi sont réglés : lundi matin prend sa part.
+    await base.reglages.put({ cle: "routines|fait", valeur: "2026-12-27", maj: 1 });
+  });
+
+  test("le catalogue porte le pain de mie maison, une part", () => {
+    expect(catalogue.creneaux.midiSansReste!.duDepot).toEqual({ types: ["pain-de-mie-maison"], parts: 1 });
+  });
+
+  test("une part du lot le plus ancien, une seule fois, en plus du petit-déjeuner", async () => {
+    const vieux = (await base.stock.add(pain("20-repas", "2026-12-18"))) as number;
+    const neuf = (await base.stock.add(pain("20-repas", "2026-12-22"))) as number;
+    await consommerLesRoutines(base, catalogue, avant);
+    expect(await bande(vieux)).toBe("19-repas"); // le matin seulement
+    await consommerLesRoutines(base, catalogue, apres);
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(vieux)).toBe("18-repas");
+    expect(await bande(neuf)).toBe("20-repas");
+  });
+
+  test("un lot né après le jour n'est pas pris", async () => {
+    const id = (await base.stock.add(pain("5-repas", "2026-12-29"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(id)).toBe("5-repas");
+    expect(await rations()).toHaveLength(1);
+  });
+
+  test("sans lot de pain : la ration se compte, rien d'autre ne part", async () => {
+    await base.stock.add(reste("1-repas"));
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await rations()).toHaveLength(1);
+    expect(await base.stock.toArray()).toEqual([]);
+  });
+
+  test("un midi couvert par un reste, ou dit « pas ce midi » avant : pas de pain", async () => {
+    const id = (await base.stock.add(pain("20-repas"))) as number;
+    await base.stock.add(reste(`${PARTS}-repas`));
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await rations()).toEqual([]);
+    expect(await bande(id)).toBe("19-repas");
+    await pasCeMidi(base, catalogue, "2026-12-29");
+    expect(await bande(id)).toBe("19-repas");
+  });
+
+  test("une cuisson du midi ne prend pas de pain", async () => {
+    const id = (await base.stock.add(pain("20-repas"))) as number;
+    await journaliserCuisson(base, { jour: LUNDI, repas: "dejeuner", plat: sec, parts: 3, foyer: catalogue.foyer });
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(id)).toBe("19-repas");
+  });
+
+  test("« pas ce midi » après rend le pain, « remettre » le reprend, sans rien prendre deux fois", async () => {
+    const id = (await base.stock.add(pain("20-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(id)).toBe("18-repas");
+    await Promise.all([pasCeMidi(base, catalogue, LUNDI), pasCeMidi(base, catalogue, LUNDI)]);
+    expect(await rations()).toEqual([]);
+    expect(await bande(id)).toBe("19-repas"); // reste le pain du matin
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(id)).toBe("19-repas");
+    await Promise.all([remettreLeMidi(base, catalogue, LUNDI), remettreLeMidi(base, catalogue, LUNDI)]);
+    expect(await bande(id)).toBe("18-repas");
+    expect(await rations()).toHaveLength(1);
+  });
+
+  test("« pas ce midi » dit avant, puis « remettre » : le pain se prend alors", async () => {
+    const id = (await base.stock.add(pain("20-repas"))) as number;
+    await pasCeMidi(base, catalogue, LUNDI);
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await bande(id)).toBe("19-repas");
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await bande(id)).toBe("18-repas");
+    await remettreLeMidi(base, catalogue, LUNDI);
+    expect(await bande(id)).toBe("18-repas");
+  });
+
+  test("une cuisson notée tard efface la ration et rend son pain, pas le reste du frigo", async () => {
+    const id = (await base.stock.add(pain("20-repas"))) as number;
+    const r = (await base.stock.add(reste("1-repas"))) as number;
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await rations()).toHaveLength(1);
+    expect(await bande(id)).toBe("18-repas");
+    expect(await base.stock.get(r)).toBeUndefined();
+    await journaliserCuisson(base, { jour: LUNDI, repas: "dejeuner", plat: sec, parts: 3, foyer: catalogue.foyer });
+    expect(await rations()).toEqual([]);
+    expect(await bande(id)).toBe("19-repas"); // reste le pain du matin
+    expect(await base.stock.get(r)).toBeUndefined();
+    // Rien ne se rend deux fois.
+    await journaliserCuisson(base, { jour: LUNDI, repas: "dejeuner", plat: sec, parts: 3, foyer: catalogue.foyer, horsCreneau: true });
+    expect(await bande(id)).toBe("19-repas");
+  });
+});

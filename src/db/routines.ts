@@ -46,6 +46,10 @@ export interface LotPris {
   id: number;
   avant: LotStock;
   apres: { band: string; qty: number | null; maj: number } | null;
+  /** T206 — le pain que la ration du midi sans reste a pris au dépôt, et non
+   *  un reste du frigo : le cockpit ne le dit pas « reste », et une cuisson
+   *  tardive qui efface la ration le rend seul. */
+  ration?: true;
 }
 
 const lesPris = async (base: Base, jour: string): Promise<LotPris[]> =>
@@ -53,6 +57,47 @@ const lesPris = async (base: Base, jour: string): Promise<LotPris[]> =>
 
 const retenir = (base: Base, jour: string, lots: LotPris[], maj: number) =>
   lots.length ? base.reglages.put({ cle: clePrisAuMidi(jour), valeur: { lots }, maj }) : Promise.resolve();
+
+/** Ajoute des lots à ce que le midi du jour a déjà retenu. */
+async function retenirEnPlus(base: Base, jour: string, lots: LotPris[], maj: number): Promise<void> {
+  if (lots.length) await retenir(base, jour, [...(await lesPris(base, jour)), ...lots], maj);
+}
+
+/**
+ * T206 — LE PAIN DE LA RATION : une part du lot le plus ancien des types de
+ * `midi_sans_reste.du_depot`, né avant le jour (la règle du petit-déjeuner,
+ * `prisesDesRoutines`). Sans lot, rien ne part. Rend ce qui a été pris, pour
+ * que `retient` le garde.
+ */
+async function prendreLePain(base: Base, catalogue: Catalogue, jour: string, maj: number): Promise<LotPris[]> {
+  const dd = catalogue.creneaux.midiSansReste?.duDepot;
+  if (!dd) return [];
+  const lots = await base.stock.toArray();
+  const prises = prisesDesRoutines([{ repas: "dejeuner", recette: "", duDepot: dd }], lots, [jour]);
+  const out: LotPris[] = [];
+  for (const p of prises) {
+    const l = lots.find((x) => x.id === p.id)!;
+    if (p.band === null) await base.stock.delete(p.id);
+    else await base.stock.update(p.id, { band: p.band, maj });
+    out.push({ id: p.id, avant: l, apres: p.band === null ? null : { band: p.band, qty: l.qty, maj }, ration: true });
+  }
+  return out;
+}
+
+/**
+ * T206 — une cuisson du midi noté tard efface la ration : le pain qu'elle avait
+ * pris revient au dépôt (seul : les restes du frigo retenus le même jour
+ * restent pris). Dans la transaction de la cuisson.
+ */
+export async function rendreLePainDeLaRation(base: Base, jour: string): Promise<void> {
+  const lots = await lesPris(base, jour);
+  const pain = lots.filter((p) => p.ration);
+  if (!pain.length) return;
+  await rendreLesPris(base, pain);
+  const reste = lots.filter((p) => !p.ration);
+  if (reste.length) await base.reglages.put({ cle: clePrisAuMidi(jour), valeur: { lots: reste }, maj: Date.now() });
+  else await base.reglages.delete(clePrisAuMidi(jour));
+}
 
 /** Le lot est tel que ce comptage l'a laissé (ou tel qu'il l'avait avant). */
 const dansEtat = (l: LotStock | undefined, e: { band: string; qty: number | null; maj: number } | null, marque: boolean): boolean =>
@@ -148,6 +193,9 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
     const avant = new Map((await base.stock.toArray()).map((l) => [l.id, l]));
     // T228 — ce que ce passage prend, retenu par jour de midi.
     const pris = new Map<string, LotPris[]>();
+    // T206 — les jours dont la ration s'est écrite : leur pain se prend après
+    // les routines, qui touchent le même lot (le petit-déjeuner).
+    const rationsEcrites: string[] = [];
     const retient = (j: string, l: LotPris) => pris.set(j, [...(pris.get(j) ?? []), l]);
     for (const p of midisPasses([...avant.values()], aujourdhui)) {
       n += 1;
@@ -219,23 +267,35 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
         // Un midi dehors n'est pas dans `sansReste` : il est parmi les `cuits`.
         // « Remettre », plus tard, le recompte en entier (`remettreLeMidi`).
         for (const [j, parts] of sansReste)
-          if (j >= msr.depuis && !occupes.has(j) && (await ajouterLaRation(base, ration, j, parts, majM))) n += 1;
+          if (j >= msr.depuis && !occupes.has(j) && (await ajouterLaRation(base, ration, j, parts, majM))) {
+            n += 1;
+            rationsEcrites.push(j);
+          }
       }
       await base.reglages.put({ cle: CLE_MIDIS, valeur: dernier, maj: majM });
     }
     for (const [j, lots] of pris) await retenir(base, j, lots, maj0);
     const fait = (await base.reglages.get(CLE_ROUTINES))?.valeur;
     const depuis = typeof fait === "string" && fait >= veille(r.depuis) ? fait : veille(r.depuis);
-    if (depuis >= jour) return n;
-    const jours = joursDe(depuis, jour).slice(1);
-    const lots = await base.stock.toArray();
-    const prises = prisesDesRoutines(r.liste, lots, jours);
-    const maj = Date.now();
-    for (const p of prises)
-      if (p.band === null) await base.stock.delete(p.id);
-      else await base.stock.update(p.id, { band: p.band, maj });
-    await base.reglages.put({ cle: CLE_ROUTINES, valeur: jour, maj });
-    return n + prises.length;
+    if (depuis < jour) {
+      const jours = joursDe(depuis, jour).slice(1);
+      const lots = await base.stock.toArray();
+      const prises = prisesDesRoutines(r.liste, lots, jours);
+      const maj = Date.now();
+      for (const p of prises)
+        if (p.band === null) await base.stock.delete(p.id);
+        else await base.stock.update(p.id, { band: p.band, maj });
+      await base.reglages.put({ cle: CLE_ROUTINES, valeur: jour, maj });
+      n += prises.length;
+    }
+    // T206 — le pain des tartines, une part par ration écrite, après le pain
+    // du matin : l'état retenu est celui que le lot a gardé.
+    for (const j of rationsEcrites) {
+      const pain = await prendreLePain(base, catalogue, j, Date.now());
+      n += pain.length;
+      await retenirEnPlus(base, j, pain, Date.now());
+    }
+    return n;
   });
 }
 
@@ -354,7 +414,8 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
         maj,
       );
       const reste = sansReste.get(jour);
-      if (ration && msr && jour >= msr.depuis && reste != null) await ajouterLaRation(base, ration, jour, reste, maj);
+      if (ration && msr && jour >= msr.depuis && reste != null && (await ajouterLaRation(base, ration, jour, reste, maj)))
+        await retenirEnPlus(base, jour, await prendreLePain(base, catalogue, jour, maj), maj);
       return;
     }
     if (!ration) return;
@@ -389,7 +450,8 @@ export function useMidiCompte(catalogue: Catalogue | null, jour: string): MidiCo
     const fait = (await baseDeLApp.reglages.get(CLE_MIDIS))?.valeur;
     const traite = typeof fait === "string" && fait >= jour;
     const lots = r ? [] : await lesPris(baseDeLApp, jour);
-    const pris = [...new Set(lots.map((p) => p.avant.type))];
+    // Le pain de la ration n'est pas un reste du frigo.
+    const pris = [...new Set(lots.filter((p) => !p.ration).map((p) => p.avant.type))];
     if (!recette) return { parts: null, pasCeMidi: r?.valeur != null, traite, pris };
     const evts = await baseDeLApp.evenements.where("jour").equals(jour).toArray();
     const comptes = evts.flatMap((e) => (e.sorte === "cuisine" && e.plat === recette && e.routine ? [e.parts] : []));

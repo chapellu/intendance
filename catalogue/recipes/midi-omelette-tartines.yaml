@@ -7,8 +7,9 @@
 # cockpit, la retire.
 #
 # Quatre œufs pour le midi des quatre (trois parts : deux adultes, deux
-# enfants à la demi). Les tartines sont du pain maison, que le dépôt ne
-# débite pas encore au midi (ouvert, T206).
+# enfants à la demi). Les tartines sont du pain maison : la ration retire une
+# part du lot de pain le plus ancien du dépôt, comme le petit-déjeuner
+# (`creneaux.yaml:midi_sans_reste.du_depot`) ; sans lot, rien d'autre ne part.
 
 recipe:
   id: midi-omelette-tartines

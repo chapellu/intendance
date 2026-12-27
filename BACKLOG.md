@@ -7099,7 +7099,7 @@ Trouvé par l'année simulée bousculée (T204), dans le monde parfait déjà : 
 - [x] Cockpit : la ligne « Midi » l'annonce le matin (« omelette et tartines — 4 œufs, comptés après le déjeuner », ou « sinon, omelette et tartines » sous un midi du stock), la dit comptée l'après-midi ; « pas ce midi » l'efface (avant : rien ne se comptera ; après : l'événement part, ses parts sont gardées) et « remettre » la rallume
 
 Reste ouvert :
-- [ ] les tartines : le pain maison n'est pas débité au midi (le dépôt le débite au petit-déjeuner seulement)
+- [x] les tartines prennent leur pain : la ration retire une part du lot de pain maison le plus ancien (`midi_sans_reste.du_depot`), retenue comme les lots du midi — « pas ce midi » après la rend, « remettre » la reprend, une cuisson tardive la rend avec la ration
 - [ ] « pas ce midi » dit APRÈS le déjeuner ne rend pas le reste du frigo que T146 a pris ce jour-là (le cockpit n'offre le geste sur un reste qu'avant)
 - [ ] le foyer simulé : mesurer l'écart sur les œufs avant/après (T204, banc chaos)
 

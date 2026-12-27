@@ -327,6 +327,14 @@ def verifier_midi_sans_reste(creneaux: dict, cat: dict) -> tuple:
         err.append("midi_sans_reste : la ration est une recette DU FOYER, pas celle d'un livre")
     elif "dejeuner" not in (rec.get("creneaux") or ["dejeuner", "diner"]):
         err.append("midi_sans_reste : la recette ne se mange pas au déjeuner")
+    dd = m.get("du_depot") or {}
+    emis = {e.get("type") for x in cat.values() for e in x.get("emits") or []}
+    for t in dd.get("types") or []:
+        if t not in emis:
+            err.append(f"midi_sans_reste : type « {t} » qu'aucune recette n'émet")
+    p = dd.get("parts", 1)
+    if not isinstance(p, (int, float)) or isinstance(p, bool) or p <= 0:
+        err.append("midi_sans_reste : `du_depot.parts` doit être un nombre > 0")
     return err, warn
 
 
