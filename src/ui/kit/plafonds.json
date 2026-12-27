@@ -16,11 +16,6 @@
   "src/ecrans/CeSoir.tsx": {
     "brut": 2
   },
-  "src/ecrans/Claude.tsx": {
-    "brut": 11,
-    "style": 11,
-    "btn": 12
-  },
   "src/ecrans/Courses.tsx": {
     "brut": 2,
     "style": 1
@@ -88,7 +83,7 @@
     "btn": 7
   },
   "src/styles/organic.css": {
-    "corps": 195
+    "corps": 194
   },
   "src/ui/AVenir.tsx": {
     "style": 1

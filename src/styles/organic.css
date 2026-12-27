@@ -1488,6 +1488,4 @@ button.bu-reel {
 .cl-articles { margin: 0; padding-left: 1.2em; font-size: 14px; }
 .cl-nouveau { color: var(--color-neutral-700); font-size: 12.5px; }
 .cl-pied { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); }
-.cl-reglages > summary { list-style: none; cursor: pointer; }
-.cl-reglages > summary::-webkit-details-marker { display: none; }
-.cl-reglages code { font-size: 12px; word-break: break-all; }
+.cl-adresse { word-break: break-all; }

@@ -41,6 +41,7 @@ test("allumer Claude, relever, accepter « à la liste », refuser « pas ce mid
       listes.push(req.postDataJSON());
       return r.fulfill({ json: { version: req.postDataJSON().version, envoyeeLe: Date.now() } });
     }
+    if (req.method() === "GET" && url.pathname === "/api/boite/etat") return r.fulfill({ json: { maintenant: Date.now() } });
     const m = /^\/api\/boite\/propositions\/(.+)$/.exec(url.pathname);
     if (req.method() === "POST" && m) {
       accuses.push({ id: decodeURIComponent(m[1]!), statut: req.postDataJSON().statut });
@@ -49,16 +50,11 @@ test("allumer Claude, relever, accepter « à la liste », refuser « pas ce mid
     return r.fulfill({ status: 404, json: {} });
   });
 
-  // La clé du téléphone, là où elle se colle déjà (T179).
-  await page.goto("/#/cuisine/courses");
-  await attendreLApp(page);
-  await page.getByRole("button", { name: "Ticket, magasin et réglages" }).click();
-  await page.getByLabel("Clé du magasin").fill(CLE);
-  await page.getByRole("button", { name: "Enregistrer" }).click();
-
+  // Un téléphone neuf : la clé se colle ici même (T227).
   await page.goto("/#/cuisine/claude");
   await attendreLApp(page);
   await expect(page.getByText("Une seule boîte pour le foyer :")).toBeVisible();
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
   await page.getByRole("button", { name: "Allumer Claude" }).click();
 
   const cartes = page.getByTestId("claude-carte");
@@ -95,4 +91,36 @@ test("allumer Claude, relever, accepter « à la liste », refuser « pas ce mid
   // Et la liste envoyée la porte, au retour au premier plan.
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect.poll(() => listes.some((l) => l.lignes.some((x) => x.nom === "papier toilette"))).toBe(true);
+});
+
+test("une clé refusée ne s'allume pas ; la bonne, collée au même endroit, si", async ({ page }) => {
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  let bonne = CLE;
+  await page.route("**/api/boite/**", (r) =>
+    r.request().headers()["x-intendance-cle"] === bonne
+      ? r.fulfill({ json: { maintenant: Date.now(), propositions: [] } })
+      : r.fulfill({ status: 401, json: {} }),
+  );
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  const champ = page.getByLabel("Clé de ce téléphone");
+  await expect(page.getByRole("button", { name: "Allumer Claude" })).toBeDisabled();
+
+  await champ.fill("une-mauvaise-cle");
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+  await expect(page.getByText("La boîte refuse la clé de ce téléphone.")).toBeVisible();
+  // Rien de perdu : on corrige ce qu'on a collé.
+  await expect(champ).toHaveValue("une-mauvaise-cle");
+
+  await champ.fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+  await expect(page.getByTestId("claude-etat")).toContainText("Relevé à");
+
+  // La clé change sur le serveur : l'écran la redemande, là aussi.
+  bonne = "la-nouvelle-cle";
+  await page.getByRole("button", { name: "Relever" }).click();
+  await expect(page.getByRole("alert")).toContainText("La boîte refuse la clé de ce téléphone. Rien ne se relève.");
+  await champ.fill(bonne);
+  await page.getByRole("button", { name: "Enregistrer la clé" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

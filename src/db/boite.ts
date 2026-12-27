@@ -115,14 +115,36 @@ export async function activerClaude(actif: boolean, b: Base = baseApp): Promise<
   await poser(b, CLE_ACTIF, actif);
 }
 
+/**
+ * Essayer une clé, et ne la garder que si la boîte l'accepte — T227. Elle
+ * s'écrit alors avec l'interrupteur, ensemble : une clé refusée ne remplace pas
+ * celle qui marchait, et un téléphone n'est jamais « allumé » sans clé.
+ */
+export async function allumerAvecCle(saisie: string, b: Base = baseApp, f: typeof fetch = fetch): Promise<IssueBoite> {
+  const cle = saisie.trim();
+  if (!cle) return { sorte: "sans-cle" };
+  // Un en-tête ne porte que de l'ASCII : `fetch` lèverait, et l'écran dirait
+  // « ne répond pas » d'un texte collé par erreur.
+  if (!/^[\x21-\x7e]+$/.test(cle)) return { sorte: "refusee" };
+  const { issue } = await joindre(cle, f, "GET", "/etat");
+  if (issue.sorte !== "ok") return issue;
+  await b.transaction("rw", b.reglages, async () => {
+    await poser(b, CLE_CLE, cle);
+    await poser(b, CLE_ACTIF, true);
+    await b.reglages.delete(CLE_DERNIERE);
+  });
+  return issue;
+}
+
 /* ─────────────────────────────────────────────────────── le réseau */
 
+type Methode = "GET" | "PUT" | "POST" | "DELETE";
 type Reponse = { issue: IssueBoite; json?: unknown };
 
 async function appeler(
   b: Base,
   f: typeof fetch,
-  methode: "GET" | "PUT" | "POST" | "DELETE",
+  methode: Methode,
   chemin: string,
   corps?: unknown,
   sansActif = false,
@@ -130,6 +152,16 @@ async function appeler(
   if (!sansActif && (await lire<boolean>(b, CLE_ACTIF)) !== true) return { issue: { sorte: "eteint" } };
   const cle = await lire<string>(b, CLE_CLE);
   if (typeof cle !== "string" || !cle) return { issue: { sorte: "sans-cle" } };
+  return joindre(cle, f, methode, chemin, corps);
+}
+
+async function joindre(
+  cle: string,
+  f: typeof fetch,
+  methode: Methode,
+  chemin: string,
+  corps?: unknown,
+): Promise<Reponse> {
   let r: Response;
   try {
     r = await f(`${URL_BOITE}${chemin}`, {
