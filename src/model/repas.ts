@@ -749,6 +749,10 @@ export function dejeunerDuStock(
   catalogue: Catalogue,
   ici: ReadonlySet<string>,
   mois: number,
+  /** Les plats à ne jamais proposer : celui du dîner du jour. */
+  ecartes: ReadonlySet<string> = new Set(),
+  /** Les plats cuisinés ces derniers jours : à manque égal, ils passent après. */
+  recents: ReadonlySet<string> = new Set(),
 ): DejeunerDuStock | null {
   const c = catalogue.plats
     .filter(
@@ -756,6 +760,7 @@ export function dejeunerDuStock(
         p.role === "plat" &&
         p.creneaux.includes("dejeuner") &&
         p.id !== RESTE_DE_LA_VEILLE &&
+        !ecartes.has(p.id) &&
         !estUneRation(catalogue, p.id) &&
         p.accepts.every((a) => !a.requis),
     )
@@ -764,6 +769,7 @@ export function dejeunerDuStock(
       const s = saisonDuPlat(catalogue, p, mois);
       return {
         plat: p,
+        recent: recents.has(p.id),
         chioca: /chioca/i.test(p.source?.auteur ?? ""),
         boulot: /boulot/i.test(p.source?.ouvrage ?? ""),
         manque: m.length,
@@ -776,6 +782,7 @@ export function dejeunerDuStock(
     .sort(
       (a, b) =>
         a.manque - b.manque ||
+        Number(a.recent) - Number(b.recent) ||
         b.saison - a.saison ||
         Number(b.chioca) - Number(a.chioca) ||
         Number(b.boulot) - Number(a.boulot) ||
