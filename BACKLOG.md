@@ -7356,3 +7356,4 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « Tout recompter » compte par sorte, et seulement cette étagère
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
 - [ ] La liste de courses et les tickets ne disent pas encore la sorte
+- [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
