@@ -9,16 +9,17 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCourses`).
 
 import type { EtatCourse } from "../db";
-import { cleDeLArticle } from "../db";
-import type { LigneAAcheter } from "../model/aAcheter";
-import { boitesAAcheter, ecrireQuantite, type LignePanier } from "../model/calcul";
+import { cleArticle, cleDeLArticle } from "../db";
+import { cleDeLaLigne, type LigneAAcheter } from "../model/aAcheter";
+import { boitesAAcheter, ecrireQuantite, type LignePanier, type PiecesDAchat, type UniteChoisie } from "../model/calcul";
 import { pluriel } from "../model/paquet";
-import { enUnitesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
+import { enAchats, enUnitesDAchat, piecesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
 import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
 import type { References } from "../model/references";
 import { parRayon } from "../model/scoring";
 import type { Catalogue, Provenance } from "../model/types";
 import { fmt } from "../ui/format";
+import { contenuDit, nomEtSorte } from "./stock.vue";
 
 export type Mode = "magasin" | "maison";
 
@@ -45,6 +46,9 @@ export interface Article {
    * ou fait la ligne à elle seule.
    */
   aLaMain: LigneAAcheter | null;
+  /** T225 — toutes, quand la semaine porte la ligne et que plusieurs sortes
+   *  sont voulues : elle les annonce, sans en faire d'autres lignes. */
+  mains?: readonly LigneAAcheter[];
 }
 
 export interface Rayon {
@@ -95,10 +99,10 @@ export function aLaMainVisibles(
   depuis = 0,
   aliases: Readonly<Record<string, string>> = {},
 ): LigneAAcheter[] {
-  const ouv = new Set(ouvertes.map((l) => l.ingredient));
+  const ouv = new Set(ouvertes.map(cleDeLaLigne));
   return toutes.filter((l) => {
-    if (ouv.has(l.ingredient)) return true;
-    const e = etats.get(`${aliases[l.ingredient] ?? l.ingredient}|${UNITE_PLANCHER}`);
+    if (ouv.has(cleDeLaLigne(l))) return true;
+    const e = etats.get(cleArticle(aliases[l.ingredient] ?? l.ingredient, UNITE_PLANCHER, l.variete));
     return !!e?.rentre && e.maj >= l.ajouteLe && e.maj >= depuis;
   });
 }
@@ -134,21 +138,45 @@ export function vueDesCourses(
   // d'achat, une ligne à la main doit l'être aussi pour se fondre avec eux.
   // La ligne d'origine reste attachée à l'article — c'est sa clé en base.
   const canon = (id: string): string => catalogue.rayons.aliases[id] ?? id;
-  const parLaMain = new Map(aLaMain.map((l) => [canon(l.ingredient), l]));
+  const mainsDe = new Map<string, LigneAAcheter[]>();
+  for (const l of aLaMain) mainsDe.set(canon(l.ingredient), [...(mainsDe.get(canon(l.ingredient)) ?? []), l]);
 
   // Les planchers que la semaine ne réclame pas deviennent des lignes à part
   // entière. Ceux qu'elle réclame déjà n'en font pas une de plus : ils
   // annoteront la ligne existante, plus bas.
   const complet = new Map(panier);
   const achats = unitesDAchat(catalogue);
+  const pieces = (id: string): Pick<LignePanier, "pieces"> => {
+    const x = piecesDAchat(catalogue, id, achats.get(id));
+    return x ? { pieces: x } : {};
+  };
+  // T225 — une ligne de la semaine rentre aussi en tranches, et prend la sorte
+  // voulue à la main quand il n'y en a qu'une.
+  for (const [cle, l] of complet) {
+    const voulues = [...new Set((mainsDe.get(l.id) ?? []).map((m) => m.variete ?? ""))];
+    const variete = voulues.length === 1 ? voulues[0]! : "";
+    complet.set(cle, { ...l, ...pieces(l.id), ...(variete ? { variete, nom: nomEtSorte(l.nom, variete) } : {}) });
+  }
+  // UNE SORTE VOULUE RÉPOND AU PLANCHER (T225) : « il manque 2 pâtes » et
+  // « prends 2 spaghetti » font deux paquets, pas quatre. Ce que les sortes ne
+  // couvrent pas reste une ligne sans sorte.
+  const couverts = new Set<string>();
   for (const p of planchers) {
     if (dejaDemandes.has(p.ingredient)) continue;
+    const achat = achats.get(p.ingredient);
+    const dites = (mainsDe.get(p.ingredient) ?? []).filter((m) => m.variete);
+    const reste = p.manque - dites.reduce((n, m) => n + enAchats(catalogue, p.ingredient, achat, m), 0);
+    if (dites.length && reste < 0.05) {
+      couverts.add(p.ingredient);
+      continue;
+    }
     complet.set(`${p.ingredient}|${UNITE_PLANCHER}`, {
       id: p.ingredient,
       nom: p.nom,
-      qty: p.manque,
+      qty: dites.length ? Math.ceil(reste - 0.05) : p.manque,
       unit: UNITE_PLANCHER,
-      ...(achats.has(p.ingredient) ? { achat: achats.get(p.ingredient)! } : {}),
+      ...(achat ? { achat } : {}),
+      ...pieces(p.ingredient),
       // ZÉRO PLAT, ET C'EST L'INFORMATION. `n` compte les plats de la semaine
       // qui réclament la ligne ; pour un plancher il n'y en a aucun, et écrire
       // 1 pour faire joli dirait qu'un plat la demande.
@@ -158,23 +186,40 @@ export function vueDesCourses(
   // LA MAIN, APRÈS LE PLANCHER : quand les deux demandent le même ingrédient
   // hors semaine, c'est une seule ligne à la plus grande des deux quantités —
   // « il en manque 1 » et « prends-en 2 » font 2, pas 3.
-  for (const [id, m] of parLaMain) {
+  // T225 — et quand la main a choisi son unité, c'est dans la sienne qu'elle se
+  // dit : seize pots voulus, un pack de quatre qui manque, seize pots.
+  for (const m of aLaMain) {
+    const id = canon(m.ingredient);
     if (dejaDemandes.has(id)) continue;
-    const cle = `${id}|${UNITE_PLANCHER}`;
+    const cle = cleArticle(id, UNITE_PLANCHER, m.variete);
     const deja = complet.get(cle);
-    complet.set(
-      cle,
-      deja
-        ? { ...deja, qty: Math.max(deja.qty, m.unites) }
-        : {
-            id,
-            nom: m.nom,
-            qty: m.unites,
-            unit: UNITE_PLANCHER,
-            ...(achats.has(id) ? { achat: achats.get(id)! } : {}),
-            n: 0,
-          },
-    );
+    if (deja && m.mot === undefined && !deja.compte) {
+      complet.set(cle, { ...deja, qty: Math.max(deja.qty, m.unites) });
+      continue;
+    }
+    const compte: UniteChoisie | null = m.mot === undefined ? null : { mot: m.mot, parUnite: m.parUnite ?? null };
+    const achat = achats.get(id);
+    const manque = deja ? deja.qty / enAchats(catalogue, id, achat, { ...m, unites: 1 }) : 0;
+    const qty = Math.max(m.unites, Math.ceil(manque - 0.05));
+    complet.set(cle, {
+      id,
+      nom: nomEtSorte(m.nom, m.variete ?? ""),
+      // Au poids, c'est le poids qui grandit, pas le nombre de sacs.
+      qty: compte?.mot === "" ? 1 : qty,
+      unit: UNITE_PLANCHER,
+      ...(achat ? { achat } : {}),
+      ...pieces(id),
+      ...(m.variete ? { variete: m.variete } : {}),
+      ...(compte
+        ? {
+            compte:
+              compte.mot === "" && compte.parUnite
+                ? { mot: "", parUnite: { ...compte.parUnite, amount: Math.round(compte.parUnite.amount * Math.max(m.unites, manque)) } }
+                : compte,
+          }
+        : {}),
+      n: 0,
+    });
   }
 
   const vus = new Set<string>();
@@ -186,8 +231,13 @@ export function vueDesCourses(
       const cle = cleDeLArticle(ligne);
       vus.add(cle);
       const brut = etats.get(cle);
-      const m = annotesMain.has(ligne.id) ? null : (parLaMain.get(ligne.id) ?? null);
-      if (m) annotesMain.add(ligne.id);
+      const mains = annotesMain.has(cle)
+        ? []
+        : (mainsDe.get(ligne.id) ?? []).filter((x) => ligne.n > 0 || (x.variete ?? "") === (ligne.variete ?? ""));
+      const m = mains[0] ?? null;
+      // La semaine peut porter deux lignes d'un ingrédient (g et pièces) : la
+      // première seule annonce la main.
+      if (m) for (const l of lignes) if (l.id === ligne.id && l.n > 0) annotesMain.add(cleDeLArticle(l));
       // T215 — un état d'avant l'ajout à la main est celui d'une AUTRE
       // demande : remettre des pâtes sur la liste ne les met pas dans le sac.
       const horsSemaine = ligne.unit === UNITE_PLANCHER && ligne.n === 0;
@@ -196,9 +246,11 @@ export function vueDesCourses(
       // UNE SEULE ANNOTATION PAR INGRÉDIENT. `farine` peut paraître en `g` et en
       // `kg` sur la même semaine ; répéter « sous son plancher » sur chaque
       // ligne ferait croire à deux manques.
-      const p = annotes.has(ligne.id) ? null : (parIngredient.get(ligne.id) ?? null);
+      // T225 — entre deux sortes, il va à la ligne sans sorte quand elle est là.
+      const sien = ligne.n > 0 || !ligne.variete || couverts.has(ligne.id);
+      const p = annotes.has(ligne.id) || !sien ? null : (parIngredient.get(ligne.id) ?? null);
       if (p) annotes.add(ligne.id);
-      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m };
+      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m, ...(mains.length > 1 ? { mains } : {}) };
     }),
   }));
 
@@ -239,7 +291,7 @@ const court = (iso: string): string => {
  * fond, la phrase compte comme la quantité de la ligne : « il en reste 1 kg,
  * vous en voulez 3 kg ».
  */
-export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string): string {
+export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string, pieces?: PiecesDAchat): string {
   const bouts: string[] = [];
   if (plats > 0) bouts.push(plats > 1 ? `pour ${plats} plats` : "pour 1 plat");
   if (p.usage === "apero") bouts.push("pour l’apéro");
@@ -255,7 +307,7 @@ export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string
           : "à vérifier",
     );
   else {
-    const dire = (n: number): string => (achat ? enUnitesDAchat(n, achat) : String(n).replace(".", ","));
+    const dire = (n: number): string => pieces?.aLaPiece ? enPieces(n, pieces) : (achat ? enUnitesDAchat(n, achat) : String(n).replace(".", ","));
     if (!p.sansPlancher) bouts.push(`il en reste ${achat ? dire(p.a) : a}, vous en voulez ${dire(p.niveau)}`);
     else if (p.a > 0) bouts.push(`il en reste ${achat ? dire(p.a) : a}`);
   }
@@ -269,18 +321,35 @@ export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string
  * « ajouté par Claude » quand c'est la boîte aux lettres (T214) : une ligne
  * dont personne ne se souvient d'avoir voulu doit pouvoir dire d'où elle vient.
  */
-export function raisonDeLArticle(a: Pick<Article, "ligne" | "plancher" | "aLaMain">): string {
+export function raisonDeLArticle(a: Pick<Article, "ligne" | "plancher" | "aLaMain" | "mains">): string {
   const bouts: string[] = [];
-  if (a.plancher) bouts.push(phraseDuPlancher(a.plancher, a.ligne.n, a.ligne.achat));
+  if (a.plancher) bouts.push(phraseDuPlancher(a.plancher, a.ligne.n, a.ligne.achat, a.ligne.pieces));
   else if (a.ligne.n > 0) bouts.push(a.ligne.n > 1 ? `pour ${a.ligne.n} plats` : "pour 1 plat");
   if (a.aLaMain) {
     const qui = a.aLaMain.par ? `par ${a.aLaMain.par}` : "à la main";
     // Sur une ligne que la semaine porte, la quantité de la main ne se voit
     // pas dans celle de la ligne : on la dit.
-    const combien = a.ligne.n > 0 ? ` (${a.aLaMain.unites})` : "";
+    const dites = (a.mains ?? [a.aLaMain]).map((m) =>
+      [m.mot === undefined ? String(m.unites) : enUnitesChoisies(m.unites, { mot: m.mot, parUnite: m.parUnite ?? null }), m.variete].filter(Boolean).join(" "),
+    );
+    const combien = a.ligne.n > 0 ? ` (${dites.join(", ")})` : "";
     bouts.push(a.ligne.n > 0 || a.plancher ? `aussi demandé ${qui}${combien}` : `ajouté ${qui}`);
   }
   return bouts.filter(Boolean).join(" · ");
+}
+
+/** « 24 pots » pour six packs de quatre — T225. */
+const enPieces = (n: number, p: PiecesDAchat): string => {
+  const k = Math.round(n * p.parAchat);
+  return `${fmt(k)} ${pluriel(p.mot, k)}`;
+};
+
+/** « 16 pots », « 2 bocaux de 750 g », « 1,5 kg » — l'unité choisie à la main. */
+export function enUnitesChoisies(n: number, c: UniteChoisie): string {
+  if (c.mot === "") return c.parUnite ? contenuDit({ ...c.parUnite, amount: c.parUnite.amount * n }) : "au poids";
+  // Le pot de seize et la tranche se comptent un par un : rien à dire de plus.
+  const contenu = c.parUnite && !(c.parUnite.unit === "pièce" && c.parUnite.amount === 1) ? ` de ${contenuDit(c.parUnite)}` : "";
+  return `${fmt(n)} ${pluriel(c.mot, n)}${contenu}`;
 }
 
 /** La quantité d'un article, dite comme elle se compte. Les unités d'achat
@@ -291,7 +360,8 @@ export function raisonDeLArticle(a: Pick<Article, "ligne" | "plancher" | "aLaMai
  *  T140 : une ligne qu'un plat prend en boîtes entières s'achète en boîtes —
  *  « 2 boîtes (570 g) » —, puisque c'est ce qui partira dans la casserole. */
 export const quantiteDeLArticle = (l: LignePanier): string => {
-  if (l.unit === UNITE_PLANCHER) return enUnitesDAchat(l.qty, l.achat);
+  if (l.compte) return enUnitesChoisies(l.qty, l.compte);
+  if (l.unit === UNITE_PLANCHER) return l.pieces?.aLaPiece ? enPieces(l.qty, l.pieces) : enUnitesDAchat(l.qty, l.achat);
   const n = boitesAAcheter(l);
   if (n != null && l.boite) return `${n} ${pluriel(l.boite.nom, n)} (${fmt(l.qty)} ${l.unit})`;
   // « 4 pièces » : la pièce se dit ici, le nom est à l'autre bout de la ligne.

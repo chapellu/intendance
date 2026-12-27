@@ -5,7 +5,7 @@
 // qu'on ignore, et un seul « Tout rentrer ». Le chiffre qui prouve la lecture
 // — la somme des lignes contre le total du papier — est dit en clair.
 
-import type { LigneDuTicket } from "../db/tickets";
+import type { ArticleAttendu, LigneDuTicket } from "../db/tickets";
 import type { TicketLu } from "../model/ticket";
 import {
   proposer,
@@ -115,8 +115,11 @@ export function phraseDuTotal(lu: TicketLu): { texte: string; ok: boolean } {
 }
 
 /** Les articles de la liste en cours, par ingrédient — pour les cocher. */
-export function listeParIngredient(articles: readonly { ligne: { id: string; unit: string } }[]): Map<string, string[]> {
-  const m = new Map<string, string[]>();
-  for (const a of articles) m.set(a.ligne.id, [...(m.get(a.ligne.id) ?? []), a.ligne.unit]);
+export function listeParIngredient(
+  articles: readonly { cle: string; ligne: { id: string; variete?: string } }[],
+): Map<string, ArticleAttendu[]> {
+  const m = new Map<string, ArticleAttendu[]>();
+  for (const { cle, ligne } of articles)
+    m.set(ligne.id, [...(m.get(ligne.id) ?? []), { cle, ...(ligne.variete ? { variete: ligne.variete } : {}) }]);
   return m;
 }

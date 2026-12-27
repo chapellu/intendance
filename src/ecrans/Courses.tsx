@@ -44,7 +44,7 @@ import {
   type Article,
   type VueCourses,
 } from "./courses.vue";
-import { correspond, pluriel } from "./stock.vue";
+import { correspond, nomEtSorte, pluriel } from "./stock.vue";
 import { nomLisibleDe } from "../ui/noms";
 import { AjouterAuStock } from "../ui/Ajouter";
 import {
@@ -133,8 +133,8 @@ function Contenu({
     void (a.rentre ? rentrer(base, a.cle, false) : cocher(base, a.cle, !a.coche));
   };
   const retirer = (m: LigneAAcheter) => {
-    void retirerDeLaListe(base, m.ingredient);
-    setDernier({ texte: `${m.nom} retiré de la liste`, annuler: () => remettreALaListe(base, m.ingredient, m) });
+    void retirerDeLaListe(base, m);
+    setDernier({ texte: `${nomEtSorte(m.nom, m.variete ?? "")} retiré de la liste`, annuler: () => remettreALaListe(base, m, m) });
   };
 
   // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
@@ -161,6 +161,8 @@ function Contenu({
   const trouves = restants.filter(garde).length;
   const suggestions = restants.map((a) => ({
     id: a.ligne.id,
+    ...(a.ligne.variete ? { variete: a.ligne.variete } : {}),
+    ...(a.ligne.compte ? { compte: a.ligne.compte } : {}),
     ...(a.ligne.unit === UNITE_PLANCHER ? { unites: Math.max(1, Math.round(a.ligne.qty)) } : {}),
   }));
 
@@ -245,7 +247,8 @@ function Contenu({
                     onClick={() => toucher(a)}
                     // Seule une ligne que RIEN d'autre ne demande se retire : le ✕
                     // d'un article dû à un plat ferait croire que le plat s'en passe.
-                    {...(a.aLaMain && a.ligne.n === 0 && !a.plancher ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
+                    // Une sorte, elle, peut : le fond revient sans sorte (T225).
+                    {...(a.aLaMain && a.ligne.n === 0 && (!a.plancher || a.ligne.variete) ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
                   />
                 ))}
               </div>

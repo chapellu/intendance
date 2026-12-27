@@ -13,7 +13,7 @@ import { creerJeu } from "../model/jeu";
 import type { Evenement } from "../model/journal";
 import { UNITE_PLANCHER, type LignePlancher } from "../model/plancherGardeManger";
 import type { Catalogue } from "../model/types";
-import { aLaMainVisibles, quantiteDeLArticle, raisonDeLArticle, vueDesCourses } from "./courses.vue";
+import { aLaMainVisibles, quantiteDeLArticle, raisonDeLArticle, texteDeLaListe, vueDesCourses } from "./courses.vue";
 
 const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
 
@@ -82,7 +82,7 @@ describe("la base", () => {
       { ingredient: "pates", nom: "pâtes", unites: 3, ajouteLe: 2_000, par: "Claude" },
     ]);
     // Annuler remet exactement l'ancienne.
-    await remettreALaListe(base, "pates", avant);
+    await remettreALaListe(base, { ingredient: "pates" }, avant);
     expect(await lireAAcheter(base)).toEqual([avant]);
   });
 
@@ -94,10 +94,10 @@ describe("la base", () => {
 
   test("retirer l'enlève ; remettre sans ancienne aussi", async () => {
     await ajouterALaListe(base, { ingredient: "pates", nom: "pâtes", unites: 2 });
-    await retirerDeLaListe(base, "pates");
+    await retirerDeLaListe(base, { ingredient: "pates" });
     expect(await lireAAcheter(base)).toEqual([]);
     await ajouterALaListe(base, { ingredient: "riz", nom: "riz", unites: 1 });
-    await remettreALaListe(base, "riz", null);
+    await remettreALaListe(base, { ingredient: "riz" }, null);
     expect(await lireAAcheter(base)).toEqual([]);
   });
 
@@ -176,6 +176,101 @@ describe("la liste", () => {
     await base.courses.put({ cle, coche: true, rentre: false, maj: 1_000 });
     expect((await vue([ligne({ ingredient: "papier-toilette", ajouteLe: 2_000 })])).articles.find((a) => a.cle === cle)!.coche).toBe(false);
     expect((await vue([ligne({ ingredient: "papier-toilette", ajouteLe: 500 })])).articles.find((a) => a.cle === cle)!.coche).toBe(true);
+  });
+});
+
+describe("T225 — la sorte et l'unité", () => {
+  const vue = async (main: LigneAAcheter[], planchers: LignePlancher[] = []) =>
+    vueDesCourses(catalogue, new Map(), await lireCourses(base), planchers, 0, main);
+  const dites = (v: Awaited<ReturnType<typeof vue>>) => v.articles.map((a) => `${a.ligne.nom} : ${quantiteDeLArticle(a.ligne)}`).sort();
+  const SPAGHETTI = ligne({ ingredient: "pates", nom: "pâtes", variete: "spaghetti", unites: 2 });
+  const PENNE = ligne({ ingredient: "pates", nom: "pâtes", variete: "penne" });
+  const POT = { mot: "pot", parUnite: { amount: 1, unit: "pièce" } };
+
+  test("deux sortes font deux lignes, que la base garde à part", async () => {
+    await ajouterALaListe(base, SPAGHETTI, 1_000);
+    await ajouterALaListe(base, PENNE, 1_000);
+    const lues = await lireAAcheter(base);
+    expect(lues.length).toBe(2);
+    const v = await vue(lues);
+    expect(dites(v)).toEqual(["pâtes (penne) : 1 paquet de 1 kg", "pâtes (spaghetti) : 2 paquets de 1 kg"]);
+    expect(new Set(v.articles.map((a) => a.cle)).size).toBe(2);
+    await retirerDeLaListe(base, PENNE);
+    expect((await lireAAcheter(base)).map((l) => l.variete)).toEqual(["spaghetti"]);
+  });
+
+  test("une sorte voulue répond au plancher ; le reste garde sa ligne sans sorte", async () => {
+    const couvert = await vue([SPAGHETTI], [sous({ ingredient: "pates", nom: "pâtes", manque: 2 })]);
+    expect(dites(couvert)).toEqual(["pâtes (spaghetti) : 2 paquets de 1 kg"]);
+    expect(couvert.articles[0]!.plancher).not.toBeNull();
+    const partiel = await vue([PENNE], [sous({ ingredient: "pates", nom: "pâtes", manque: 3 })]);
+    expect(dites(partiel)).toEqual(["pâtes (penne) : 1 paquet de 1 kg", "pâtes : 2 paquets de 1 kg"]);
+    expect(partiel.articles.find((a) => a.ligne.variete)!.plancher).toBeNull();
+  });
+
+  test("les yaourts du fond se disent en pots, et rentrent en pots", async () => {
+    const v = await vue([], [sous({ ingredient: "yaourt-nature", a: 1, niveau: 6, manque: 8 })]);
+    const a = v.articles[0]!;
+    expect(quantiteDeLArticle(a.ligne)).toBe("32 pots");
+    expect(raisonDeLArticle(a)).toBe("il en reste 4 pots, vous en voulez 24 pots");
+    await rentrer(base, a.cle, true, v.panier);
+    const [e] = await lireJournal(base);
+    expect(e?.sorte === "entree" && e.lignes[0]).toMatchObject({ unites: 32, ...POT });
+  });
+
+  test("une unité choisie se garde ; le plancher plus grand se dit dans la sienne", async () => {
+    const seize = ligne({ ingredient: "yaourt-nature", unites: 16, ...POT });
+    expect(dites(await vue([seize]))).toEqual(["yaourt nature : 16 pots"]);
+    const v = await vue([seize], [sous({ ingredient: "yaourt-nature", manque: 6 })]);
+    expect(dites(v)).toEqual(["yaourt nature : 24 pots"]);
+    const vrac = ligne({ ingredient: "pommes", unites: 1, mot: "", parUnite: { amount: 1500, unit: "g" } });
+    expect(dites(await vue([vrac]))).toEqual(["pommes : 1,5 kg"]);
+    expect(dites(await vue([vrac], [sous({ ingredient: "pommes", manque: 2 })]))).toEqual(["pommes : 2 kg"]);
+    const bocaux = ligne({ ingredient: "miel", unites: 2, mot: "bocal", parUnite: { amount: 750, unit: "g" } });
+    expect(dites(await vue([bocaux]))).toEqual(["miel : 2 bocaux de 750 g"]);
+  });
+
+  test("la barquette de jambon s'achète en barquette, et rentre en tranches", async () => {
+    const v = await vue([], [sous({ ingredient: "jambon-cru", manque: 1 })]);
+    expect(quantiteDeLArticle(v.articles[0]!.ligne)).toBe("1 barquette de 90 g");
+    await rentrer(base, v.articles[0]!.cle, true, v.panier);
+    const [e] = await lireJournal(base);
+    expect(e?.sorte === "entree" && e.lignes[0]).toMatchObject({ unites: 6, mot: "tranche" });
+  });
+
+  test("rangée, elle entre au stock avec sa sorte et ne satisfait pas l'autre", async () => {
+    const hier = Date.now() - 5_000;
+    await ajouterALaListe(base, SPAGHETTI, hier);
+    await ajouterALaListe(base, PENNE, hier);
+    const v = await vue(await lireAAcheter(base));
+    await rentrer(base, v.articles.find((a) => a.ligne.variete === "penne")!.cle, true, v.panier);
+    const j = await lireJournal(base);
+    expect(j[0]?.sorte === "entree" && j[0].lignes[0]).toMatchObject({ ingredient: "pates", variete: "penne", unites: 1 });
+    expect(encoreAAcheter(await lireAAcheter(base), j).map((l) => l.variete)).toEqual(["spaghetti"]);
+  });
+
+  test("une entrée qui ne dit pas sa sorte répond à toutes", () => {
+    expect(encoreAAcheter([SPAGHETTI, PENNE], [entree("pates", "2026-12-21", SPAGHETTI.ajouteLe + 1)])).toEqual([]);
+  });
+
+  test("la semaine garde sa ligne et sa clé : elle prend la sorte, ou les annonce", async () => {
+    const semaine = new Map([["pates|g", { id: "pates", nom: "pâtes", qty: 500, unit: "g", n: 1 }]]);
+    const v = (m: LigneAAcheter[]) => vueDesCourses(catalogue, semaine, new Map(), [], 0, m);
+    const une = v([SPAGHETTI]).articles;
+    expect(une.map((a) => [a.cle, a.ligne.nom, a.ligne.variete])).toEqual([["pates|g", "pâtes (spaghetti)", "spaghetti"]]);
+    const deux = v([SPAGHETTI, PENNE]).articles;
+    expect(deux.length).toBe(1);
+    expect(deux[0]!.ligne.variete).toBeUndefined();
+    expect(raisonDeLArticle(deux[0]!)).toBe("pour 1 plat · aussi demandé à la main (2 spaghetti, 1 penne)");
+    expect(semaine.get("pates|g")!.nom).toBe("pâtes");
+  });
+
+  test("le relevé du magasin ne met pas des penne pour des spaghetti", async () => {
+    const refs = { magasin: "x", releve: "2026-12-20", articles: { pates: { statut: "ok", produit: "Penne rigate", ean: "1", conditionnement: "paquet 500 g" } } } as never;
+    const v = await vue([SPAGHETTI, PENNE]);
+    const t = texteDeLaListe(v.articles, refs, "2026-12-27");
+    expect(t).toMatch(/AU PANIER \(1\)\npates \| Penne rigate/);
+    expect(t).toMatch(/À CHERCHER \(1\)\npates \| pâtes \(spaghetti\) \| besoin 2 paquets/);
   });
 });
 

@@ -67,7 +67,8 @@
 
 import { POIDS_PIECE } from "./unites";
 import { classeDe, contexte } from "./journal";
-import type { Classe, EtatIngredient, Rejeu } from "./journal";
+import type { Classe, EtatIngredient, LotPlacard, Rejeu } from "./journal";
+import type { PiecesDAchat } from "./calcul";
 import type { Catalogue, Quantite, Usage } from "./types";
 import { contenuDUnite } from "./paquet";
 import { deSaison } from "./saisons";
@@ -183,6 +184,36 @@ export function unitesDAchat(catalogue: Catalogue): Map<string, string> {
   const aliases = catalogue.rayons.aliases;
   return new Map(
     (catalogue.fond?.denrees ?? []).map((d) => [aliases[d.ingredient] ?? d.ingredient, d.unite]),
+  );
+}
+
+/**
+ * Ce qui se mange un par un, et combien une unité d'achat en contient — T225.
+ * « pack de 4 » → 4 pots ; « barquette de 90 g » → 6 tranches. `null` pour le
+ * reste, et quand l'achat ne dit pas son contenu.
+ */
+export function piecesDAchat(catalogue: Catalogue, id: string, achat: string | undefined): PiecesDAchat | null {
+  const p = catalogue.rayons.pieces?.[id];
+  if (!p) return null;
+  const contenu = achat ? contenuDUnite(achat) : null;
+  const parAchat = contenu?.unit === "pièce" ? contenu.amount : contenu?.unit === "g" ? Math.round(contenu.amount / p.grammes) : 1;
+  return { mot: p.mot, grammes: p.grammes, parAchat: Math.max(1, parAchat), aLaPiece: contenu?.unit === "pièce" };
+}
+
+/** Ce que pèsent `n` unités choisies à la main, en unités d'achat du fond —
+ *  T225. Un emballage au contenu inconnu en vaut un. */
+export function enAchats(
+  catalogue: Catalogue,
+  id: string,
+  achat: string | undefined,
+  l: { unites: number; mot?: string; parUnite?: Quantite | null },
+): number {
+  if (l.mot === undefined) return l.unites;
+  const lot: LotPlacard = { ingredient: id, zone: "", unites: l.unites, parUnite: l.parUnite ?? null, etat: "sec", entame: null, court: false, mot: l.mot };
+  return unitesReelles(
+    { lots: [lot], unites: l.unites },
+    achat ? contenuDUnite(achat) : null,
+    catalogue.rayons.pieces?.[id]?.grammes,
   );
 }
 

@@ -344,4 +344,7 @@ export function jourISO(d: Date): string {
 
 export const cleCreneau = (jour: string, repas: RepasId): string => `${jour}|${repas}`;
 
-export const cleArticle = (id: string, unit: string): string => `${id}|${unit}`;
+export const cleArticle = (id: string, unit: string, variete?: string): string =>
+  // T225 — la sorte au milieu : la clé finit toujours par son unité, et commence
+  // toujours par son ingrédient.
+  variete ? `${id}|${variete}|${unit}` : `${id}|${unit}`;

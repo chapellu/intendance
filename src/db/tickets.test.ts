@@ -37,7 +37,7 @@ describe("rentrerUnTicket", () => {
         { cle: "gf|J|POTIMARRON", ingredient: "potimarron", unites: 1, parUnite: { amount: 1060, unit: "g" }, prixTTC: 2.63 },
         { cle: "gf|J|SAC CABAS", ingredient: null, unites: 1, parUnite: null, prixTTC: 0.1 },
       ],
-      new Map([["potimarron", ["g"]]]),
+      new Map([["potimarron", [{ cle: "potimarron|g" }]]]),
       AUJOURDHUI,
     );
     expect(r).toEqual({ rentrees: 1, cochees: 1 });

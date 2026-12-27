@@ -7,7 +7,7 @@
 //
 // La photo, elle, n'arrive jamais ici : elle ne quitte pas l'écran.
 
-import { cleArticle, type Base } from "./schema";
+import type { Base } from "./schema";
 import { journaliserEntree } from "./journal";
 import type { LigneEntree } from "../model/journal";
 import type { Appris } from "../model/ticketCorrespondance";
@@ -23,6 +23,12 @@ export async function apprendre(
 ): Promise<void> {
   const maj = Date.now();
   await base.libelles.bulkPut(choix.map((c) => ({ ...c, maj })));
+}
+
+/** Une ligne de la liste que le ticket peut cocher. */
+export interface ArticleAttendu {
+  cle: string;
+  variete?: string;
 }
 
 export interface LigneDuTicket {
@@ -44,8 +50,8 @@ export async function rentrerUnTicket(
   base: Base,
   jour: string,
   lignes: readonly LigneDuTicket[],
-  /** Les articles de la liste en cours : id d'ingrédient → unités possibles. */
-  liste: ReadonlyMap<string, readonly string[]> = new Map(),
+  /** Les articles de la liste en cours, par ingrédient. */
+  liste: ReadonlyMap<string, readonly ArticleAttendu[]> = new Map(),
   aujourdhui = new Date(),
 ): Promise<{ rentrees: number; cochees: number }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Error(`ticket sans date : « ${jour} »`);
@@ -74,7 +80,7 @@ export async function rentrerUnTicket(
     // LA LISTE SE COCHE TOUTE SEULE : l'article est acheté ET rangé. Pas de
     // seconde entrée au stock — elle vient d'être faite, avec le vrai poids.
     const maj = Date.now();
-    const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).map((u) => cleArticle(l.ingredient, u))))];
+    const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).map((a) => a.cle)))];
     await base.courses.bulkPut(cles.map((cle) => ({ cle, coche: false, rentre: true, maj })));
     return { rentrees: pourLaCuisine.length, cochees: cles.length };
   });

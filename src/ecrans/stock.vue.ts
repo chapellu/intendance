@@ -1143,6 +1143,9 @@ export function motDuPaquet(catalogue: Catalogue, id: string): string | null {
     (d) => alias(d.ingredient) === id,
   );
   const mot = fond?.unite.trim().split(/\s+/)[0]?.toLowerCase();
+  // « 1 kg en vrac » n'a pas d'emballage : deux kilos de pommes se lisaient
+  // « 2 1s » (T225).
+  if (mot && /^\d/.test(mot)) return null;
   if (mot) return mot;
   const releve = catalogue.gardeManger.denrees.find((d) => alias(d.ingredient) === id);
   if (!releve) return null;

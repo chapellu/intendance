@@ -7355,5 +7355,19 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « + Ajouter ici » sous l'étagère ouverte ; le bouton du haut suit aussi, une fois un meuble touché
 - [x] « Tout recompter » compte par sorte, et seulement cette étagère
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
-- [ ] La liste de courses et les tickets ne disent pas encore la sorte
+- [x] La liste de courses dit la sorte (T225)
+- [ ] Les tickets ne disent pas encore la sorte
 - [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
+
+## T225 — La liste de courses dit la sorte et l'unité
+
+La suite de T224 : ce qu'on veut acheter se dit comme ce qu'on a.
+
+- [x] « + À acheter » demande la sorte et l'unité, avec le même panneau que le stock. « spaghetti » trouve les pâtes
+- [x] Une ligne par sorte : ranger les penne laisse les spaghetti sur la liste. Une entrée qui ne dit pas sa sorte répond à toutes
+- [x] Une sorte voulue répond au plancher : « il manque 2 pâtes » et « 2 spaghetti » font deux paquets, pas quatre ; ce qui manque encore garde sa ligne sans sorte
+- [x] Les yaourts du fond se lisent en pots (« 24 pots »). Le jambon s'achète en barquette et rentre en tranches
+- [x] Ranger garde la sorte et l'unité au stock ; redemander repart de la dernière unité choisie
+- [x] « Copier pour Carrefour » : si le relevé connaît une autre sorte, la ligne passe dans « à chercher » au lieu d'emporter le mauvais produit
+- [x] Au stock, deux kilos de pommes se lisaient « 2 1s » : ce qui s'achète en vrac n'a pas d'emballage
+- [ ] Une ligne que la semaine porte garde sa quantité : la main l'annote, elle ne l'augmente pas
