@@ -31,7 +31,7 @@ import type { Jeu } from "../model/jeu";
 import { chemin, ENTREE_CUISINE } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
 import { majuscule } from "../ui/format";
-import { Annulable, Bouton, Note, Partage, Pile, Section, Titre, type Fait } from "../ui/kit";
+import { Annulable, Bouton, LienBouton, Note, Partage, Pile, Section, Titre, type Fait } from "../ui/kit";
 import { gesteDuJour } from "./aujourdhui.vue";
 import { lignesDuJour, type LigneDuJour } from "./repas.vue";
 import { typeDuGeste, vueDuCockpit, type CarteFacette, type Tache, type VueCockpit } from "./cockpit.vue";
@@ -145,6 +145,10 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
       <Facette nom="Jardin" classe="jardin" href={chemin({ ecran: "jardin" })} carte={carteDuJardin()} />
 
       </Section>
+
+      <LienBouton variante="discret" large href={chemin({ ecran: "bilan" })}>
+        Le mois : jeté et restes
+      </LienBouton>
 
       <Sauvegarde />
       </Pile>

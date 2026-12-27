@@ -39,6 +39,9 @@ export interface CleCreneau {
 export type Route =
   | { ecran: "cockpit" }
   | { ecran: "jardin" }
+  // LE MOIS — le bilan du jeté et des restes, sans paramètre : il se recalcule
+  // depuis aujourd'hui.
+  | { ecran: "bilan" }
   // LE BUDGET — des vues courtes, sans paramètre : le mois type, les
   // provisions, les enveloppes, l'épargne, les relevés. Aucune ne vise une
   // date : tout ce qu'elles affichent se recalcule depuis aujourd'hui.
@@ -141,6 +144,7 @@ const SANS_PARAM: Record<string, Ecran> = {
   "": "cockpit",
   cockpit: "cockpit",
   jardin: "jardin",
+  bilan: "bilan",
   budget: "budget",
   "budget/provisions": "provisions",
   "budget/enveloppes": "enveloppes",
@@ -178,6 +182,7 @@ export function chemin(r: Route): string {
   switch (r.ecran) {
     case "cockpit": return "#/cockpit";
     case "jardin": return "#/jardin";
+    case "bilan": return "#/bilan";
     case "budget": return "#/budget";
     case "provisions": return "#/budget/provisions";
     case "enveloppes": return "#/budget/enveloppes";

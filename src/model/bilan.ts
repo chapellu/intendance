@@ -1,0 +1,149 @@
+// « Le mois » — ce qui a été jeté, et les repas qu'un reste a servis, ces 30
+// jours contre les 30 d'avant.
+//
+// LECTURE SEULE, ET RIEN À STOCKER. Le journal dit déjà tout : une réponse
+// « jeté » (`EvtDevenir`) et une cuisson (`EvtCuisine`) dont le plat se sert
+// d'un reste ou d'une boîte du dépôt (`plat.accepts`) plutôt que de cuisiner.
+// Le bilan se recalcule à chaque ouverture ; l'écrire en base, c'est se
+// garantir qu'il divergera un jour du journal.
+//
+// LA FENÊTRE EST GLISSANTE ET FINIT AUJOURD'HUI, INCLUS : J-0 à J-29 pour la
+// période courante, J-30 à J-59 pour celle d'avant. Les routines (petit-déj,
+// goûter) ne comptent pour rien : elles ne sont ni une cuisine ni un choix.
+
+import type { EvtCuisine, Evenement } from "./journal";
+import type { Catalogue, EmitKind, Plat } from "./types";
+
+export const JOURS_DU_BILAN = 30;
+/** En dessous, une comparaison ne dit rien : trois repas notés d'un côté, vingt
+ *  de l'autre, ce n'est pas une tendance. */
+export const REPAS_MINIMUM = 5;
+
+export type Tendance = "mieux" | "pareil" | "moins-bien" | "pas-assez";
+
+export interface Periode {
+  /** Les repas notés : les cuissons, routines exclues. */
+  repasNotes: number;
+  /** Les réponses « jeté ». */
+  jetes: number;
+  /** Les ingrédients jetés, le plus souvent jeté d'abord (puis par nom). */
+  ingredientsJetes: { ingredient: string; fois: number }[];
+  /** Les repas servis par un reste ou une boîte, sans cuisiner. */
+  servisParUnReste: number;
+}
+
+export interface Statistique {
+  courante: number;
+  precedente: number;
+  tendance: Tendance;
+}
+
+export type Suggestion =
+  | { sorte: "jete"; ingredient: string; fois: number }
+  | { sorte: "reste"; auDepot: number };
+
+export interface Bilan {
+  courante: Periode;
+  precedente: Periode;
+  jete: Statistique;
+  restes: Statistique;
+  suggestions: Suggestion[];
+  /** Rien à lire dans les deux périodes : ni repas noté, ni réponse. */
+  vide: boolean;
+}
+
+const JOUR_MS = 86_400_000;
+
+const rang = (jour: string): number => {
+  const [a, m, j] = jour.split("-").map(Number) as [number, number, number];
+  return Math.round(Date.UTC(a, m - 1, j) / JOUR_MS);
+};
+
+/** Ce plat se sert-il d'un reste ou d'une boîte du dépôt ? Un `accepts` requis
+ *  qui vise un lot précis ou toute une classe de restes. */
+export const serviParUnReste = (p: Plat | undefined): boolean =>
+  !!p && p.accepts.some((a) => a.requis && (a.kind === "reste-plat" || a.type !== null));
+
+/**
+ * Les lots du dépôt qui peuvent servir un repas sans cuisiner : un reste de
+ * plat, ou un lot dont un plat du catalogue a besoin par son type. LA MÊME
+ * RÈGLE QUE `serviParUnReste` — sinon le bilan compterait des repas servis par
+ * une boîte que la suggestion, elle, ne verrait jamais au dépôt.
+ */
+export function lotsQuiServent(
+  lots: readonly { type: string; kind: EmitKind }[],
+  catalogue: Catalogue,
+): number {
+  const vises = new Set(
+    catalogue.plats.flatMap((p) => p.accepts.filter((a) => a.requis && a.type !== null).map((a) => a.type!)),
+  );
+  return lots.filter((l) => l.kind === "reste-plat" || vises.has(l.type)).length;
+}
+
+function periodeVide(): Periode {
+  return { repasNotes: 0, jetes: 0, ingredientsJetes: [], servisParUnReste: 0 };
+}
+
+function tendance(courante: Periode, precedente: Periode, a: number, b: number, pireSiHausse: boolean): Tendance {
+  if (courante.repasNotes < REPAS_MINIMUM || precedente.repasNotes < REPAS_MINIMUM) return "pas-assez";
+  if (a === b) return "pareil";
+  return (a > b) === pireSiHausse ? "moins-bien" : "mieux";
+}
+
+/**
+ * `restesAuDepot` : ce que le dépôt contient aujourd'hui en restes ou en boîtes.
+ * Sans lui (0), un recul des restes ne suggère rien : on ne propose pas de
+ * mettre au menu ce qui n'est pas là.
+ */
+export function bilan(
+  evenements: readonly Evenement[],
+  catalogue: Catalogue,
+  aujourdhui: string,
+  restesAuDepot = 0,
+): Bilan {
+  const plats = new Map(catalogue.plats.map((p) => [p.id, p]));
+  const periodes = [periodeVide(), periodeVide()] as const;
+  const fois = [new Map<string, number>(), new Map<string, number>()] as const;
+  const origine = rang(aujourdhui);
+
+  for (const e of evenements) {
+    const age = origine - rang(e.jour);
+    if (age < 0 || age >= 2 * JOURS_DU_BILAN) continue;
+    const i = age < JOURS_DU_BILAN ? 0 : 1;
+    const p = periodes[i]!;
+    if (e.sorte === "cuisine") {
+      if ((e as EvtCuisine).routine) continue;
+      p.repasNotes++;
+      if (serviParUnReste(plats.get(e.plat))) p.servisParUnReste++;
+    } else if (e.sorte === "devenir" && e.devenu === "jete") {
+      p.jetes++;
+      fois[i]!.set(e.ingredient, (fois[i]!.get(e.ingredient) ?? 0) + 1);
+    }
+  }
+  for (const i of [0, 1] as const)
+    periodes[i]!.ingredientsJetes = [...fois[i]!]
+      .map(([ingredient, n]) => ({ ingredient, fois: n }))
+      .sort((x, y) => y.fois - x.fois || x.ingredient.localeCompare(y.ingredient));
+
+  const [courante, precedente] = periodes;
+  const jete: Statistique = {
+    courante: courante.jetes,
+    precedente: precedente.jetes,
+    tendance: tendance(courante, precedente, courante.jetes, precedente.jetes, true),
+  };
+  const restes: Statistique = {
+    courante: courante.servisParUnReste,
+    precedente: precedente.servisParUnReste,
+    tendance: tendance(courante, precedente, courante.servisParUnReste, precedente.servisParUnReste, false),
+  };
+
+  const suggestions: Suggestion[] = [];
+  const premier = courante.ingredientsJetes[0];
+  if (jete.tendance === "moins-bien" && premier)
+    suggestions.push({ sorte: "jete", ingredient: premier.ingredient, fois: premier.fois });
+  if (restes.tendance === "moins-bien" && restesAuDepot > 0)
+    suggestions.push({ sorte: "reste", auDepot: restesAuDepot });
+
+  const vide = periodes.every((p) => p.repasNotes === 0 && p.jetes === 0);
+  return { courante, precedente, jete, restes, suggestions, vide };
+}
