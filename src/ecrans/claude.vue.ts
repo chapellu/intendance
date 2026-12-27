@@ -249,6 +249,26 @@ export function planDuStock(
   });
 }
 
+/* ═══════════════════════════════════════════════════════════ plus de */
+
+/** « Plus de carottes » : ce qui sort du stock, et ce qui ne le peut pas.
+ *  Un produit inconnu, ou connu mais absent du stock, se dit sur la carte —
+ *  l'écrire à zéro inventerait un changement. */
+export function planDuPlusDe(
+  rejeu: Rejeu,
+  resolus: readonly Resolu[],
+): { retires: string[]; inconnus: string[]; absents: string[] } {
+  const retires = new Set<string>();
+  const inconnus: string[] = [];
+  const absents: string[] = [];
+  for (const r of resolus) {
+    if (r.nouveau) inconnus.push(r.nom);
+    else if (rejeu.parIngredient.get(r.ingredient)?.lots.length) retires.add(r.ingredient);
+    else absents.push(r.nom);
+  }
+  return { retires: [...retires], inconnus, absents };
+}
+
 /* ═══════════════════════════════════════════════════════════ le menu */
 
 export interface LigneDeMenu {

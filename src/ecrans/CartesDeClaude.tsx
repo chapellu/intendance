@@ -32,6 +32,7 @@ import {
   planDeCuisson,
   planDuMenu,
   planDuMidiSaute,
+  planDuPlusDe,
   planDuStock,
   type LigneDArticle,
   type OuVaLeReste,
@@ -194,18 +195,13 @@ function CarteStock({ p, c, g }: { p: De<"stock">; c: Cuisine; g: Geste }) {
 }
 
 function CartePlusDe({ p, c, g }: { p: De<"plus-de">; c: Cuisine; g: Geste }) {
-  const l = p.ingredients.map((a) => c.resolu(a));
-  const suivis = l.filter((r) => !r.nouveau).map((r) => r.ingredient);
-  const inconnus = l.filter((r) => r.nouveau).map((r) => r.nom);
-  const aLister = l.map((r) => ({ ingredient: r.ingredient, nom: r.nom, unites: 1 }));
+  const { retires, inconnus, absents } = planDuPlusDe(c.rejeu, p.ingredients.map((a) => c.resolu(a)));
   return (
     <>
-      {inconnus.length ? <Note>L’app ne suit pas : {inconnus.join(", ")}. Rien à y retirer.</Note> : null}
-      <Gestes p={p} g={g} {...(suivis.length ? { nom: "Retirer du stock", faire: () => accepterPlusDe(p, suivis) } : {})}>
-        <Bouton inactif={g.occupe} onClick={() => g.agir(() => accepterPlusDe(p, suivis, aLister))}>
-          {suivis.length ? "Retirer et racheter" : "Mettre sur la liste"}
-        </Bouton>
-      </Gestes>
+      {inconnus.length ? <Note>L’app ne connaît pas : {inconnus.join(", ")}. Rien à y retirer.</Note> : null}
+      {absents.length ? <Note>Déjà absent du stock : {absents.join(", ")}. Rien à y retirer.</Note> : null}
+      {retires.length ? <Note>Le stock tombe à zéro ; la liste le reprend si le calcul le demande.</Note> : null}
+      <Gestes p={p} g={g} {...(retires.length ? { nom: "Plus au stock", faire: () => accepterPlusDe(p, retires) } : {})} />
     </>
   );
 }
@@ -236,7 +232,9 @@ function CarteMidi({ p, c, g }: { p: De<"pas-ce-midi">; c: Cuisine; g: Geste }) 
       {deja ? (
         <Note>Un repas est déjà noté comme cuisiné ce midi-là.</Note>
       ) : (
-        <Note>Rien ne sort du stock pour ce repas.{remplace ? ` ${remplace} s’enlève du menu.` : ""}</Note>
+        <Note>
+          Pas de repas à la maison {jourDit(p.jour, c.aujourdhui)} midi. Rien ne sort du stock pour ce repas.{remplace ? ` ${remplace} s’enlève du menu.` : ""}
+        </Note>
       )}
       <Gestes p={p} g={g} {...(deja ? {} : { nom: "Pas ce midi", faire: () => accepterPasCeMidi(p.id, c.jeu.catalogue, p.jour) })} />
     </>

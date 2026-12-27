@@ -21,6 +21,7 @@ import {
   planDeCuisson,
   planDuMenu,
   planDuMidiSaute,
+  planDuPlusDe,
   planDuStock,
   refDuLot,
   sorteDite,
@@ -141,6 +142,17 @@ describe("ce qui a été dit, et ce qui s'écrit", () => {
     expect(oeufs!.apres).toBe("3 œufs");
     expect(truc).toMatchObject({ avant: "rien", apres: null, correction: null, dit: "3 tranches" });
   });
+});
+
+test("« plus de » ne retire que ce qui est au stock ; l'absent et l'inconnu se disent", () => {
+  const m = monde();
+  const r = (ingredient: string, nom: string, nouveau = false) => ({ ingredient, nom, nouveau });
+  expect(planDuPlusDe(m.rejeu, [r("riz", "riz"), r("lait", "lait"), r("truc", "truc", true), r("riz", "riz basmati")])).toEqual({
+    retires: ["riz"],
+    absents: ["lait"],
+    inconnus: ["truc"],
+  });
+  expect(planDuPlusDe(monde({ evts: [entree("lait", 2)] }).rejeu, [r("lait", "lait")]).retires).toEqual(["lait"]);
 });
 
 describe("la sorte dite", () => {

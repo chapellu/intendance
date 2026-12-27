@@ -435,12 +435,31 @@ describe("« il reste trois œufs »", () => {
   });
 });
 
-test("« plus de carottes » : le stock tombe à zéro, les cartes lancées l'oublient, la liste la reçoit si on veut", async () => {
-  await poserCeSoir(base, catalogue, DAHL, ["carottes", "riz"], new Date());
-  await accepterPlusDe({ id: "z", creeeLe: Date.now() }, ["carottes"], [{ ingredient: "carottes", nom: "carottes", unites: 1 }], base, muet);
-  expect((await enStock("carottes", "2099-01-01"))?.lots ?? []).toEqual([]);
-  expect((await base.creneaux.toArray()).find((c) => c.plat === DAHL)!.ici).toEqual(["riz"]);
-  expect(await lireAAcheter(base)).toMatchObject([{ ingredient: "carottes", par: "Claude" }]);
+describe("« plus de carottes »", () => {
+  test("le stock tombe à zéro, les cartes lancées l'oublient, rien n'est ajouté à la main à la liste", async () => {
+    await poserCeSoir(base, catalogue, DAHL, ["carottes", "riz"], new Date());
+    expect(await accepterPlusDe({ id: "z", creeeLe: Date.now() }, ["carottes"], base, muet)).toBe(true);
+    expect((await enStock("carottes", "2099-01-01"))?.lots ?? []).toEqual([]);
+    expect((await base.creneaux.toArray()).find((c) => c.plat === DAHL)!.ici).toEqual(["riz"]);
+    expect(await lireAAcheter(base)).toEqual([]);
+    expect(((await base.reglages.get(CLE_TRAITEES))!.valeur as Record<string, Traitee>)["z"]!.statut).toBe("acceptee");
+  });
+
+  test("un seul geste, un seul accusé, même touché deux fois", async () => {
+    const { f, appels } = fauxServeur({ [`POST ${URL_BOITE}/propositions/z`]: () => ({ status: 200, json: {} }) });
+    await allumer();
+    const p = { id: "z", creeeLe: Date.now() };
+    expect(await accepterPlusDe(p, ["carottes"], base, f)).toBe(true);
+    expect(await accepterPlusDe(p, ["carottes"], base, f)).toBe(false);
+    expect(await refuser("z", base, f)).toBe(false);
+    expect((await lireJournal(base)).filter((e) => e.sorte === "observation").length).toBe(1);
+    expect(appels.map((a) => a.corps)).toEqual([{ statut: "acceptee" }]);
+  });
+
+  test("rien de connu à retirer : la carte reste", async () => {
+    expect(await accepterPlusDe({ id: "z", creeeLe: 1 }, [], base, muet)).toBe(false);
+    expect(await base.reglages.get(CLE_TRAITEES)).toBeUndefined();
+  });
 });
 
 describe("« pas ce midi »", () => {
@@ -452,6 +471,16 @@ describe("« pas ce midi »", () => {
     const diner = (await creneau("2026-10-19", "diner"))!;
     expect(diner).toMatchObject({ plat: DAHL, parts: null });
     expect(diner).not.toHaveProperty("midi");
+  });
+
+  test("touché deux fois : un seul geste, un seul accusé", async () => {
+    const { f, appels } = fauxServeur({ [`POST ${URL_BOITE}/propositions/m`]: () => ({ status: 200, json: {} }) });
+    await allumer();
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-20", base, f, LUNDI)).toBe(true);
+    expect(await accepterPasCeMidi("m", catalogue, "2026-10-20", base, f, LUNDI)).toBe(false);
+    expect(await refuser("m", base, f)).toBe(false);
+    expect(appels.map((a) => a.corps)).toEqual([{ statut: "acceptee" }]);
+    expect(((await base.reglages.get(CLE_TRAITEES))!.valeur as Record<string, Traitee>)["m"]!.statut).toBe("acceptee");
   });
 
   test("un midi déjà cuisiné ne s'efface pas", async () => {
