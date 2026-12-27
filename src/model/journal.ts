@@ -45,7 +45,7 @@ import { boitesDeLaLigne, boitesDuCatalogue, contenuDUnite, type Boite } from ".
 
 /* ══════════════════════════════════════════════════════ les trois événements */
 
-export type SorteEvenement = "cuisine" | "observation" | "entree" | "deplacement";
+export type SorteEvenement = "cuisine" | "observation" | "entree" | "deplacement" | "precision";
 
 interface Commun {
   id?: number;
@@ -151,6 +151,12 @@ export interface Constat {
    * tous les lots de l'ingrédient (ou de la zone) par UN entamé de ce poids.
    */
   grammes?: number;
+  /**
+   * T224 — LA SORTE COMPTÉE : « deux paquets de spaghetti », sans toucher aux
+   * étoiles. `""` : les lots dont la sorte n'est pas dite. Absent (tout ce qui a
+   * été écrit avant T224), le constat porte sur toutes les sortes à la fois.
+   */
+  variete?: string;
 }
 
 /**
@@ -198,6 +204,10 @@ export interface LigneEntree {
   /** Ce que la ligne a coûté, en euros TTC nets (tare et remise déduites),
    *  quand un ticket l'a dit — T138. Absent partout ailleurs. */
   prixTTC?: number;
+  /** T224 — laquelle, quand la main l'a dit. */
+  variete?: string;
+  /** T224 — voir `LotPlacard.mot`. */
+  mot?: string;
 }
 
 export interface EvtEntree extends Commun {
@@ -223,9 +233,37 @@ export interface EvtDeplacement extends Commun {
   vers: string;
   /** Combien d'unités, l'entamée comptant pour une. `null` : tout ce qui est là. */
   unites: number | null;
+  /** T224 — la sorte qui bouge ; même règle que `Constat.variete`. */
+  variete?: string;
 }
 
-export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement;
+/**
+ * Dire mieux ce qu'on a — T224 : la sorte, l'emballage, ce qu'il contient.
+ *
+ * RIEN N'ENTRE NI NE SORT, et la confiance ne bouge pas : ce sont les mêmes
+ * paquets, mieux nommés. Deux lignes auxquelles on donne la même sorte n'en
+ * font plus qu'une.
+ */
+export interface EvtPrecision extends Commun {
+  sorte: "precision";
+  ingredient: string;
+  /** La place, comme `EvtDeplacement.de`. */
+  de: string | null;
+  /** La sorte qu'avaient ces lots (`""` : non dite). */
+  variete: string;
+  devient: {
+    variete: string;
+    /** `""` : au poids — `parUnite` est alors tout ce qu'il y a. Absent :
+     *  l'emballage habituel, rien ne change. */
+    mot?: string;
+    parUnite?: Quantite | null;
+    /** Recompté dans la nouvelle unité : « un pack » devient « seize pots ».
+     *  Présent, ces lots n'en font plus qu'un ; toujours là au poids. */
+    unites?: number;
+  };
+}
+
+export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision;
 
 /* ═══════════════════════════════════════════════════════════ l'état dérivé */
 
@@ -288,7 +326,16 @@ export interface LotPlacard {
    *  boîte d'œufs neuve ne ressuscite pas celle d'il y a un mois. Absent : un
    *  lot relevé, qui vieillit avec le dernier achat de sa denrée (T137). */
   rentreLe?: string;
+  /** T224 — « spaghetti ». Les recettes ne la lisent pas ; l'étagère, si. */
+  variete?: string;
+  /** T224 — l'emballage choisi à la main (« bocal »), `""` quand on compte au
+   *  poids. Absent : celui du fond ou du relevé (`motDuPaquet`). */
+  mot?: string;
 }
+
+/** La sorte d'un lot, `""` quand personne ne l'a dite — T224. */
+export const varieteDe = (l: Pick<LotPlacard, "variete">): string => l.variete ?? "";
+const deLaSorte = (v: string | undefined) => (l: LotPlacard): boolean => v === undefined || varieteDe(l) === v;
 
 export interface EtatIngredient {
   ingredient: string;
@@ -477,6 +524,8 @@ export interface Contexte {
   /** T140 : la boîte d'un ingrédient dont une boîte entamée se finit
    *  (`entame_se_finit`), quand le fond dit son poids — voir `paquet.ts`. */
   boite: (id: string) => Boite | null;
+  /** T224 — ce que pèse un pot, une tranche. `?` : les contextes des tests. */
+  poidsPiece?: (id: string) => number | null;
 }
 
 export function contexte(catalogue: Catalogue): Contexte {
@@ -533,6 +582,7 @@ export function contexte(catalogue: Catalogue): Contexte {
       return (id: string) => par.get(alias(id)) ?? null;
     })(),
     boite: boitesDuCatalogue(catalogue, alias),
+    poidsPiece: (id) => catalogue.rayons.pieces?.[alias(id)]?.grammes ?? null,
   };
 }
 
@@ -607,7 +657,7 @@ export function sacsEnReserve(rejeu: Pick<Rejeu, "parIngredient">, catalogue?: C
     return n + (par == null ? l.unites : l.unites * par + (l.entame ?? 0));
   }, 0);
 }
-const enPieces = (unit: string): boolean => unit === PIECE || unit === "piece" || unit === "pot";
+const enPieces = (unit: string): boolean => unit === PIECE || unit === "piece" || unit === "pot" || unit === "tranche";
 
 /**
  * À partir de combien de semaines un frais cesse d'être « frais court ».
@@ -879,6 +929,7 @@ export function retirer(
             etat: "frais",
             entame: laisse,
             court: true,
+            ...(lot.variete ? { variete: lot.variete } : {}),
           });
           restePose = laisse;
         }
@@ -1029,6 +1080,7 @@ function amorce(ctx: Contexte, denrees: readonly Denree[]): Map<string, LotPlaca
       // demi-paquet d'un paquet connu (ci-dessus).
       entame: demi ? demi.amount / 2 : null,
       court: false,
+      ...(d.variete ? { variete: d.variete } : {}),
     });
     par.set(id, lots);
   }
@@ -1158,6 +1210,14 @@ export function rejouer(
     if (l.length === 0) lots.delete(SACS);
   };
 
+  // T224 — LE COMPTE FAIT AUJOURD'HUI GAGNE SUR LA RATION D'AUJOURD'HUI. Elle se
+  // retire en fin de journée, mais se lit dès le matin : seize pots comptés à
+  // 18 h en affichaient douze, et les corriger n'y changeait rien. Seuls les
+  // gestes qui comptent une sorte ou une unité le disent ; l'histoire d'avant
+  // T224 se rejoue à l'identique.
+  const comptesLe = new Set<string>();
+  const compter = (id: string, jour: string) => comptesLe.add(`${id}|${jour}`);
+
   for (const e of ordonnes) {
     releverJusquA(e.jour);
     if (e.sorte === "cuisine") {
@@ -1197,6 +1257,7 @@ export function rejouer(
       if (e.sacs) prendreDesSacs(e.sacs);
       for (const d of aRetirer) {
         const id = ctx.alias(d.ingredient);
+        if (e.routine && comptesLe.has(`${id}|${e.jour}`)) continue;
         const l = lots.get(id);
         // Une ration sans lot ne dit rien : le lait n'a jamais été rentré, le
         // petit-déjeuner s'est fait sans l'app. Aucune croyance à dépenser.
@@ -1217,9 +1278,12 @@ export function rejouer(
         // ouvert ; un vrai usage partiel (50 g) reste, lui, à la quantité.
         const entieres = d.grammes != null ? boitesDeLaLigne(ctx.boite(id), d.grammes, d.unite) : null;
         const grammes = entieres ? entieres.quantite : d.grammes;
-        retraits.push(
-          d.pieces != null ? retirer(l, id, d.pieces, PIECE) : retirer(l, id, grammes),
-        );
+        // T224 — « 100 g DE JAMBON » SUR DES TRANCHES : la recette pèse, l'étagère
+        // compte. Le poids d'une tranche fait le pont, arrondi à la tranche.
+        const un = ctx.poidsPiece?.(id) ?? null;
+        const enUn = d.pieces == null && grammes != null && un && l.every((x) => x.parUnite && enPieces(x.parUnite.unit));
+        const pieces = enUn ? Math.max(1, Math.round(grammes / un)) : d.pieces;
+        retraits.push(pieces != null ? retirer(l, id, pieces, PIECE) : retirer(l, id, grammes));
         if (!e.routine) suiviDe(id).depuisVu += 1;
         // T134 — UN INGRÉDIENT ÉPUISÉ SORT DE `parIngredient`, comme après un
         // relevé ou une correction à zéro. Sinon sa clé vide y restait, et
@@ -1237,8 +1301,9 @@ export function rejouer(
       const id = ctx.alias(e.ingredient);
       const l = lots.get(id);
       if (!l) continue;
-      const ici = l.filter((x) => placeDe(id, x) === e.de);
-      const ailleurs = l.filter((x) => placeDe(id, x) !== e.de);
+      const vise = (x: LotPlacard) => placeDe(id, x) === e.de && deLaSorte(e.variete)(x);
+      const ici = l.filter(vise);
+      const ailleurs = l.filter((x) => !vise(x));
       const partis = prelever(ici, e.unites);
       for (const x of partis) {
         x.zone = e.vers;
@@ -1249,10 +1314,44 @@ export function rejouer(
       continue;
     }
 
+    if (e.sorte === "precision") {
+      const id = ctx.alias(e.ingredient);
+      const l = lots.get(id);
+      if (!l) continue;
+      const vise = (x: LotPlacard) => placeDe(id, x) === e.de && varieteDe(x) === e.variete;
+      const ici = l.filter(vise);
+      if (!ici.length) continue;
+      if (e.devient.unites !== undefined) compter(id, e.jour);
+      const { variete, mot, parUnite, unites } = e.devient;
+      const nomme = ici.map((x) => {
+        const { variete: _, ...reste } = x;
+        return { ...reste, ...(variete ? { variete } : {}) } as LotPlacard;
+      });
+      const precis =
+        mot !== undefined && unites !== undefined
+          ? [{ ...nomme[0]!, unites, entame: null, etat: "sec" as const, mot, parUnite: parUnite ?? null }]
+          : nomme.map((x) => {
+              if (mot === undefined) return x;
+              const contenu = parUnite ?? null;
+              const memeUnite = contenu && x.parUnite?.unit === contenu.unit;
+              // Un paquet ouvert ne contient pas plus que le paquet ; sans
+              // contenu comparable, il reste ouvert, sans chiffre.
+              if (x.entame == null) return { ...x, mot, parUnite: contenu };
+              // LE RESTE CONNU NE SE PERD PAS : dire « bocal » sans dire combien il
+              // contient n'efface pas les 500 g qu'il y a dedans.
+              if (!contenu) return { ...x, mot };
+              if (memeUnite) return { ...x, mot, parUnite: contenu, entame: Math.min(x.entame, contenu.amount) };
+              return { ...x, mot, parUnite: contenu, entame: null, unites: x.unites + 1, etat: "entame" as const };
+            });
+      lots.set(id, [...l.filter((x) => !vise(x)), ...precis]);
+      continue;
+    }
+
     if (e.sorte === "entree") {
       for (const ligne of e.lignes) {
         const id = ctx.alias(ligne.ingredient);
         if (ligne.zone === "congelo") congeleLe.set(id, e.jour);
+        if (ligne.mot !== undefined) compter(id, e.jour);
         const l = lots.get(id) ?? [];
         l.push({
           ingredient: id,
@@ -1264,12 +1363,16 @@ export function rejouer(
           // en deux dahls, et l'année simulée n° 4 terminait sur 12 kg de
           // lentilles corail au placard — ou, à l'inverse, une boîte d'œufs
           // survivait à n'importe quel nombre de quiches.
-          parUnite: ligne.parUnite ?? ctx.contenu(id),
+          // T224 — sauf quand la main a choisi un autre emballage : un bocal de
+          // pâtes ne fait pas un paquet d'un kilo.
+          parUnite: ligne.parUnite ?? (ligne.mot === undefined ? ctx.contenu(id) : null),
           etat: ligne.etat,
           entame: null,
           court: false,
           rentreLe: e.jour,
           ...(ligne.zone ? {} : { sansPlace: true as const }),
+          ...(ligne.variete ? { variete: ligne.variete } : {}),
+          ...(ligne.mot !== undefined ? { mot: ligne.mot } : {}),
         });
         lots.set(id, l);
         suiviDe(id).rentreLe = e.jour;
@@ -1287,7 +1390,11 @@ export function rejouer(
       // EXHAUSTIF SUR SA ZONE : ce qui n'y est pas n'y est plus. C'est le seul
       // geste qui puisse dire « il n'y en a plus » sans énumérer les absents.
       for (const [id, l] of lots) {
-        const restants = l.filter((x) => x.zone !== e.zone || vus.has(id));
+        // T224 — un relevé qui compte par sorte est exhaustif sur les sortes aussi.
+        const sortes = e.constats.filter((c) => ctx.alias(c.ingredient) === id && c.variete !== undefined).map((c) => c.variete);
+        const restants = l.filter(
+          (x) => x.zone !== e.zone || (vus.has(id) && (!sortes.length || sortes.includes(varieteDe(x)))),
+        );
         if (restants.length === 0) lots.delete(id);
         else lots.set(id, restants);
       }
@@ -1296,13 +1403,17 @@ export function rejouer(
     // T139 — UNE CORRECTION DE LIGNE DE ZONE ne voit que les lots rangés là.
     // Les autres zones gardent les leurs, et c'est tout l'objet : corriger une
     // ligne ne doit pas faire ce que fait un relevé.
-    const cadre = e.portee === "ingredient" ? e.zone : null;
-
+    // T224 — ET UN CONSTAT QUI DIT SA SORTE non plus, même dans un relevé : il
+    // compte ce que l'étagère en montre, pas les spaghetti d'une autre zone.
     for (const c of e.constats) {
+      const cadre = e.portee === "ingredient" || c.variete !== undefined ? e.zone : null;
       const id = ctx.alias(c.ingredient);
+      const vise = (x: LotPlacard) => (!cadre || placeDe(id, x) === cadre) && deLaSorte(c.variete)(x);
+      const partiel = !!cadre || c.variete !== undefined;
+      if (c.variete !== undefined) compter(id, e.jour);
       const s = suiviDe(id);
-      const avant = cadre
-        ? mesurer((lots.get(id) ?? []).filter((x) => placeDe(id, x) === cadre)).unites
+      const avant = partiel
+        ? mesurer((lots.get(id) ?? []).filter(vise)).unites
         : unitesDe(id);
       if (e.zone && !connus.has(id) && c.unites !== 0) ajoutes.set(id, e.zone);
 
@@ -1323,17 +1434,18 @@ export function rejouer(
         // avant le scellé. Une correction porte sur un INGRÉDIENT, jamais sur
         // un lot — c'est ce qu'un œil voit en ouvrant un placard : on compte
         // des boîtes de maïs, pas « le lot n°17 ».
-        const ici = cadre ? l.filter((x) => placeDe(id, x) === cadre) : l;
-        ajusterUnites(ici, id, c.unites, e.zone);
-        const apres = cadre ? [...l.filter((x) => placeDe(id, x) !== cadre), ...ici] : ici;
+        const ici = partiel ? l.filter(vise) : l;
+        const autres = partiel ? l.filter((x) => !vise(x)) : [];
+        ajusterUnites(ici, id, c.unites, e.zone, c.variete);
+        const apres = [...autres, ...ici];
         if (apres.length === 0) lots.delete(id);
         else lots.set(id, apres);
       }
 
       if (c.grammes != null) {
         const l = lots.get(id) ?? [];
-        const ici = cadre ? l.filter((x) => placeDe(id, x) === cadre) : l;
-        const autres = cadre ? l.filter((x) => placeDe(id, x) !== cadre) : [];
+        const ici = partiel ? l.filter(vise) : l;
+        const autres = partiel ? l.filter((x) => !vise(x)) : [];
         const modele = ici.find((x) => x.entame != null || x.etat === "entame") ?? ici[0];
         const pese: LotPlacard = {
           ingredient: id,
@@ -1344,6 +1456,8 @@ export function rejouer(
           etat: "entame",
           entame: c.grammes,
           court: false,
+          ...(modele?.variete ? { variete: modele.variete } : {}),
+          ...(modele?.mot !== undefined ? { mot: modele.mot } : {}),
           // T180 — sans zone dite, un fond pesé reste où était son modèle :
           // « pas encore rangé » ne devient pas « au placard haut ».
           ...(!e.zone && (!modele || modele.sansPlace) ? { sansPlace: true as const } : {}),
@@ -1471,7 +1585,7 @@ export function mesurer(lots: readonly LotPlacard[]): { grammes: number | null; 
  * poids vu pour cet id est la meilleure réponse dont on dispose sans rien
  * demander.
  */
-function ajusterUnites(lots: LotPlacard[], ingredient: string, cible: number, zone: string | null): void {
+function ajusterUnites(lots: LotPlacard[], ingredient: string, cible: number, zone: string | null, variete?: string): void {
   let courant = lots.reduce((n, l) => n + l.unites + (l.entame != null ? 1 : 0), 0);
   if (courant === cible) return;
 
@@ -1491,6 +1605,7 @@ function ajusterUnites(lots: LotPlacard[], ingredient: string, cible: number, zo
   }
 
   const modele = lots.find((l) => l.parUnite != null) ?? lots[0];
+  const sorte = variete ?? modele?.variete;
   lots.push({
     ingredient,
     zone: zone ?? modele?.zone ?? "placard-haut",
@@ -1499,6 +1614,8 @@ function ajusterUnites(lots: LotPlacard[], ingredient: string, cible: number, zo
     etat: modele?.etat ?? "sec",
     entame: null,
     court: false,
+    ...(sorte ? { variete: sorte } : {}),
+    ...(modele?.mot !== undefined ? { mot: modele.mot } : {}),
     // T180 — UNE HAUSSE SANS ZONE NE RANGE RIEN. Elle se posait en
     // `placard-haut` comme un lot rangé : depuis que les lots rangés se lisent
     // où ils sont, des pois chiches « non rangés » corrigés de 1 à 2 auraient

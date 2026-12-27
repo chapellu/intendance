@@ -130208,6 +130208,84 @@
    "glacons",
    "eau"
   ],
+  "sortes": {
+   "pates": [
+    "spaghetti",
+    "coquillettes",
+    "penne",
+    "fusilli",
+    "macaronis",
+    "farfalle",
+    "tagliatelles",
+    "étoiles"
+   ],
+   "riz": [
+    "basmati",
+    "thaï",
+    "long",
+    "complet"
+   ],
+   "farine": [
+    "T45",
+    "T55",
+    "T65",
+    "T80",
+    "T110",
+    "T150"
+   ],
+   "thon-boite": [
+    "au naturel",
+    "à l'huile d'olive"
+   ],
+   "sardines-boite": [
+    "à l'huile d'olive",
+    "à la tomate",
+    "au citron"
+   ],
+   "compote": [
+    "pommes",
+    "pommes-poires",
+    "pommes-bananes"
+   ],
+   "semoule": [
+    "fine",
+    "moyenne"
+   ]
+  },
+  "pieces": {
+   "yaourt-nature": {
+    "mot": "pot",
+    "grammes": 125
+   },
+   "yaourt-soja": {
+    "mot": "pot",
+    "grammes": 100
+   },
+   "yaourt-brebis": {
+    "mot": "pot",
+    "grammes": 125
+   },
+   "petits-suisses": {
+    "mot": "pot",
+    "grammes": 60
+   },
+   "jambon": {
+    "mot": "tranche",
+    "grammes": 45
+   },
+   "jambon-cru": {
+    "mot": "tranche",
+    "grammes": 15
+   },
+   "coppa": {
+    "mot": "tranche",
+    "grammes": 8
+   },
+   "saumon-fume": {
+    "mot": "tranche",
+    "grammes": 35
+   }
+  },
   "noms": {
    "abricots-secs": "abricots secs",
    "agar-agar": "agar-agar",
@@ -130392,6 +130470,7 @@
    "pate-a-tartiner": "pâte à tartiner",
    "pate-ail-noir": "pâte d'ail noir",
    "pate-amande": "pâte d'amande",
+   "pates": "pâtes",
    "pates-lasagne": "pâtes à lasagne",
    "patidou": "patidou",
    "pectine": "pectine de fruits",
@@ -131044,6 +131123,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "paquet neuf"
    },
    {
@@ -131082,6 +131162,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "deux tranches au fond du paquet"
    },
    {
@@ -131120,6 +131201,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "un quart de paquet"
    },
    {
@@ -131159,6 +131241,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131198,6 +131281,7 @@
      }
     ],
     "garde": "conserve",
+    "variete": null,
     "note": "poids égoutté"
    },
    {
@@ -131234,6 +131318,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131270,6 +131355,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131309,7 +131395,8 @@
      }
     ],
     "garde": null,
-    "note": "au sirop"
+    "variete": "au sirop",
+    "note": null
    },
    {
     "ingredient": "chocolat-poudre",
@@ -131345,7 +131432,8 @@
      }
     ],
     "garde": null,
-    "note": "Nesquik, un fond"
+    "variete": "Nesquik",
+    "note": "un fond"
    },
    {
     "ingredient": "miel",
@@ -131381,6 +131469,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "deux gros pots et un petit"
    },
    {
@@ -131417,7 +131506,8 @@
      }
     ],
     "garde": null,
-    "note": "Lucien, un quart de pot"
+    "variete": "Lucien",
+    "note": "un quart de pot"
    },
    {
     "ingredient": "maquereaux-boite",
@@ -131456,7 +131546,8 @@
      }
     ],
     "garde": "conserve",
-    "note": "moutarde à l'ancienne"
+    "variete": "moutarde à l'ancienne",
+    "note": null
    },
    {
     "ingredient": "confiture-mirabelle",
@@ -131492,6 +131583,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131528,6 +131620,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131567,6 +131660,7 @@
      }
     ],
     "garde": "conserve",
+    "variete": null,
     "note": null
    },
    {
@@ -131606,7 +131700,8 @@
      }
     ],
     "garde": "conserve",
-    "note": "au naturel"
+    "variete": "au naturel",
+    "note": null
    },
    {
     "ingredient": "thon-boite",
@@ -131645,7 +131740,8 @@
      }
     ],
     "garde": "conserve",
-    "note": "à l'huile d'olive, égoutté"
+    "variete": "à l'huile d'olive",
+    "note": "égoutté"
    },
    {
     "ingredient": "pate-a-tartiner",
@@ -131681,6 +131777,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "autre marque"
    },
    {
@@ -131720,6 +131817,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131759,7 +131857,8 @@
      }
     ],
     "garde": null,
-    "note": "mungo, égoutté"
+    "variete": "mungo",
+    "note": "égoutté"
    },
    {
     "ingredient": "mais",
@@ -131798,6 +131897,7 @@
      }
     ],
     "garde": "conserve",
+    "variete": null,
     "note": null
    },
    {
@@ -131861,6 +131961,7 @@
      }
     ],
     "garde": "legume-de-garde",
+    "variete": null,
     "note": "têtes"
    },
    {
@@ -131897,7 +131998,8 @@
      }
     ],
     "garde": "sec",
-    "note": "étoiles, un demi-paquet"
+    "variete": "étoiles",
+    "note": "un demi-paquet"
    },
    {
     "ingredient": "sirop-erable",
@@ -131933,6 +132035,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -131969,6 +132072,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132008,7 +132112,8 @@
      }
     ],
     "garde": null,
-    "note": "Barilla"
+    "variete": "Barilla",
+    "note": null
    },
    {
     "ingredient": "tomates-sechees",
@@ -132047,6 +132152,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132086,6 +132192,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132125,6 +132232,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132161,6 +132269,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "une portion"
    },
    {
@@ -132197,6 +132306,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132236,6 +132346,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "avec les graines de tournesol"
    },
    {
@@ -132272,6 +132383,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "mêlées aux graines de courge"
    },
    {
@@ -132308,7 +132420,8 @@
      }
     ],
     "garde": "sec",
-    "note": "fine"
+    "variete": "fine",
+    "note": null
    },
    {
     "ingredient": "polenta",
@@ -132344,6 +132457,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": null
    },
    {
@@ -132380,7 +132494,8 @@
      }
     ],
     "garde": null,
-    "note": "grain moyen, plein"
+    "variete": "grain moyen",
+    "note": "plein"
    },
    {
     "ingredient": "pignons-pin",
@@ -132422,6 +132537,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": null
    },
    {
@@ -132461,7 +132577,8 @@
      }
     ],
     "garde": "sec",
-    "note": "spaghetti n°5, neuf"
+    "variete": "spaghetti",
+    "note": "neuf"
    },
    {
     "ingredient": "pates",
@@ -132497,7 +132614,8 @@
      }
     ],
     "garde": "sec",
-    "note": "spaghetti n°5, un demi-paquet"
+    "variete": "spaghetti",
+    "note": "un demi-paquet"
    },
    {
     "ingredient": "feuilles-nori",
@@ -132535,6 +132653,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": "à manger"
    },
    {
@@ -132598,6 +132717,7 @@
      }
     ],
     "garde": "legume-de-garde",
+    "variete": null,
     "note": "un filet"
    },
    {
@@ -132637,7 +132757,8 @@
      }
     ],
     "garde": "sec",
-    "note": "T55"
+    "variete": "T55",
+    "note": null
    },
    {
     "ingredient": "sucre-blanc",
@@ -132676,6 +132797,7 @@
      }
     ],
     "garde": null,
+    "variete": null,
     "note": null
    },
    {
@@ -132715,7 +132837,8 @@
      }
     ],
     "garde": null,
-    "note": "de pommes, 3 kg"
+    "variete": "pommes",
+    "note": "3 kg"
    },
    {
     "ingredient": "riz",
@@ -132751,6 +132874,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": "un demi-bocal"
    },
    {
@@ -132787,6 +132911,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": "un fond"
    },
    {
@@ -132825,6 +132950,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": "un fond"
    },
    {
@@ -132866,6 +132992,7 @@
      }
     ],
     "garde": "sec",
+    "variete": null,
     "note": null
    },
    {
@@ -132927,6 +133054,7 @@
      }
     ],
     "garde": "legume-de-garde",
+    "variete": null,
     "note": null
    }
   ],

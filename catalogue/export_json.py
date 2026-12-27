@@ -525,6 +525,8 @@ def main():
                  # aucune famille ne la nomme — l'écran se tait.
                  "garde": (_garde.get(_alias.get(d["ingredient"], d["ingredient"]))
                            or {}).get("id"),
+                 # T224 — la sorte, pour qui compte ; les recettes l'ignorent.
+                 "variete": d.get("variete"),
                  "note": d.get("note")}
                 for d in pantry["denrees"]
             ],

@@ -269,6 +269,13 @@ plan:
 # ZÉRO des 86 recettes du corpus. Aucune ne peut donc gagner quoi que ce soit par
 # le scoring, ni maintenant ni par accident — si elles apparaissent un jour à
 # l'écran, c'est que le plancher a marché tout seul, sans le plan de la semaine.
+#
+# ── `variete` — LAQUELLE, QUAND L'INGRÉDIENT EN A PLUSIEURS (T224) ───────────
+#
+# Des spaghetti et des étoiles sont deux paquets de `pates` : les recettes n'y
+# voient qu'un ingrédient, l'étagère en voit deux. La sorte se dit ici, seule ;
+# l'état du paquet (« neuf », « un fond ») reste dans `note`. Les sortes
+# proposées à la main sont dans `rayons.yaml:sortes`.
 denrees:
   # ── T143 · relevé du 2026-10-21, dicté ───────────────────────────────────
   # `industriel: true` (T142) : on finit ce qu'on a, on ne le rachète pas —
@@ -284,29 +291,29 @@ denrees:
   # ── étagère en bois, 1er niveau
   - {ingredient: confiture-orange, zone: etagere-ouverte, unites: 1, par_unite: null, etat: bocal}
   - {ingredient: confiture-prune, zone: etagere-ouverte, unites: 1, par_unite: null, etat: bocal}
-  - {ingredient: cocktail-fruits, zone: etagere-ouverte, unites: 2, par_unite: {amount: 500, unit: g}, etat: conserve, industriel: true, note: au sirop}
-  - {ingredient: chocolat-poudre, zone: etagere-ouverte, unites: 1, par_unite: null, etat: entame, industriel: true, note: "Nesquik, un fond"}
+  - {ingredient: cocktail-fruits, zone: etagere-ouverte, unites: 2, par_unite: {amount: 500, unit: g}, etat: conserve, industriel: true, variete: au sirop}
+  - {ingredient: chocolat-poudre, zone: etagere-ouverte, unites: 1, par_unite: null, etat: entame, industriel: true, variete: Nesquik, note: un fond}
   - {ingredient: miel, zone: etagere-ouverte, unites: 3, par_unite: null, etat: bocal, note: deux gros pots et un petit}
-  - {ingredient: pate-a-tartiner, zone: etagere-ouverte, unites: 1, par_unite: null, etat: entame, industriel: true, note: "Lucien, un quart de pot"}
-  - {ingredient: maquereaux-boite, zone: etagere-ouverte, unites: 1, par_unite: {amount: 169, unit: g}, etat: conserve, note: moutarde à l'ancienne}
+  - {ingredient: pate-a-tartiner, zone: etagere-ouverte, unites: 1, par_unite: null, etat: entame, industriel: true, variete: Lucien, note: un quart de pot}
+  - {ingredient: maquereaux-boite, zone: etagere-ouverte, unites: 1, par_unite: {amount: 169, unit: g}, etat: conserve, variete: moutarde à l'ancienne}
 
   # ── étagère en bois, 2e niveau
   - {ingredient: confiture-mirabelle, zone: etagere-basse, unites: 1, par_unite: null, etat: bocal}
   - {ingredient: confiture-fraise, zone: etagere-basse, unites: 1, par_unite: null, etat: bocal}
   - {ingredient: concentre-tomate, zone: etagere-basse, unites: 2, par_unite: {amount: 70, unit: g}, etat: conserve}
-  - {ingredient: thon-boite, zone: etagere-basse, unites: 1, par_unite: {amount: 140, unit: g}, etat: conserve, note: au naturel}
-  - {ingredient: thon-boite, zone: etagere-basse, unites: 1, par_unite: {amount: 104, unit: g}, etat: conserve, note: "à l'huile d'olive, égoutté"}
+  - {ingredient: thon-boite, zone: etagere-basse, unites: 1, par_unite: {amount: 140, unit: g}, etat: conserve, variete: au naturel}
+  - {ingredient: thon-boite, zone: etagere-basse, unites: 1, par_unite: {amount: 104, unit: g}, etat: conserve, variete: "à l'huile d'olive", note: égoutté}
   - {ingredient: pate-a-tartiner, zone: etagere-basse, unites: 1, par_unite: null, etat: bocal, industriel: true, note: autre marque}
   - {ingredient: ratatouille-boite, zone: etagere-basse, unites: 2, par_unite: {amount: 660, unit: g}, etat: conserve}
-  - {ingredient: pousses-haricots, zone: etagere-basse, unites: 2, par_unite: {amount: 90, unit: g}, etat: conserve, note: "mungo, égoutté"}
+  - {ingredient: pousses-haricots, zone: etagere-basse, unites: 2, par_unite: {amount: 90, unit: g}, etat: conserve, variete: mungo, note: égoutté}
   - {ingredient: mais, zone: etagere-basse, unites: 3, par_unite: {amount: 285, unit: g}, etat: conserve}
 
   # ── demi-lune haute — l'échalote, pourrie, est jetée
   - {ingredient: ail, zone: demi-lune-haute, unites: 4, par_unite: null, etat: frais, nature: legume-cru, note: têtes}
-  - {ingredient: pates, zone: demi-lune-haute, unites: 1, par_unite: null, etat: entame, nature: sec, note: "étoiles, un demi-paquet"}
+  - {ingredient: pates, zone: demi-lune-haute, unites: 1, par_unite: null, etat: entame, nature: sec, variete: étoiles, note: un demi-paquet}
   - {ingredient: sirop-erable, zone: demi-lune-haute, unites: 1, par_unite: null, etat: bocal}
   - {ingredient: terrine-campagne, zone: demi-lune-haute, unites: 1, par_unite: null, etat: conserve, usage: apero}
-  - {ingredient: sauce-bolognaise-bocal, zone: demi-lune-haute, unites: 1, par_unite: {amount: 300, unit: g}, etat: bocal, industriel: true, note: Barilla}
+  - {ingredient: sauce-bolognaise-bocal, zone: demi-lune-haute, unites: 1, par_unite: {amount: 300, unit: g}, etat: bocal, industriel: true, variete: Barilla}
   - {ingredient: tomates-sechees, zone: demi-lune-haute, unites: 1, par_unite: {amount: 280, unit: g}, etat: conserve, usage: apero}
   - {ingredient: vermicelles, zone: demi-lune-haute, unites: 1, par_unite: {amount: 50, unit: g}, etat: entame, nature: sec}
   - {ingredient: ble-lentilles, zone: demi-lune-haute, unites: 1, par_unite: {amount: 100, unit: g}, etat: sec}
@@ -314,19 +321,19 @@ denrees:
   - {ingredient: thym, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec}
   - {ingredient: graines-courge, zone: demi-lune-haute, unites: 1, par_unite: {amount: 200, unit: g}, etat: sec, nature: gras, note: avec les graines de tournesol}
   - {ingredient: graines-tournesol, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec, nature: gras, note: mêlées aux graines de courge}
-  - {ingredient: semoule, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec, note: fine}
+  - {ingredient: semoule, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec, variete: fine}
   - {ingredient: polenta, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec}
-  - {ingredient: couscous, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec, note: "grain moyen, plein"}
+  - {ingredient: couscous, zone: demi-lune-haute, unites: 1, par_unite: null, etat: sec, variete: grain moyen, note: plein}
   - {ingredient: pignons-pin, zone: demi-lune-haute, unites: 1, par_unite: {amount: 50, unit: g}, etat: sec, nature: gras, sensible: [lumiere, chaleur]}
 
   # ── demi-lune basse — les oignons y sont arrivés du sous-évier
-  - {ingredient: pates, zone: demi-lune-basse, unites: 1, par_unite: {amount: 1000, unit: g}, etat: sec, nature: sec, note: "spaghetti n°5, neuf"}
-  - {ingredient: pates, zone: demi-lune-basse, unites: 1, par_unite: null, etat: entame, nature: sec, note: "spaghetti n°5, un demi-paquet"}
+  - {ingredient: pates, zone: demi-lune-basse, unites: 1, par_unite: {amount: 1000, unit: g}, etat: sec, nature: sec, variete: spaghetti, note: neuf}
+  - {ingredient: pates, zone: demi-lune-basse, unites: 1, par_unite: null, etat: entame, nature: sec, variete: spaghetti, note: un demi-paquet}
   - {ingredient: feuilles-nori, zone: demi-lune-basse, unites: 2, par_unite: null, etat: sec, sensible: [humidite], note: à manger}
   - {ingredient: oignon, zone: demi-lune-basse, unites: 1, par_unite: null, etat: frais, nature: legume-cru, note: un filet}
-  - {ingredient: farine, zone: demi-lune-basse, unites: 1, par_unite: {amount: 3000, unit: g}, etat: sec, note: T55}
+  - {ingredient: farine, zone: demi-lune-basse, unites: 1, par_unite: {amount: 3000, unit: g}, etat: sec, variete: T55}
   - {ingredient: sucre-blanc, zone: demi-lune-basse, unites: 1, par_unite: {amount: 1000, unit: g}, etat: sec}
-  - {ingredient: compote, zone: demi-lune-basse, unites: 3, par_unite: {amount: 1000, unit: g}, etat: bocal, note: "de pommes, 3 kg"}
+  - {ingredient: compote, zone: demi-lune-basse, unites: 3, par_unite: {amount: 1000, unit: g}, etat: bocal, variete: pommes, note: 3 kg}
 
   # ── placard haut, le vrac
   - {ingredient: riz, zone: placard-haut, unites: 1, par_unite: null, etat: entame, nature: sec, note: un demi-bocal}

@@ -15,7 +15,7 @@ test("un produit inconnu mis sur la liste, rangé au retour, ne se redemande pas
   const feuille = page.getByRole("dialog", { name: "Ajouter à la liste" });
   await feuille.getByLabel("Quoi ?").fill("papier toilette");
   await feuille.getByRole("button", { name: /Nouveau produit/ }).click();
-  await feuille.getByRole("button", { name: "un de plus" }).click();
+  await feuille.getByRole("button", { name: "+", exact: true }).click();
   await feuille.getByRole("button", { name: "Mettre 2 sur la liste" }).click();
   await expect(page.getByRole("status")).toContainText("papier toilette × 2 sur la liste");
 
@@ -47,7 +47,7 @@ test("un produit inconnu mis sur la liste, rangé au retour, ne se redemande pas
   const stock = page.getByRole("dialog", { name: "Ajouter au stock" });
   await stock.getByLabel("Quoi ?").fill("papier toilette");
   await stock.locator(".aj-ligne", { hasText: "papier toilette" }).first().click();
-  await expect(stock).toContainText("Vous en avez déjà 2.");
+  await expect(stock).toContainText("Vous en avez déjà : 2.");
 });
 
 test("le ✕ retire une ligne à la main, et « Annuler » la remet", async ({ page }) => {

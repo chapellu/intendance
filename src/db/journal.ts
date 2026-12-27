@@ -9,7 +9,7 @@
 
 import { facteur } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
-import { SACS, type Constat, type Evenement, type EvtCuisine, type LigneEntree } from "../model/journal";
+import { SACS, type Constat, type Evenement, type EvtCuisine, type EvtPrecision, type LigneEntree } from "../model/journal";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
 import { jourISO, type Base, type LotStock } from "./schema";
@@ -405,6 +405,7 @@ export async function corrigerPieces(
   ingredient: string,
   pieces: number,
   zone: string | null,
+  variete?: string,
   aujourdhui = new Date(),
 ): Promise<number> {
   const jour = jourISO(aujourdhui);
@@ -414,7 +415,7 @@ export async function corrigerPieces(
     zone,
     jour,
     saisi: jour,
-    constats: [{ ingredient, unites: null, grammes: pieces }],
+    constats: [{ ingredient, unites: null, grammes: pieces, ...(variete === undefined ? {} : { variete }) }],
     maj: Date.now(),
   };
   return (await base.evenements.add(evt as never)) as number;
@@ -437,6 +438,8 @@ export async function corrigerLigne(
   ingredient: string,
   unites: number,
   zone: string | null,
+  /** T224 — la sorte de la ligne ; absente, toutes. */
+  variete?: string,
   aujourdhui = new Date(),
 ): Promise<number> {
   const jour = jourISO(aujourdhui);
@@ -446,7 +449,7 @@ export async function corrigerLigne(
     zone,
     jour,
     saisi: jour,
-    constats: [{ ingredient, unites }],
+    constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
     maj: Date.now(),
   };
   return (await base.evenements.add(evt as never)) as number;
@@ -476,7 +479,7 @@ export async function jeNenAiPlus(
   aujourdhui = new Date(),
 ): Promise<void> {
   await base.transaction("rw", base.evenements, base.creneaux, async () => {
-    await corrigerLigne(base, ingredient, 0, null, aujourdhui);
+    await corrigerLigne(base, ingredient, 0, null, undefined, aujourdhui);
     if (!cle) return;
     const d = await base.creneaux.get(cle);
     if (!d?.ici?.includes(ingredient)) return;
@@ -550,10 +553,26 @@ export async function deplacer(
   de: string | null,
   vers: string,
   unites: number | null,
+  variete?: string,
   aujourdhui = new Date(),
 ): Promise<number> {
   const jour = jourISO(aujourdhui);
-  const evt: Evenement = { sorte: "deplacement", ingredient, de, vers, unites, jour, saisi: jour, maj: Date.now() };
+  const evt: Evenement = {
+    sorte: "deplacement", ingredient, de, vers, unites, jour, saisi: jour, maj: Date.now(),
+    ...(variete === undefined ? {} : { variete }),
+  };
+  return (await base.evenements.add(evt as never)) as number;
+}
+
+/** Dire la sorte ou l'emballage de ce qui est déjà là — T224. */
+export async function preciser(
+  base: Base,
+  quoi: Pick<EvtPrecision, "ingredient" | "de" | "variete">,
+  devient: EvtPrecision["devient"],
+  aujourdhui = new Date(),
+): Promise<number> {
+  const jour = jourISO(aujourdhui);
+  const evt: Evenement = { sorte: "precision", ...quoi, devient, jour, saisi: jour, maj: Date.now() };
   return (await base.evenements.add(evt as never)) as number;
 }
 
@@ -596,7 +615,8 @@ export function poidsConnu(
   for (let i = evenements.length - 1; i >= 0; i -= 1) {
     const e = evenements[i]!;
     if (e.sorte !== "entree") continue;
-    const l = e.lignes.find((x) => x.ingredient === ingredient && x.parUnite);
+    // T224 — un emballage choisi exprès ne devient pas le poids habituel.
+    const l = e.lignes.find((x) => x.ingredient === ingredient && x.parUnite && x.mot === undefined);
     if (l?.parUnite) return l.parUnite;
   }
   const d = catalogue.gardeManger.denrees.find((x) => x.ingredient === ingredient && x.parUnite);

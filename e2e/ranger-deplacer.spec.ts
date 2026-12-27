@@ -15,7 +15,7 @@ async function ajouter(page: Page, cherche: string, n: number, ou: string | null
   await page.locator(".st-tete").getByRole("button", { name: "+ Ajouter" }).click();
   await page.getByRole("searchbox", { name: "Quoi ?" }).fill(cherche);
   await page.locator(".aj-ligne").first().click();
-  for (let i = 1; i < n; i++) await page.getByRole("button", { name: "un de plus" }).click();
+  for (let i = 1; i < n; i++) await page.getByRole("button", { name: "+", exact: true }).click();
   if (ou) await page.getByRole("radio", { name: ou }).click();
   await page.getByRole("button", { name: /^Ajouter \d+ au stock/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -30,7 +30,7 @@ test("ajouter en disant où, puis déplacer d'une zone à l'autre", async ({ pag
   await page.getByRole("searchbox", { name: "Quoi ?" }).fill("tomates pel");
   await page.locator(".aj-ligne").first().click();
   await expect(page.getByRole("radio", { name: "dessus de l'étagère ouverte" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "un de plus" }).click();
+  await page.getByRole("button", { name: "+", exact: true }).click();
   await page.getByRole("button", { name: /^Ajouter 2 au stock/ }).click();
 
   let dessus = await ouvrirRangement(page, "dessus de l");
@@ -105,7 +105,7 @@ test("T182 — il me reste 2 œufs : la ligne compte des œufs, et se corrige en
   await expect(oeufs.locator(".q")).toHaveText("6 œufs");
 
   await oeufs.getByRole("button", { name: "corriger : œufs" }).click();
-  await expect(oeufs.locator("b")).toHaveText("6");
+  await expect(oeufs.getByRole("textbox")).toHaveValue("6");
   for (let i = 0; i < 4; i++) await oeufs.getByRole("button", { name: "−" }).click();
   await oeufs.getByRole("button", { name: "OK" }).click();
   await expect(oeufs.locator(".q")).toHaveText("2 œufs");

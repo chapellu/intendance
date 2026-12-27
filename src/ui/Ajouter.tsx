@@ -13,14 +13,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ajouterAuStock, annulerAjout, base } from "../db";
 import { ajouterALaListe, remettreALaListe } from "../db/aAcheter";
 import { useJournal, usePlacard } from "../db/hooks";
-import { poidsConnu } from "../db/journal";
-import { chercherIngredient, idDuNom, ingredientsConnus } from "../ecrans/stock.vue";
+import { chercherIngredient, correspond, enPaquets, motDuPaquet, motDUnePiece, idDuNom, ingredientsConnus, motsDe, nomEtSorte, sortesDe } from "../ecrans/stock.vue";
 import { placesDuReleve } from "../model/journal";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { porteDuRayon, ZONES_FROID } from "../model/froid";
 import type { Catalogue } from "../model/types";
-import { Annulable, Bouton, Choix, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
+import { Annulable, Bouton, Choix, Compteur, Depliant, Note, Pile, Section, Feuille as FeuilleDuKit, type Fait, type VarianteBouton } from "./kit";
 import { nomLisible, pourChercher } from "./noms";
+import { SorteEtUnite, useSaisie } from "./SorteEtUnite";
 
 /** Le choix « Pas encore rangé » : aucune zone, donc un nom qu'aucune ne porte. */
 const PAS_RANGE = "-";
@@ -48,6 +48,7 @@ export function AjouterAuStock({
   vers = "stock",
   aLaMain = [],
   voulues = [],
+  ici = null,
   onAjoute,
 }: {
   catalogue: Catalogue;
@@ -70,6 +71,8 @@ export function AjouterAuStock({
   /** Toutes celles jamais demandées, achetées comprises : redemander du papier
    *  toilette repart de la quantité de la dernière fois, pas de 1. */
   voulues?: readonly LigneAAcheter[];
+  /** T224 — l'étagère ouverte : ce qu'on ajoute s'y range, sauf avis contraire. */
+  ici?: string | null;
   /** Quand l'écran tient son propre « Annuler » : UN toast par écran, pas un
    *  par bouton, sans quoi deux se posent au même endroit. */
   onAjoute?: (a: Ajout) => void;
@@ -104,6 +107,7 @@ export function AjouterAuStock({
           vers={vers}
           aLaMain={aLaMain}
           voulues={voulues}
+          ici={ici}
           onFerme={fermer}
           onAjoute={(a) => {
             if (onAjoute) onAjoute(a);
@@ -127,6 +131,7 @@ function Feuille({
   vers,
   aLaMain,
   voulues,
+  ici,
   onFerme,
   onAjoute,
 }: {
@@ -139,6 +144,7 @@ function Feuille({
   vers: "stock" | "liste";
   aLaMain: readonly LigneAAcheter[];
   voulues: readonly LigneAAcheter[];
+  ici: string | null;
   onFerme: () => void;
   onAjoute: (a: Ajout) => void;
 }) {
@@ -163,7 +169,8 @@ function Feuille({
     (liste ? voulues.find((l) => l.ingredient === id)?.unites : undefined) ??
     suggestions.find((s) => s.id === id)?.unites ??
     1;
-  const [n, setN] = useState(() => depuisLaListe(depart));
+  // `null` : le compte proposé — la liste compte des packs, l'étagère des pots.
+  const [saisi, setSaisi] = useState<number | null>(null);
 
   // T180 — RANGÉ OÙ ? La place que le relevé donne à l'ingrédient est proposée
   // d'office : des tomates pelées vont sur l'étagère où sont les autres, sans un
@@ -174,15 +181,17 @@ function Feuille({
   const zones = [...ZONES_FROID, ...catalogue.gardeManger.zones];
   const places = useMemo(() => placesDuReleve(catalogue), [catalogue]);
   const placeDe = (id: string | null): string | null =>
-    id ? (places.get(catalogue.rayons.aliases[id] ?? id)?.[0] ?? porteDuRayon(catalogue, id)) : null;
+    id ? ici ?? (places.get(catalogue.rayons.aliases[id] ?? id)?.[0] ?? porteDuRayon(catalogue, id)) : null;
   const [zone, setZone] = useState<string | null>(() => placeDe(depart));
+  const saisie = useSaisie(catalogue, journal, choisi);
+  const n = saisi ?? depuisLaListe(choisi) * (liste || saisie.saisie.mot !== undefined ? 1 : saisie.usuel.parAchat);
 
   // T181 — ce que le journal a déjà vu rentrer compte aussi : un produit créé
   // une fois se retrouve la fois suivante.
   const connus = useMemo(() => {
     const ids = new Set(ingredientsConnus(catalogue).map((c) => c.id));
     for (const e of journal ?? []) if (e.sorte === "entree") for (const l of e.lignes) ids.add(l.ingredient);
-    return [...ids].map((id) => ({ id, nom: nomLisible(catalogue, id) })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    return [...ids].map((id) => ({ id, nom: nomLisible(catalogue, id), variete: "" })).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   }, [catalogue, journal]);
 
   // Ce qu'on a rentré dernièrement : les rachats habituels, à un doigt.
@@ -197,17 +206,32 @@ function Feuille({
     return vus.slice(0, 8);
   }, [journal]);
 
+  // T224 — « SPAGHETTI » TROUVE LES PÂTES. Une sorte ne se montre que si c'est
+  // elle qu'on a tapée : « pâtes » ne doit pas rendre huit lignes de pâtes.
+  const sortes = useMemo(
+    () =>
+      liste
+        ? []
+        : connus.flatMap((c) =>
+            sortesDe(catalogue, journal ?? [], c.id).map((variete) => ({ id: c.id, nom: `${c.nom} · ${variete}`, variete })),
+          ),
+    [catalogue, connus, journal, liste],
+  );
   const q = pourChercher(cherche);
-  const { exacts: trouves, proches } = chercherIngredient(connus, cherche);
+  const { exacts: trouves, proches } = chercherIngredient(
+    [...connus, ...sortes.filter((x) => motsDe(cherche).some((m) => correspond(x.variete, m)))],
+    cherche,
+  );
   // T181 — CE QUE LE CATALOGUE NE CONNAÎT PAS S'AJOUTE QUAND MÊME. La levure
   // chimique n'est dans aucune recette ; elle est pourtant dans le placard, et
   // un stock qui refuse de la compter est un stock faux. Son id se tire du nom.
   const nouveau = idDuNom(cherche);
   const existe = connus.some((c) => c.id === nouveau || pourChercher(c.nom) === q);
 
-  const choisir = (id: string) => {
+  const choisir = (id: string, variete = "") => {
     setChoisi(id);
-    setN(depuisLaListe(id));
+    saisie.recommencer(variete);
+    setSaisi(null);
     setZone(placeDe(id));
   };
 
@@ -224,22 +248,30 @@ function Feuille({
       });
       return;
     }
-    if (!journal) return;
+    if (!journal || !saisie.pret) return;
+    const compte = saisie.compte();
     const cles = panier ? [...panier.keys()].filter((k) => k.startsWith(`${choisi}|`)) : [];
     const r = await ajouterAuStock(
       base,
-      { ingredient: choisi, unites: n, parUnite: poidsConnu(catalogue, journal, choisi), zone },
+      {
+        ingredient: choisi,
+        // Au poids, il n'y a pas de paquets à multiplier.
+        unites: saisie.poids ? 1 : n,
+        zone,
+        ...compte,
+        ...(compte.mot === undefined ? { parUnite: saisie.usuel.parUnite } : {}),
+      },
       cles,
     );
     const ou = zones.find((z) => z.id === zone)?.label;
     onAjoute({
-      texte: `${nom(choisi)} × ${n} ajouté au stock${ou ? ` — ${ou}` : ""}`,
+      texte: `${nomEtSorte(nom(choisi), compte.variete)}${saisie.poids ? "" : ` × ${n}`} ajouté au stock${ou ? ` — ${ou}` : ""}`,
       annuler: () => annulerAjout(base, r),
     });
   };
 
-  const deja = choisi ? (placard?.parIngredient.get(choisi)?.unites ?? 0) : 0;
-  const poids = choisi && journal ? poidsConnu(catalogue, journal, choisi) : null;
+  const lotsLa = choisi ? (placard?.parIngredient.get(choisi)?.lots ?? []) : [];
+  const deja = choisi && lotsLa.length ? enPaquets(lotsLa, motDuPaquet(catalogue, choisi), motDUnePiece(catalogue, choisi)) : "";
 
   const puces = (titre: string, ids: readonly string[]) =>
     ids.length ? (
@@ -257,6 +289,15 @@ function Feuille({
       </>
     ) : null;
 
+  const ou = (
+    <Choix
+      nom="Rangé où ?"
+      valeur={zone ?? PAS_RANGE}
+      choix={[...zones.map((z) => ({ valeur: z.id, nom: z.label })), { valeur: PAS_RANGE, nom: "Pas encore rangé" }]}
+      onChange={(v) => setZone(v === PAS_RANGE ? null : v)}
+    />
+  );
+
   return (
     <FeuilleDuKit
       titre={choisi ? nom(choisi) : liste ? "Ajouter à la liste" : "Ajouter au stock"}
@@ -268,38 +309,27 @@ function Feuille({
           <>
             <div className="co-note">
               {dejaSurLaListe(choisi) ? `Déjà sur la liste : ${dejaSurLaListe(choisi)!.unites}. ` : ""}
-              {deja > 0 ? `Vous en avez déjà ${deja}.` : "Vous n’en avez pas en ce moment."}
-              {poids && !liste ? ` Compté par ${poids.amount} ${poids.unit}.` : ""}
+              {deja ? `Vous en avez déjà : ${deja}.` : "Vous n’en avez pas en ce moment."}
             </div>
-            <div className="aj-compte">
-              <button className="aj-rond" aria-label="un de moins" onClick={() => setN(Math.max(1, n - 1))}>
-                −
-              </button>
-              <span className="aj-n" aria-live="polite">
-                {n}
-              </span>
-              <button className="aj-rond" aria-label="un de plus" onClick={() => setN(n + 1)}>
-                +
-              </button>
-            </div>
-            <div className="co-note" style={{ textAlign: "center" }}>
-              paquets, boîtes ou pièces
-            </div>
-            {zones.length && !liste ? (
-              <>
-                <div className="co-kicker" style={{ margin: "var(--space-3) 0 var(--space-1)" }}>
-                  Rangé où ?
-                </div>
-                <Choix
-                  nom="Rangé où ?"
-                  valeur={zone ?? PAS_RANGE}
-                  choix={[...zones.map((z) => ({ valeur: z.id, nom: z.label })), { valeur: PAS_RANGE, nom: "Pas encore rangé" }]}
-                  onChange={(v) => setZone(v === PAS_RANGE ? null : v)}
-                />
-              </>
-            ) : null}
-            <button className="btn btn-primary btn-block aj-go" onClick={() => void ajouter()}>
-              {liste ? `Mettre ${n} sur la liste` : `Ajouter ${n} au stock`}
+            {saisie.poids && !liste ? null : <Compteur nom="combien" grand min={1} valeur={n} onChange={setSaisi} />}
+            <Pile espace="m">
+            {liste || !journal ? (
+              <Note>paquets, boîtes ou pièces</Note>
+            ) : (
+              <SorteEtUnite catalogue={catalogue} journal={journal} id={choisi} s={saisie} n={n} />
+            )}
+            {!zones.length || liste ? null : ici ? (
+              // L'ÉTAGÈRE EST DÉJÀ DITE : une ligne, pour garder « Ajouter » sous
+              // le pouce. Elle se rouvre si l'on change d'avis.
+              <Depliant titre={zones.find((z) => z.id === zone)?.label ?? "Pas encore rangé"} detail="Ranger ailleurs">
+                {ou}
+              </Depliant>
+            ) : (
+              <Section titre="Rangé où ?">{ou}</Section>
+            )}
+            </Pile>
+            <button className="btn btn-primary btn-block aj-go" disabled={!liste && !saisie.pret} onClick={() => void ajouter()}>
+              {liste ? `Mettre ${n} sur la liste` : saisie.poids ? "Ajouter au stock" : `Ajouter ${n} au stock`}
             </button>
             {depart === null ? (
               <button className="btn btn-ghost btn-block" onClick={() => setChoisi(null)}>
@@ -322,7 +352,7 @@ function Feuille({
             {q ? (
               <div className="aj-liste">
                 {trouves.map((c) => (
-                  <button key={c.id} className="aj-ligne" onClick={() => choisir(c.id)}>
+                  <button key={`${c.id}|${c.variete}`} className="aj-ligne" onClick={() => choisir(c.id, c.variete)}>
                     {c.nom}
                   </button>
                 ))}
@@ -332,7 +362,7 @@ function Feuille({
                       {trouves.length ? "Proches" : "Rien sous ce nom exact — peut-être :"}
                     </div>
                     {proches.map((c) => (
-                      <button key={c.id} className="aj-ligne" onClick={() => choisir(c.id)}>
+                      <button key={`${c.id}|${c.variete}`} className="aj-ligne" onClick={() => choisir(c.id, c.variete)}>
                         {c.nom}
                       </button>
                     ))}

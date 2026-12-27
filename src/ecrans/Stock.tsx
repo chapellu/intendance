@@ -31,7 +31,7 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranStock`).
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ajouterLot, base, retirerLot, retirerLots, type LotStock } from "../db";
+import { ajouterLot, base, jourISO, retirerLot, retirerLots, type LotStock } from "../db";
 import {
   useCatalogue,
   useJournal,
@@ -40,7 +40,7 @@ import {
   usePlanchersDenrees,
   useSemaine,
 } from "../db/hooks";
-import { annulerEvenement, corrigerLigne, corrigerPieces, deplacer, releverZone } from "../db/journal";
+import { annulerEvenement, corrigerLigne, corrigerPieces, deplacer, preciser, releverZone } from "../db/journal";
 import { CONGELO, phraseDeLimite, ZONES_FROID } from "../model/froid";
 import {
   poserPlancher,
@@ -53,7 +53,7 @@ import { nomDuType } from "../model/plancher";
 import { nomDeLaDenree } from "../model/plancherGardeManger";
 import type { Jeu } from "../model/jeu";
 import type { Rejeu } from "../model/journal";
-import type { Espace } from "../model/types";
+import type { Espace, Quantite } from "../model/types";
 import { JOURS_VISIBLES } from "../nav/jours";
 import { aller } from "../nav/useRoute";
 import { AjouterAuStock } from "../ui/Ajouter";
@@ -64,14 +64,18 @@ import {
   Bouton,
   Compteur,
   Depliant,
+  Feuille,
   Note,
+  Pile,
   Rangee,
   Recherche,
   Section,
+  TexteACopier,
   Titre,
   Vide,
   type Fait,
 } from "../ui/kit";
+import { SorteEtUnite, useSaisie } from "../ui/SorteEtUnite";
 import {
   baisserPlancher,
   conseilDe,
@@ -86,12 +90,16 @@ import {
   vueDuPlan,
   horsDuReleve,
   chercherIngredient,
+  contenuDit,
+  nomEtSorte,
+  PHRASE_INDUSTRIEL,
+  texteDuStock,
   type HorsReleve,
+  type LigneZone,
   type LotVue,
   type PlanVue,
   type RangementVue,
   type Signal,
-  type MesureZone,
   type PlanchersDenreesVue,
   type PlanchersVue,
   type ZoneVue,
@@ -115,6 +123,9 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
   // frigo : c'est là que vit ce qui se mange vite, et c'est la première porte
   // qu'on ouvre en rentrant.
   const [sel, setSel] = useState<string>("frigo");
+  // T224 — l'écran s'ouvre sur le frigo, mais personne ne l'a encore choisi :
+  // « + Ajouter » n'y range d'office qu'une fois un meuble touché.
+  const [touche, setTouche] = useState(false);
   // UN FILTRE ÉTEINT, IL NE CACHE PAS. Les meubles restent à leur place ; ceux
   // qui n'ont rien à dire sur le signal choisi pâlissent.
   const [signal, setSignal] = useState<Signal | null>(null);
@@ -185,6 +196,20 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
   const zoneChoisie = choisi?.zone
     ? (vue.gardeManger.zones.find((z) => z.id === choisi.zone) ?? null)
     : null;
+  const placeChoisie = choisi ? (choisi.zone ?? choisi.espace) : null;
+  // « AJOUTER ICI », SOUS L'ÉTAGÈRE QU'ON REGARDE (T224) : on range debout devant
+  // un meuble, et c'est celui-là.
+  const ajouterIci = placeChoisie ? (
+    <AjouterAuStock
+      catalogue={jeu.catalogue}
+      panier={calc.panier}
+      titreSuggestions="À acheter"
+      libelle="+ Ajouter ici"
+      variante="secondaire"
+      ici={placeChoisie}
+      onAjoute={setFait}
+    />
+  ) : null;
   const conseil = choisi ? conseilDe(jeu.catalogue, choisi, jeu.gardeManger) : [];
   // LES LOTS QUE LA SEMAINE A RANGÉS AU PLACARD n'ont pas de meuble sur le plan :
   // ils ne sont pas du relevé, et aucune zone ne les porte. Ils gardent leur
@@ -242,6 +267,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
 
   const choisir = (id: string) => {
     setSel(id);
+    setTouche(true);
     setConfirme(null);
   };
 
@@ -261,8 +287,15 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
       ) : null}
       <div className="st-tete">
         <Titre>Stock</Titre>
-        <AjouterAuStock catalogue={jeu.catalogue} panier={calc.panier} titreSuggestions="À acheter" onAjoute={setFait} />
+        <AjouterAuStock
+          catalogue={jeu.catalogue}
+          panier={calc.panier}
+          titreSuggestions="À acheter"
+          ici={touche ? placeChoisie : null}
+          onAjoute={setFait}
+        />
       </div>
+      {reste ? <Partager texte={texteDuStock(vue.gardeManger.zones, reste, hors, vue.lots, jourISO(new Date()))} /> : null}
 
       {plan ? (
         <>
@@ -289,7 +322,8 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
           key={zoneChoisie.id}
           z={zoneChoisie}
           placard={placard}
-          dedans={reste?.parZone.get(zoneChoisie.id) ?? null}
+          dedans={reste?.lignes.get(zoneChoisie.id) ?? null}
+          ajouterIci={ajouterIci}
           poids={reste?.poidsParZone.get(zoneChoisie.id) ?? ""}
           connus={vue.gardeManger.connus}
           conseil={conseil}
@@ -308,6 +342,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
           toutPerdre={toutPerdre}
           depot={calc}
           produits={hors.filter((h) => h.porte === choisi.espace)}
+          ajouterIci={ajouterIci}
         />
       ) : null}
 
@@ -318,7 +353,8 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
               key={z.id}
               z={z}
               placard={placard}
-              dedans={reste?.parZone.get(z.id) ?? null}
+              dedans={reste?.lignes.get(z.id) ?? null}
+              ajouterIci={null}
               poids={reste?.poidsParZone.get(z.id) ?? ""}
               connus={vue.gardeManger.connus}
               conseil={[]}
@@ -511,7 +547,9 @@ function Appareil({
   toutPerdre,
   depot,
   produits,
+  ajouterIci,
 }: {
+  ajouterIci: ReactNode;
   nom: string;
   espace: Espace;
   vue: ReturnType<typeof vueDeLInventaire>;
@@ -538,12 +576,13 @@ function Appareil({
       ))}
       {produits.map((h) => (
         <Produit
-          key={`${h.id}|${h.de ?? ""}`}
+          key={`${h.id}|${h.de ?? ""}|${h.variete}`}
           h={h}
           zones={ZONES_FROID.filter((z) => z.id !== espace).map((z) => ({ id: z.id, nom: z.label }))}
         />
       ))}
       {!ici.length && !produits.length ? <Vide>Rien ici.</Vide> : null}
+      {ajouterIci}
 
       {/* T105 — UN GESTE PAR RANGEMENT, sous la liste qu'il vide : on voit ce
           qui part avant de le dire parti. */}
@@ -801,7 +840,13 @@ function Produit({ h, zones }: { h: HorsReleve; zones?: readonly { id: string; n
     <Ligne
       nom={h.nom}
       quantite={h.quantite}
-      {...(h.limite ? { detail: <span className={`ou${presse ? " st-presse" : ""}`}>{phraseDeLimite(h.limite)}</span> } : {})}
+      detail={
+        <>
+          {h.variete ? <span className="ou">{h.variete}</span> : null}
+          {h.limite ? <span className={`ou${presse ? " st-presse" : ""}`}>{phraseDeLimite(h.limite)}</span> : null}
+        </>
+      }
+      precis={h}
       {...(presse ? { etat: "pressé" } : {})}
       ingredient={h.id}
       unites={h.unites}
@@ -828,7 +873,7 @@ function Produits({
     <Section titre={titre}>
       <div>
         {liste.map((h) => (
-          <Produit key={`${h.id}|${h.de ?? ""}`} h={h} {...(zones ? { zones } : {})} />
+          <Produit key={`${h.id}|${h.de ?? ""}|${h.variete}`} h={h} {...(zones ? { zones } : {})} />
         ))}
       </div>
     </Section>
@@ -989,6 +1034,7 @@ function Zone({
   z,
   placard,
   dedans,
+  ajouterIci,
   poids,
   connus,
   conseil,
@@ -998,9 +1044,10 @@ function Zone({
   /** T180 — les zones où l'on peut déplacer une ligne. */
   toutes: readonly { id: string; nom: string }[];
   placard: Rejeu | null;
-  /** Ce qui reste DANS cette zone, par ingrédient — `null` tant que le journal
-   *  n'a pas répondu. Voir `parZoneDu`. */
-  dedans: ReadonlyMap<string, MesureZone> | null;
+  /** Ce qui reste DANS cette zone, une ligne par ingrédient et par sorte —
+   *  `null` tant que le journal n'a pas répondu. Voir `LigneZone`. */
+  dedans: readonly LigneZone[] | null;
+  ajouterIci: ReactNode;
   /** Le poids de ce qui y reste, pas celui du relevé. */
   poids: string;
   /** Ce que l'éditeur peut ajouter (T139). */
@@ -1010,60 +1057,42 @@ function Zone({
 }) {
   const annoncer = useContext(Annoncer);
   const [releve, setReleve] = useState<Map<string, number> | null>(null);
-  // T139 — les lignes que le relevé du catalogue ne porte pas : celles qu'un
-  // œil a déjà rangées ici, puis celles qu'on ajoute dans l'éditeur.
-  const [extras, setExtras] = useState<string[]>([]);
   const [cherche, setCherche] = useState("");
 
-  const etatDe = (ing: string) => placard?.parIngredient.get(ing) ?? null;
-  const ajoutes = dedans ? [...dedans].filter(([, m]) => m.ajoute).map(([id]) => id) : [];
-  const auReleve = new Set(z.denrees.map((d) => d.ingredient));
+  // LES LIGNES DE L'ÉDITEUR — T224 : ce que le relevé nomme ici (pour pouvoir y
+  // remettre ce qui revient) et ce qui y est, chaque sorte une seule fois.
+  const cleDe = (ingredient: string, variete: string) => `${ingredient}|${variete}`;
+  const [extras, setExtras] = useState<string[]>([]);
+  const editables = new Map<string, { ingredient: string; variete: string; nom: string }>();
+  for (const d of [...z.denrees, ...(dedans ?? []), ...extras.map((id) => ({ ingredient: id, variete: "", nom: nomDeLaDenree(id) }))])
+    if (!editables.has(cleDe(d.ingredient, d.variete)))
+      editables.set(cleDe(d.ingredient, d.variete), { ingredient: d.ingredient, variete: d.variete, nom: d.nom });
 
   const ouvrir = () => {
-    setExtras(ajoutes);
+    setExtras([]);
     setCherche("");
-    setReleve(
-      new Map([
-        ...z.denrees.map((d): [string, number] => [d.ingredient, etatDe(d.ingredient)?.unites ?? 0]),
-        ...ajoutes.map((id): [string, number] => [id, dedans?.get(id)?.unites ?? 0]),
-      ]),
-    );
+    setReleve(new Map((dedans ?? []).map((l): [string, number] => [cleDe(l.ingredient, l.variete), l.unites])));
   };
 
   const ajouter = (id: string) => {
     if (!releve) return;
-    if (!auReleve.has(id) && !extras.includes(id)) setExtras([...extras, id]);
-    setReleve(new Map(releve).set(id, Math.max(1, releve.get(id) ?? 0)));
+    const cle = cleDe(id, "");
+    if (!editables.has(cle)) setExtras([...extras, id]);
+    setReleve(new Map(releve).set(cle, Math.max(1, releve.get(cle) ?? 0)));
     setCherche("");
   };
   // T181 — la même recherche que « + Ajouter », mot à mot.
   const { exacts, proches } = chercherIngredient(connus, cherche, 6);
   const trouves = cherche.trim().length < 2 ? [] : [...exacts, ...proches];
 
-  // Une ligne de l'éditeur : − n +. Les denrées du relevé et les ajouts
-  // partagent le même geste, et le même compte en paquets.
-  const ligneDEditeur = (cle: string, ingredient: string, nom: string, note?: string) => (
-    <div key={cle} className="co-lot">
-      <span className="corps">
-        <div className="nom">{nom}</div>
-        {note ? <div className="ou">{note}</div> : null}
-      </span>
-      <Compteur
-        nom={`combien : ${nom}`}
-        valeur={releve?.get(ingredient) ?? 0}
-        onChange={(n) => releve && setReleve(new Map(releve).set(ingredient, n))}
-      />
-    </div>
-  );
-
   const valider = async () => {
     if (!releve) return;
-    // Les lignes à zéro partent AVEC les autres : c'est bien le relevé complet
-    // de la zone qui est déclaré, pas une liste de corrections.
+    // LES ZÉROS PARTENT AVEC LES AUTRES : c'est le relevé complet de la zone,
+    // et « plus d'étoiles » se dit même quand il reste des spaghetti.
     const id = await releverZone(
       base,
       z.id,
-      [...releve].filter(([, n]) => n > 0).map(([ingredient, unites]) => ({ ingredient, unites })),
+      [...editables].map(([cle, { ingredient, variete }]) => ({ ingredient, variete, unites: releve.get(cle) ?? 0 })),
     );
     setReleve(null);
     annoncer({ texte: `${z.nom} : recompté`, annuler: () => annulerEvenement(base, id) });
@@ -1079,8 +1108,19 @@ function Zone({
 
       {releve ? (
         <>
-          {z.denrees.map((d) => ligneDEditeur(d.cle, d.ingredient, d.nom, d.note || undefined))}
-          {extras.map((id) => ligneDEditeur(`+${id}`, id, nomDeLaDenree(id), "ajouté"))}
+          {[...editables].map(([cle, d]) => (
+            <div key={cle} className="co-lot">
+              <span className="corps">
+                <div className="nom">{d.nom}</div>
+                {d.variete ? <div className="ou">{d.variete}</div> : null}
+              </span>
+              <Compteur
+                nom={`combien : ${nomEtSorte(d.nom, d.variete)}`}
+                valeur={releve.get(cle) ?? 0}
+                onChange={(n) => setReleve(new Map(releve).set(cle, n))}
+              />
+            </div>
+          ))}
           {/* T139 — CE QUE LE RELEVÉ DU 26/08 NE CONNAÎT PAS. On choisit dans
               le catalogue, jamais en texte libre : un id qu'aucune recette ne
               lit ne retirerait aucune ligne de courses. */}
@@ -1108,51 +1148,30 @@ function Zone({
             </Bouton>
           </div>
         </>
-      ) : !dedans ? null : dedans.size ? (
-        // CE QUI RESTE ICI, ET RIEN D'AUTRE — T107. La ligne retombait sur
-        // `d.quantite` quand le rejeu ne portait plus l'ingrédient : la zone
-        // qu'on venait de déclarer vide relisait son contenu du 26/08. Le
-        // relevé du catalogue dit ce que la zone EST — c'est la liste que
-        // l'éditeur ouvre, pour qu'on puisse y remettre ce qui revient — pas
-        // ce qu'il en reste.
-        [
-          ...z.denrees.filter((d) => dedans.has(d.ingredient)),
-          // T139 — ce qu'un œil a rangé ici sans que le relevé le connaisse.
-          ...ajoutes.map((id) => ({
-            cle: `+${id}`,
-            ingredient: id,
-            // T196 — le nom de l'étagère (T194), pas l'id dé-tiretisé : une
-            // boîte déplacée ici s'appelait « tomates pelees » quand la zone
-            // d'origine disait « tomates pelées ».
-            nom: nomDeLaDenree(id),
-            note: "ajouté au relevé",
-            alerte: "",
-            etat: "",
-          })),
-        ].map((d) => {
-          const e = etatDe(d.ingredient);
-          const m = dedans.get(d.ingredient)!;
+      ) : !dedans ? null : dedans.length ? (
+        // CE QUI RESTE ICI, ET RIEN D'AUTRE — T107, T224.
+        dedans.map((l) => {
+          const e = placard?.parIngredient.get(l.ingredient) ?? null;
           return (
             <Ligne
-              key={d.cle}
-              nom={d.nom}
-              quantite={m.quantite}
-              // La note dit pourquoi cette ligne existe à part — « à l’huile
-              // d’olive », « distributeur ». Sans elle, deux thons de la même
-              // zone se ressemblent à s’y méprendre.
+              key={cleDe(l.ingredient, l.variete)}
+              nom={l.nom}
+              quantite={l.quantite}
               detail={
                 <>
-                  {d.note ? <span className="ou">{d.note}</span> : null}
-                  {d.alerte ? <span className="ou">⚠ {d.alerte}</span> : null}
+                  {l.variete ? <span className="ou">{l.variete}</span> : null}
+                  {l.aPreciser ? <span className="ou">sorte à préciser</span> : null}
+                  {l.alerte ? <span className="ou">⚠ {l.alerte}</span> : null}
                   {/* T142 — on finit ce qu'on a, on ne le rachète pas. */}
-                  {"industriel" in d && d.industriel ? <span className="ou industriel">{d.industriel}</span> : null}
+                  {l.industriel ? <span className="ou industriel">{PHRASE_INDUSTRIEL}</span> : null}
                 </>
               }
               {...(e && e.confiance !== "sur" ? { etat: "à vérifier" } : {})}
-              ingredient={e?.ingredient ?? d.ingredient}
-              unites={m.unites}
-              zone={m.zone}
-              pieces={m.pieces}
+              ingredient={e?.ingredient ?? l.ingredient}
+              unites={l.unites}
+              zone={l.zone}
+              pieces={l.pieces}
+              precis={{ ...l, de: z.id }}
               bouger={{ de: z.id, zones: toutes }}
             />
           );
@@ -1162,9 +1181,12 @@ function Zone({
       )}
       {/* SOUS LA LISTE QU'IL RECOMPTE, comme « Tout jeter » au frigo. */}
       {releve ? null : (
-        <Bouton variante="discret" onClick={ouvrir}>
-          Tout recompter
-        </Bouton>
+        <Rangee>
+          {ajouterIci}
+          <Bouton variante="discret" onClick={ouvrir}>
+            Tout recompter
+          </Bouton>
+        </Rangee>
       )}
     </div>
   );
@@ -1194,6 +1216,7 @@ function Ligne({
   bouger,
   congeler,
   vite = false,
+  precis,
 }: {
   nom: string;
   detail?: ReactNode;
@@ -1211,8 +1234,15 @@ function Ligne({
   congeler?: string | null;
   /** Congeler presse : le bouton passe devant « Fini ». */
   vite?: boolean;
+  /** T224 — la ligne d'UNE sorte, et où elle est. Absent, la ligne parle de
+   *  l'ingrédient entier : ses gestes portent sur toutes les sortes. */
+  precis?: { variete: string; mot: string | undefined; parUnite: Quantite | null; de: string | null };
 }) {
   const annoncer = useContext(Annoncer);
+  const variete = precis?.variete;
+  const dit = nomEtSorte(nom, variete ?? "");
+  const [precise, setPrecise] = useState(false);
+  const auPoids = precis?.mot === "";
   const depart = pieces ?? unites;
   // Le compte en cours, ou combien on déplace ; un seul des deux est ouvert.
   const [n, setN] = useState<number | null>(null);
@@ -1224,27 +1254,27 @@ function Ligne({
     setVers(null);
     annoncer({ texte, annuler: () => annulerEvenement(base, id) });
   };
-  const finir = () => void faire(`${nom} : il n’y en a plus`, corrigerLigne(base, ingredient, 0, zone));
+  const finir = () => void faire(`${dit} : il n’y en a plus`, corrigerLigne(base, ingredient, 0, zone, variete));
   const compter = (v: number) => {
     if (v === 0) return finir();
     if (v === depart) return setN(null);
     void faire(
-      `${nom} : ${v} au lieu de ${depart}`,
-      (pieces === null ? corrigerLigne : corrigerPieces)(base, ingredient, v, zone),
+      `${dit} : ${v} au lieu de ${depart}`,
+      (pieces === null ? corrigerLigne : corrigerPieces)(base, ingredient, v, zone, variete),
     );
   };
 
   const aRanger = bouger?.de === null;
   const verbe = aRanger ? "Ranger" : "Déplacer";
   const fini = (
-    <Bouton variante="discret" nom={`je n’en ai plus : ${nom}`} onClick={finir}>
+    <Bouton variante="discret" nom={`je n’en ai plus : ${dit}`} onClick={finir}>
       Fini
     </Bouton>
   );
   const deplacement = bouger ? (
     <Bouton
       variante={aRanger ? "secondaire" : "discret"}
-      nom={`${verbe.toLowerCase()} : ${nom}`}
+      nom={`${verbe.toLowerCase()} : ${dit}`}
       onClick={() => {
         setN(null);
         setVers(Math.max(1, unites));
@@ -1257,8 +1287,8 @@ function Ligne({
     congeler !== undefined ? (
       <Bouton
         variante={vite ? "secondaire" : "discret"}
-        nom={`congeler : ${nom}`}
-        onClick={() => void faire(`${nom} au congélateur`, deplacer(base, ingredient, congeler, CONGELO, null))}
+        nom={`congeler : ${dit}`}
+        onClick={() => void faire(`${dit} au congélateur`, deplacer(base, ingredient, congeler, CONGELO, null, variete))}
       >
         Congeler
       </Bouton>
@@ -1271,7 +1301,7 @@ function Ligne({
         <button
           className="ouvre"
           aria-expanded={n !== null}
-          aria-label={`corriger : ${nom}${quantite ? `, ${quantite}` : ""}`}
+          aria-label={`corriger : ${dit}${quantite ? `, ${quantite}` : ""}`}
           onClick={() => {
             setVers(null);
             setN(n === null ? depart : null);
@@ -1290,7 +1320,7 @@ function Ligne({
       </div>
       {bouger && vers !== null ? (
         <Bouger
-          nom={nom}
+          nom={dit}
           verbe={verbe}
           n={vers}
           max={unites}
@@ -1300,8 +1330,8 @@ function Ligne({
             // Tout ce qui est là, et pas « n unités » : ce qui part doit être
             // exactement ce que la ligne montrait, entamé compris.
             void faire(
-              `${nom} → ${z.nom}`,
-              deplacer(base, ingredient, bouger.de, z.id, vers >= unites ? null : vers),
+              `${dit} → ${z.nom}`,
+              deplacer(base, ingredient, bouger.de, z.id, vers >= unites ? null : vers, variete),
             )
           }
           annuler={() => setVers(null)}
@@ -1309,15 +1339,130 @@ function Ligne({
       ) : n !== null ? (
         <div className="st-gestes">
           <Rangee>
-            <Compteur nom={`combien : ${nom}`} valeur={n} onChange={setN} />
-            <Bouton onClick={() => compter(n)}>OK</Bouton>
+            {/* AU POIDS, il n'y a pas de paquets à compter : « Préciser » pèse. */}
+            {auPoids ? null : (
+              <>
+                <Compteur nom={`combien : ${dit}`} valeur={n} onChange={setN} />
+                <Bouton onClick={() => compter(n)}>OK</Bouton>
+              </>
+            )}
+            {precis ? (
+              <Bouton variante="discret" nom={`préciser : ${dit}`} onClick={() => setPrecise(true)}>
+                {auPoids ? "Repeser" : "Sorte, unité"}
+              </Bouton>
+            ) : null}
             {devant === "ranger" ? null : deplacement}
             {devant === "congeler" ? null : auFroid}
             {devant === "fini" ? null : fini}
           </Rangee>
         </div>
       ) : null}
+      {precis && precise ? (
+        <Preciser
+          nom={nom}
+          ingredient={ingredient}
+          precis={precis}
+          n={unites}
+          pieces={pieces}
+          onFerme={() => setPrecise(false)}
+          onPrecise={(devient) => {
+            setPrecise(false);
+            void faire(
+              `${nomEtSorte(nom, devient.variete)} : c’est noté`,
+              preciser(base, { ingredient, de: precis.de, variete: precis.variete }, devient),
+            );
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** Dire mieux ce qu'on a — T224 : la sorte, l'emballage, son contenu. */
+function Preciser({
+  nom,
+  ingredient,
+  precis,
+  n,
+  pieces,
+  onFerme,
+  onPrecise,
+}: {
+  nom: string;
+  ingredient: string;
+  precis: { variete: string; mot: string | undefined; parUnite: Quantite | null };
+  n: number;
+  pieces: number | null;
+  onFerme: () => void;
+  onPrecise: (devient: { variete: string; mot?: string; parUnite?: Quantite | null; unites?: number }) => void;
+}) {
+  const { catalogue } = useCatalogue();
+  const journal = useJournal();
+  const s = useSaisie(catalogue ?? null, journal, ingredient, precis);
+  // UN PACK QUI DEVIENT DES POTS SE RECOMPTE : on part de ce que l'app en sait.
+  const [compte, setCompte] = useState<number | null>(null);
+  const change = s.saisie.mot !== precis.mot || s.saisie.contenu !== contenuDit(precis.mot === undefined ? null : precis.parUnite);
+  const recompter = s.alUnite && (change || precis.mot === undefined);
+  const total = compte ?? pieces ?? n * s.usuel.parAchat;
+  return (
+    <Feuille titre={nom} nom={`préciser : ${nom}`} onFerme={onFerme}>
+      <Pile espace="m">
+      {catalogue && journal ? (
+        <SorteEtUnite catalogue={catalogue} journal={journal} id={ingredient} s={s} n={recompter ? total : n} contenuDepart={precis.parUnite} />
+      ) : null}
+      {recompter ? <Compteur nom="combien en tout" grand min={1} valeur={total} onChange={setCompte} /> : null}
+      <Bouton
+        variante="primaire"
+        large
+        inactif={!s.pret}
+        onClick={() => {
+          const { variete, mot, parUnite } = s.compte();
+          onPrecise({
+            variete,
+            // Rien n'a bougé dans l'unité : seule la sorte s'écrit.
+            ...(mot === undefined || (!change && !recompter)
+              ? {}
+              : { mot, parUnite, ...(recompter ? { unites: total } : s.poids ? { unites: 1 } : {}) }),
+          });
+        }}
+      >
+        Enregistrer
+      </Bouton>
+      </Pile>
+    </Feuille>
+  );
+}
+
+/**
+ * Le stock en texte — T224 : la feuille de partage du téléphone, sinon la copie.
+ * Rien ne part sans qu'on ait choisi où.
+ */
+function Partager({ texte }: { texte: string }) {
+  const [etat, setEtat] = useState<"copie" | "echec" | null>(null);
+  const partager = async () => {
+    try {
+      if (navigator.share) return await navigator.share({ title: "Mon stock", text: texte });
+      await navigator.clipboard.writeText(texte);
+      setEtat("copie");
+    } catch (e) {
+      // La feuille refermée sans choisir n'est pas une panne.
+      if ((e as Error)?.name !== "AbortError") setEtat("echec");
+    }
+  };
+  return (
+    <>
+      <Bouton variante="discret" onClick={() => void partager()}>
+        Partager mon stock avec Claude
+      </Bouton>
+      {etat === "copie" ? (
+        <div role="status">
+          <Note>Copié. Il reste à le coller dans la conversation.</Note>
+        </div>
+      ) : null}
+      {etat === "echec" ? (
+        <TexteACopier nom="mon stock" texte={texte} />
+      ) : null}
+    </>
   );
 }
 

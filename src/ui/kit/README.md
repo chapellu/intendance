@@ -21,6 +21,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Compteur` | − n + : un petit nombre entier. |
 | `Champ` | Une ligne à saisir ; `secret` pour une clé. |
 | `Segments` | Deux à quatre façons de voir la même chose. |
+| `TexteACopier` | Un texte à emporter, quand la copie a été refusée. |
 | `Recherche` | Une liste qui s'amincit à la frappe. |
 | `Titre` | Le titre de l'écran. Un seul de niveau 1. |
 | `Section` | Un bloc nommé, avec au plus un geste au bout du titre. |

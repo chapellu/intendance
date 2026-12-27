@@ -391,6 +391,8 @@ def verifier_garde_manger(gm: dict, rayons: dict) -> tuple:
             err.append(f"{ou} : nature « {d.get('nature')} » inconnue — attendu parmi {list(NATURES)}")
         if not isinstance(d.get("industriel", False), bool):
             err.append(f"{ou} : `industriel:` doit dire oui ou non (T142)")
+        if d.get("variete") is not None and not (isinstance(d["variete"], str) and d["variete"].strip()):
+            err.append(f"{ou} : `variete:` est un texte court (T224)")
         if d.get("usage") is not None and d["usage"] not in USAGES:
             err.append(f"{ou} : usage « {d['usage']} » inconnu — attendu parmi {list(USAGES)}")
         if d.get("acidite", ACIDITE_DEFAUT) not in ("basse", "haute"):

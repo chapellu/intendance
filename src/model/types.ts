@@ -505,6 +505,11 @@ export interface ConfigRayons {
   /** T194 — le nom d'une denrée sur une étagère, quand l'id dé-tiretisé ne le
    *  dit pas (« huile d'olive », pas « huile olive »). */
   noms: Record<string, string>;
+  /** T224 — les sortes proposées d'un doigt (« spaghetti », « penne »). `?` :
+   *  les catalogues fabriqués à la main des tests. */
+  sortes?: Record<string, string[]>;
+  /** T224 — ce qui se compte un par un : « pot », « tranche », et son poids. */
+  pieces?: Record<string, { mot: string; grammes: number }>;
   /**
    * Ce dont un plat ne se fait pas — la matière de la question de T33.
    *
@@ -705,6 +710,8 @@ export interface Denree {
    *  ne la nomme — c'est ce qui permet d'afficher le conseil de rangement LÀ
    *  où la denrée est rangée. */
   garde: string | null;
+  /** T224 — laquelle : « spaghetti », « T55 ». `?` : les catalogues des tests. */
+  variete?: string | null;
   note: string | null;
 }
 

@@ -15,3 +15,4 @@ export { Note, Partage, Pile, Rangee, Section, Titre, Vide } from "./Page";
 export { Pied } from "./Pied";
 export { Recherche } from "./Recherche";
 export { Segments } from "./Segments";
+export { TexteACopier } from "./TexteACopier";

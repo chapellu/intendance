@@ -526,7 +526,7 @@ describe("relever une zone à vide met ses denrées sur la liste", () => {
   test("T139 — « je n'en ai plus » sur UNE ligne l'envoie au panier, sans toucher la zone", async () => {
     jeu.choix[creneau(jeu, 0, "diner")] = "chili-sin-carne";
     const avant = [...(await aJour(creerJeu(catalogue, 7, MARDI))).gardeManger];
-    await corrigerLigne(base, "mais", 0, null, MARDI);
+    await corrigerLigne(base, "mais", 0, null, undefined, MARDI);
 
     const j = await aJour(jeu);
     expect([...calculer(j).panier.values()].map((a) => a.id)).toContain("mais");

@@ -8,7 +8,7 @@ import { contexte, rejouer, type Evenement } from "../model/journal";
 import { nomDeLaDenree, retenirLesNoms } from "../model/plancherGardeManger";
 import {
   agressions, baisserPlancher, categories, espaces, fiabilite, gardeManger, lots,
-  enPaquets, ingredientsConnus, motDuPaquet, perte, PERIME, resteAuPlacard, restesPerimes, vueDeLInventaire, vueDesPlanchers, vueDesPlanchersDenrees, zones,
+  enPaquets, lireContenu, sortesDe, texteDuStock, ingredientsConnus, motDuPaquet, perte, PERIME, resteAuPlacard, restesPerimes, vueDeLInventaire, vueDesPlanchers, vueDesPlanchersDenrees, zones,
   conseilDe, eteint, horsDuReleve, vueDuPlan, type LotVue, chercherIngredient, idDuNom, piecesDe, accorder,
 } from "./stock.vue";
 
@@ -1268,7 +1268,7 @@ describe("T183 — même remarque pour les yaourts", () => {
   beforeEach(() => retenirLesNoms(catalogue.plats, catalogue.rayons.noms));
   const jour = "2026-11-10";
 
-  test("des packs de 4 se disent en yaourts, accordés", () => {
+  test("des packs de 4 se disent en pots (T224), accordés", () => {
     // Les routines du petit-déjeuner en mangent aussi : on lit le compte
     // qu'elles laissent, et sa phrase doit le dire.
     const evts: Evenement[] = [
@@ -1276,7 +1276,7 @@ describe("T183 — même remarque pour les yaourts", () => {
     ];
     const h = horsDuReleve(catalogue, rejouer(catalogue, evts, contexte(catalogue), jour)).find((x) => x.id === "yaourt-nature")!;
     expect(h.pieces).toBeGreaterThan(1);
-    expect(h.quantite).toBe(`${h.pieces} yaourts nature`);
+    expect(h.quantite).toBe(`${h.pieces} pots`);
   });
 
   test("les yaourts de brebis et de soja se comptent aussi en pots (pack de 4)", () => {
@@ -1286,7 +1286,7 @@ describe("T183 — même remarque pour les yaourts", () => {
       ];
       const h = horsDuReleve(catalogue, rejouer(catalogue, evts, contexte(catalogue), jour)).find((x) => x.id === id)!;
       expect(h.pieces).toBe(8);
-      expect(h.quantite).toMatch(/^8 yaourts /);
+      expect(h.quantite).toBe("8 pots");
     }
   });
 
@@ -1309,5 +1309,134 @@ describe("T194 — une denrée se dit en français sur l'étagère", () => {
     expect(nomDeLaDenree("huile-olive")).toBe("huile d'olive");
     expect(nomDeLaDenree("porc-saute")).toBe("sauté de porc");
     expect(nomDeLaDenree("boeuf-hache")).toBe("bœuf haché");
+  });
+});
+
+describe("T224 — une ligne par sorte, l'unité qu'on a en main", () => {
+  const jour = "2026-12-27";
+  const basse = "demi-lune-basse";
+  let maj = 0;
+  const base = () => ({ jour, saisi: jour, maj: ++maj });
+  const compter = (ingredient: string, unites: number, variete?: string): Evenement => ({
+    sorte: "observation", portee: "ingredient", zone: basse, ...base(),
+    constats: [{ ingredient, unites, ...(variete === undefined ? {} : { variete }) }],
+  });
+  const entrer = (l: { ingredient?: string; unites?: number; parUnite?: { amount: number; unit: string } | null; variete?: string; mot?: string; zone?: string }): Evenement => ({
+    sorte: "entree", ...base(), lignes: [{ ingredient: "pates", unites: 1, parUnite: null, zone: basse, etat: "sec", ...l }],
+  });
+  const rejeu = (evts: Evenement[]) => rejouer(catalogue, evts, contexte(catalogue), jour);
+  const lignes = (evts: Evenement[], zone = basse) =>
+    resteAuPlacard(catalogue, rejeu(evts)).lignes.get(zone)!.filter((l) => l.ingredient === "pates");
+
+  test("LE DOUBLON DU 27/12 : deux lignes au relevé, un paquet au placard, UNE ligne", () => {
+    expect(lignes([])).toMatchObject([{ variete: "spaghetti", unites: 2 }]);
+    expect(lignes([compter("pates", 1)])).toMatchObject([{ variete: "spaghetti", quantite: "1 paquet" }]);
+  });
+
+  test("des spaghetti de plus rejoignent les spaghetti ; des penne font leur ligne", () => {
+    expect(lignes([compter("pates", 1), entrer({ unites: 2, variete: "spaghetti" })])).toMatchObject([{ variete: "spaghetti", quantite: "3 paquets" }]);
+    expect(lignes([compter("pates", 1), entrer({ variete: "penne" })]).map((l) => l.variete)).toEqual(["spaghetti", "penne"]);
+  });
+
+  test("« Fini » sur les penne laisse les spaghetti, et les étoiles d'une autre étagère", () => {
+    const evts = [compter("pates", 1), entrer({ variete: "penne" }), compter("pates", 0, "penne")];
+    expect(lignes(evts).map((l) => l.variete)).toEqual(["spaghetti"]);
+    expect(lignes(evts, "demi-lune-haute").map((l) => l.variete)).toEqual(["étoiles"]);
+  });
+
+  test("dire la sorte après coup fond les deux lignes", () => {
+    const evts = [compter("pates", 1), entrer({})];
+    expect(lignes(evts)).toMatchObject([{ variete: "spaghetti" }, { variete: "", aPreciser: true }]);
+    const dit: Evenement = { sorte: "precision", ...base(), ingredient: "pates", de: basse, variete: "", devient: { variete: "spaghetti" } };
+    expect(lignes([...evts, dit])).toMatchObject([{ variete: "spaghetti", quantite: "2 paquets" }]);
+  });
+
+  test("une recette prend des pâtes, sans regarder la sorte", () => {
+    const avant = rejeu([entrer({ variete: "penne" })]).parIngredient.get("pates")!.grammes!;
+    const p = catalogue.plats.find((x) => x.id === "gratin-de-pates-tomates")!;
+    const cuit: Evenement = { sorte: "cuisine", ...base(), repas: "diner", plat: p.id, parts: p.portions };
+    expect(rejeu([entrer({ variete: "penne" }), cuit]).parIngredient.get("pates")!.grammes).toBe(avant - 350);
+  });
+
+  test("l'unité choisie se lit avec son contenu, et au poids sans paquet", () => {
+    const seul = (l: Parameters<typeof entrer>[0]) => lignes([compter("pates", 0), entrer(l)])[0]!.quantite;
+    expect(seul({ unites: 2, mot: "bocal", parUnite: { amount: 750, unit: "g" } })).toBe("2 bocaux de 750 g");
+    expect(seul({ mot: "", parUnite: { amount: 350, unit: "g" } })).toBe("350 g");
+    // Un bocal sans contenu dit ne prend pas le kilo du paquet.
+    expect(seul({ mot: "bocal" })).toBe("1 bocal");
+  });
+
+  test("changer l'unité d'une ligne : un paquet de 1 kg devient 400 g au poids", () => {
+    const dit: Evenement = {
+      sorte: "precision", ...base(), ingredient: "pates", de: basse, variete: "spaghetti",
+      devient: { variete: "spaghetti", mot: "", parUnite: { amount: 400, unit: "g" }, unites: 1 },
+    };
+    expect(lignes([compter("pates", 1), dit])).toMatchObject([{ quantite: "400 g", grammes: 400 }]);
+  });
+
+  test("recompter une étagère par sorte vide ce qu'on a mis à zéro, et rien ailleurs", () => {
+    const evt: Evenement = {
+      sorte: "observation", portee: "zone", zone: basse, ...base(),
+      constats: [{ ingredient: "pates", variete: "spaghetti", unites: 0 }, { ingredient: "pates", variete: "penne", unites: 2 }],
+    };
+    expect(lignes([evt])).toMatchObject([{ variete: "penne", unites: 2 }]);
+    expect(lignes([evt], "demi-lune-haute")).toMatchObject([{ variete: "étoiles", unites: 1 }]);
+  });
+
+  test("les yaourts se comptent en pots, le jambon en tranches, et la recette en retire", () => {
+    const UN = { amount: 1, unit: "pièce" };
+    const dit = (evts: Evenement[], id: string) => horsDuReleve(catalogue, rejeu(evts), jour).find((h) => h.id === id);
+    const pots = entrer({ ingredient: "yaourt-nature", unites: 16, mot: "pot", parUnite: UN, zone: "frigo" });
+    expect(dit([pots], "yaourt-nature")).toMatchObject({ quantite: "16 pots", pieces: 16 });
+    // Un pack rentré par la liste s'y ajoute : quatre pots de plus.
+    expect(dit([pots, entrer({ ingredient: "yaourt-nature", zone: "frigo" })], "yaourt-nature")!.quantite).toBe("20 pots");
+
+    const jambon = entrer({ ingredient: "jambon", unites: 6, mot: "tranche", parUnite: UN, zone: "frigo" });
+    expect(dit([jambon], "jambon")!.quantite).toBe("6 tranches");
+    // 180 g demandés, 45 g la tranche : il en part quatre par recette entière.
+    const p = catalogue.plats.find((x) => x.ingredients.some((i) => i.id === "jambon" && i.unit === "g" && i.qty === 180))!;
+    const cuit: Evenement = { sorte: "cuisine", ...base(), repas: "diner", plat: p.id, parts: p.portions };
+    expect(dit([jambon, cuit], "jambon")!.quantite).toBe("2 tranches");
+  });
+
+  test("seize pots comptés aujourd'hui sont seize ce soir, et la ration reprend demain", () => {
+    const pots = entrer({ ingredient: "yaourt-nature", unites: 16, mot: "pot", parUnite: { amount: 1, unit: "pièce" }, zone: "frigo" });
+    const a = (j: string) => rejouer(catalogue, [pots], contexte(catalogue), j).parIngredient.get("yaourt-nature")!.unites;
+    expect(a(jour)).toBe(16);
+    expect(a("2026-12-28")).toBeLessThan(16);
+  });
+
+  test("un pack qui devient des pots se recompte ; un paquet ouvert garde son reste", () => {
+    const pack = entrer({ ingredient: "yaourt-nature", zone: "frigo" });
+    const enPots: Evenement = {
+      sorte: "precision", ...base(), ingredient: "yaourt-nature", de: "frigo", variete: "",
+      devient: { variete: "", mot: "pot", parUnite: { amount: 1, unit: "pièce" }, unites: 16 },
+    };
+    expect(rejeu([pack, enPots]).parIngredient.get("yaourt-nature")!.unites).toBe(16);
+    const bocal: Evenement = {
+      sorte: "precision", ...base(), ingredient: "pates", de: basse, variete: "spaghetti",
+      devient: { variete: "spaghetti", mot: "bocal", parUnite: null },
+    };
+    expect(lignes([bocal])[0]!.quantite).toContain("≈ 500 g");
+  });
+
+  test("un contenu écrit à la main se lit, ou se refuse", () => {
+    expect(lireContenu("1,5 kg")).toEqual({ amount: 1500, unit: "g" });
+    expect(lireContenu("40 cl")).toEqual({ amount: 400, unit: "ml" });
+    expect(lireContenu("16 pots")).toEqual({ amount: 16, unit: "pièce" });
+    expect(lireContenu("6")).toEqual({ amount: 6, unit: "pièce" });
+    expect(lireContenu("une poignée")).toBeNull();
+    expect(lireContenu("0 g")).toBeNull();
+  });
+
+  test("la sorte écrite à la main se repropose", () => {
+    expect(sortesDe(catalogue, [entrer({ variete: "linguine" })], "pates").slice(0, 2)).toEqual(["linguine", "étoiles"]);
+  });
+
+  test("le stock partagé dit l'étagère, la sorte et le compte", () => {
+    const r = resteAuPlacard(catalogue, rejeu([compter("pates", 1)]));
+    const t = texteDuStock(catalogue.gardeManger.zones.map((z) => ({ id: z.id, nom: z.label })), r, [], [], jour);
+    expect(t).toContain("Mon stock au 27/12/2026");
+    expect(t).toContain("- pâtes (spaghetti) : 1 paquet\n");
   });
 });
