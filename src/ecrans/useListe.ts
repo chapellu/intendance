@@ -6,7 +6,7 @@
 // relais appellent donc ce hook, et rien d'autre ne recalcule la liste.
 
 import { useMemo } from "react";
-import { useAAcheter, useCourses, useJournal, usePlacard, usePlanchersDenrees } from "../db/hooks";
+import { useAAcheter, useCourses, useJournal, useMoins, usePlacard, usePlanchersDenrees } from "../db/hooks";
 import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
@@ -42,6 +42,7 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   const etats = useCourses();
   const placard = usePlacard(catalogue);
   const planchers = usePlanchersDenrees();
+  const moins = useMoins();
   const aLaMain = useAAcheter();
   const journal = useJournal();
   const ouvertes = useMemo(
@@ -50,13 +51,13 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   );
   const sous = useMemo(
     () =>
-      catalogue && placard && planchers
+      catalogue && placard && planchers && moins
         ? avecLesFruits(
-            sousLeurPlancher(catalogue, placard, planchers),
+            sousLeurPlancher(catalogue, placard, planchers, moins.actifs),
             fruitsDeLaSemaine(catalogue, placard, new Date().getMonth() + 1),
           )
         : null,
-    [catalogue, placard, planchers],
+    [catalogue, placard, planchers, moins],
   );
   const vue = useMemo(() => {
     if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes) return null;

@@ -397,6 +397,9 @@ export function sousLeurPlancher(
   catalogue: Catalogue,
   rejeu: Rejeu,
   planchers: readonly PlancherDenree[],
+  /** T230 — les denrées que le foyer a décidé d'en racheter moins : la ligne
+   *  vise le minimum, jamais le `jusqua`. Le catalogue, lui, ne bouge pas. */
+  moins: ReadonlySet<string> = new Set(),
 ): LignePlancher[] {
   const par = usages(catalogue);
   const duFond = minimumsDuFond(catalogue);
@@ -412,7 +415,9 @@ export function sousLeurPlancher(
     if (a >= p.niveau - 1e-9) continue;
     // T142 — LE MINIMUM DÉCLENCHE, `jusqua` CHIFFRE. Sous le plancher, on
     // remonte jusqu'où le fond le dit, jamais en dessous du plancher posé.
-    const cible = Math.max(p.niveau, d?.jusqua ?? 0);
+    // T230 — « EN PRENDRE MOINS » : le réglage du foyer remplace le `jusqua`
+    // par le minimum, pour cette denrée seulement.
+    const cible = Math.max(p.niveau, moins.has(p.ingredient) ? (d?.minimum ?? 0) : (d?.jusqua ?? 0));
     lignes.push({
       ingredient: p.ingredient,
       nom: nomDeLaDenree(p.ingredient),

@@ -28,7 +28,7 @@ import { lireAAcheter } from "./aAcheter";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
 import { lireJournal } from "./journal";
-import { lireDecisions, lirePlanchersDenrees, validesParmi } from "./planchers";
+import { lireDecisions, lireMoins, lirePlanchersDenrees, validesParmi, type ReglagesMoins } from "./planchers";
 import { base, jourISO, type EtatCourse, type LotStock } from "./schema";
 import { amorcer, hydraterStock } from "./stock";
 import { routinesDuJour } from "./routines";
@@ -430,6 +430,11 @@ export function usePlanchers(): Map<string, number | null> | undefined {
  * ligne qui apparaît une frame après les autres. Les brancher dans `useSavoir`
  * aurait rendu la proposition bloquante sur une donnée qu'elle n'utilise pas.
  */
+/** T230 — « en prendre moins » : les denrées réglées, et les refus. */
+export function useMoins(): ReglagesMoins | undefined {
+  return useLiveQuery(() => lireMoins(base), []);
+}
+
 export function usePlanchersDenrees(): PlancherDenree[] | undefined {
   return useLiveQuery(() => lirePlanchersDenrees(base), []);
 }
