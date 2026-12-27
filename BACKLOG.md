@@ -7220,10 +7220,10 @@ Le journal ne se synchronise pas : une boîte aux lettres suffit. L'app y dépos
 - [x] Le serveur (`serveur/`) : OAuth 2.1 avec les gestionnaires du SDK MCP (enregistrement dynamique, PKCE S256, rafraîchissement tournant avec rejeu détecté), la page de connexion qui demande la clé d'appareil, dix outils (lire la liste, chercher une recette ou un ingrédient, proposer à la liste / une cuisson / « pas ce midi » / « plus de » / des achats, annuler), l'API de l'app ; 36 tests (la connexion de bout en bout, les outils par le vrai client MCP, cent dépôts simultanés, des journaux sans un secret)
 - [x] La revue Codex du code : deux défauts moyens corrigés — la redirection non exigée à l'échange du code, deux rafraîchissements croisés qui révoquaient la lignée (le test échoue sur l'ancien code)
 - [x] L'image et les manifestes (une réplique `Recreate`, un volume sauvegardé par Velero, le Secret des clés en lecture seule)
-- [ ] Le CI (tests du serveur, seconde image épinglée) et l'entrée des manifestes dans Flux : `serveur/deploiement/activer.patch` — le jeton de la session n'a pas la portée `workflow`
+- [x] Le CI (tests du serveur, seconde image épinglée) et l'entrée des manifestes dans Flux : `serveur/deploiement/activer.patch`, appliqué (#123)
 - [x] Le banc des petits modèles (`serveur/eval/`, résultats dans `RESULTATS.md`) : `claude -p` contre une boîte locale, 26 phrases du foyer. Seize cas simples : Haiku, Sonnet et Opus 32/32 chacun, liste piégée comprise (rien déposé, la ligne signalée). Huit cas durs : Sonnet et Opus 16/16, Haiku 12/16 — il oublie la seconde intention d'une phrase et garde un mot mal dicté. Deux consignes ajoutées aux instructions du serveur : Haiku 48/48 ; sur deux cas tenus à l'écart, 5/6 → 6/6, un gain mince
-- [ ] L'app : « Ajouter à la liste » (un événement `a-acheter`), l'interrupteur « Claude », l'envoi de la liste, la relève, l'écran des propositions — accepter appelle `pasCeMidi` (T206) et `jeNenAiPlus` (T207) : après leur fusion
-- [ ] Le déploiement, après « fusionne » : le paquet `intendance-boite` visible du cluster comme celui de l'app, la connexion depuis claude.ai (rien ne garantit que son client prenne les réponses du SDK telles quelles : un connecteur vierge, la connexion, un appel, un rafraîchissement, et les requêtes relevées si ça casse), un essai de bout en bout
+- [x] L'app : « Ajouter à la liste » (T215), l'interrupteur « Claude », l'envoi de la liste, la relève, l'écran des propositions (T216) ; accepter d'un geste « pas ce midi » et « plus de » (T228)
+- [ ] Le déploiement : fait, et la connexion depuis claude.ai passe (27/12, sur l'ordinateur) ; reste un essai de bout en bout sur le téléphone. Ce qui était prévu : le paquet `intendance-boite` visible du cluster comme celui de l'app, la connexion depuis claude.ai (rien ne garantit que son client prenne les réponses du SDK telles quelles : un connecteur vierge, la connexion, un appel, un rafraîchissement, et les requêtes relevées si ça casse), un essai de bout en bout
 
 ## T215 — « Ajouter à la liste » : ce qu'aucun calcul ne met sur la liste
 
@@ -7257,8 +7257,6 @@ Le serveur est T214 (#118) ; ici, ce que le téléphone en fait. Conception : `s
 Revue Codex : deux bloquants (un accusé qui pouvait contredire la décision écrite, les doublons d'id) et cinq points corrigés et testés.
 
 Reste ouvert :
-- « Pas ce midi » et « Plus de » d'un geste, quand T206 (#111) et T207 (#110) seront fusionnés ;
-- la cuisson : pré-remplir les remplacements dans la recette ouverte ;
 - le banc de T214 sur un vrai téléphone, après déploiement.
 
 ## T217 — Un catalogue de composants, et les gestes du soir plus courts
@@ -7367,3 +7365,20 @@ Vu le 27/12 : branché sur l'ordinateur, pas sur le téléphone. Sans clé, l'é
 - [x] Dans Safari sur iPhone, une phrase dit d'ouvrir l'app par son icône
 - [x] Un seul appareil allumé : l'écran le dit (une boîte, mais une cuisine par appareil)
 - [x] L'écran « Claude » n'a plus rien dessiné à la main ; les propositions passent avant les réglages
+
+## T228 — Claude pour toute la cuisine
+
+Demandé le 27/12 : « pourquoi limiter Claude aux courses ? ». La première version ne laissait sortir que la liste, par prudence ; Claude ne savait ni ce qu'il reste ni ce qui est prévu, et trois gestes sur cinq renvoyaient à un autre écran. Conception et sécurité : `serveur/`.
+
+- [x] L'app envoie sa cuisine avec la liste : le stock par porte et par sorte, les plats prêts, le menu des sept jours, les plats que le stock permet. L'app calcule, le serveur répète. Ni le journal, ni les prix, ni les parts de chacun ; l'écran « Claude » énumère ce qui part
+- [x] Quatre lectures de plus pour Claude (le stock, le menu, que cuisiner, une recette entière) et trois propositions (corriger le stock, le menu, un reste fini) ; une cuisson dit où va le reste
+- [x] Chaque carte s'écrit d'un doigt et dit l'avant et l'après : « 8 œufs → 3 œufs ». « Pas ce midi », « plus de » et la cuisson aussi, remplacements compris
+- [x] Une quantité dite se lit dans l'unité de la denrée (« une douzaine d'œufs » ajoutait douze boîtes), par pots et par tranches là où l'app compte ainsi, et pour la sorte dite
+- [x] Elle vaut à l'heure où elle a été dite : une cuisson notée depuis se retire ensuite
+- [x] « Des spaghettis » trouve les pâtes, dans l'app et chez Claude
+- [x] Le banc : seize phrases de cuisine de plus, une liste et un stock piégés
+
+Reste ouvert :
+- [ ] La liste : passer la sorte et l'unité à « Ajouter à la liste » quand T225 (#131) sera fusionnée
+- [ ] Poser un reste ou un plat du congélo au menu depuis Claude : seul un plat à cuisiner se pose
+- [ ] Une recette hors catalogue ne décompte rien ; la carte le dit

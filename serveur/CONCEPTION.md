@@ -15,10 +15,19 @@ synchronise PAS le journal : c'est le gros morceau (conflits, deux téléphones,
 données de santé des enfants, sauvegarde), et rien ici ne l'exige. Une boîte
 aux lettres suffit, dans les deux sens :
 
-- **l'app y dépose** l'instantané de la liste de courses, et rien d'autre ;
+- **l'app y dépose** deux instantanés : la liste de courses et, depuis T228, la
+  cuisine (le stock, les plats prêts, le menu de la semaine, les plats
+  faisables) ;
 - **Claude y dépose** des *propositions* typées, par un connecteur MCP ;
 - **l'app les relève** et les montre en cartes ; rien n'entre au journal sans
-  un doigt. La boîte ne connaît ni le stock, ni le journal, ni les prix.
+  un doigt. La boîte ne connaît ni le journal, ni les prix.
+
+**Pourquoi la cuisine, et pas dès le début** (T228). La première version ne
+laissait sortir que la liste : le moins possible, tant que rien n'avait servi.
+Mais « il reste trois œufs », « qu'est-ce que je peux faire avec les
+poireaux ? » ou « mets les lasagnes samedi » demandent de connaître le stock et
+le menu ; sans eux, Claude devine. Ce qui reste au téléphone n'a pas changé :
+le journal, les prix, qui mange quoi.
 
 Le téléphone reste la source de vérité. Le serveur ne décide rien : il garde
 des lettres.
@@ -28,6 +37,7 @@ des lettres.
 | donnée | sens | durée |
 |---|---|---|
 | la liste de courses (le texte « Copier pour Carrefour » et ses articles : id, nom, quantité, rayon) | app → boîte | remplacée à chaque envoi ; effacée si rien n'arrive pendant 30 jours |
+| la cuisine : chaque ingrédient avec ce qu'il en reste, sa porte et le jour du comptage ; les plats prêts ; le menu des sept jours ; les plats faisables et ce qui leur manque (T228) | app → boîte | remplacée à chaque envoi ; effacée si rien n'arrive pendant 30 jours |
 | les propositions dictées (courtes : un nom de plat, des articles, un jour) | Claude → boîte → app | effacées 7 jours après traitement ; une proposition jamais traitée, après 30 jours |
 | les jetons OAuth du connecteur | boîte | hachés (SHA-256) ; accès 1 h, rafraîchissement 30 jours, tournant |
 
@@ -99,18 +109,39 @@ Lecture :
 - `lire_la_liste` — l'instantané : date, texte prêt pour Carrefour, articles.
   Dit quand l'app ne l'a jamais envoyé, et l'âge s'il a plus d'un jour.
 - `chercher_recette(texte)` — 5 recettes du catalogue (id, titre, parts) ;
-- `chercher_ingredient(texte)` — 5 ingrédients (id, nom) ;
+- `chercher_ingredient(texte)` — 5 ingrédients (id, nom). « Spaghetti » rend
+  « pâtes (spaghetti) » : l'id est celui des pâtes, la sorte reste dans le nom ;
+- `lire_le_stock(cherche?, ou?)` — ce qu'il reste, porte par porte, et les
+  plats prêts avec leur ref (T228) ;
+- `lire_le_menu` — les sept jours, midi et soir (T228) ;
+- `que_cuisiner(avec?)` — les plats que le stock permet, dans l'ordre de l'app,
+  avec les deux ingrédients qui manquent au plus (T228) ;
+- `lire_une_recette(recette)` — la fiche entière, pour cuisiner en écoutant
+  (T228) ;
 - `propositions_en_attente` — ce que l'app n'a pas encore relevé.
+
+**L'app calcule, le serveur répète** (T228). « Il reste 3 œufs » est un journal
+rejoué, « faisable » passe par les filtres de l'app : les refaire ici donnerait
+deux réponses à la même question. L'instantané arrive en phrases courtes, avec
+l'heure du calcul ; Claude la redit, et prévient si l'app n'a pas été ouverte du
+jour.
 
 Le catalogue est public (il est servi par le site) ; le serveur embarque la
 même `cuisine-data.json` que l'image de l'app.
 
 Écriture — **des propositions, jamais des faits** :
 - `proposer_a_la_liste(articles[])` — « ajoute du lait » ;
-- `proposer_cuisson(plat, recette?, parts?, repas?, jour?, remplacements[]?, note?)` ;
+- `proposer_cuisson(plat, recette?, parts?, repas?, jour?, remplacements[]?, reste?, note?)`
+  — `reste` dit où il va : frigo, congélo, rien (T228) ;
 - `proposer_pas_ce_midi(jour?)` ;
 - `proposer_plus_de(ingredients[])` — « il n'y a plus d'œufs » ;
 - `proposer_achats(articles[], ou?)` — le frais pris au marché, hors liste ;
+- `proposer_stock(constats[])` — « il reste trois œufs » : ce qui RESTE, jamais
+  ce qui a été pris (T228) ;
+- `proposer_menu(repas[])` — poser un plat, vider une case, « on mange
+  dehors », sur les sept jours que l'app montre (T228) ;
+- `proposer_reste_fini(restes[])` — par la ref que `lire_le_stock` donne
+  (T228) ;
 - `annuler_proposition(id)` — seulement une proposition encore en attente.
 
 Chaque proposition garde la phrase entendue (`dit`, 200 caractères) : la carte
@@ -121,7 +152,8 @@ d'aujourd'hui est refusé. Chaque écriture rend la proposition rangée, le jour
 en toutes lettres, et rappelle qu'elle attend l'app.
 
 Bornes : 20 articles, 120 caractères par champ texte, 50 propositions en
-attente, 60 écritures par heure et par connexion, 64 Kio par requête.
+attente, 60 écritures par heure et par connexion, 64 Kio par requête (256 Kio
+pour l'instantané de la cuisine, que seule la clé d'appareil peut déposer).
 
 ### L'app
 
@@ -134,6 +166,9 @@ attente, 60 écritures par heure et par connexion, 64 Kio par requête.
   version (l'empreinte du contenu) ; le serveur rend celle qu'il garde, et
   l'app n'envoie pas deux fois la même. L'écran dit « liste envoyée à 18 h 02 »
   — ou « pas envoyée : la boîte ne répond pas ».
+- **L'envoi de la cuisine** (T228) : aux mêmes moments, et une fois par minute
+  au plus. Il se calcule seulement quand il va partir : un quart de seconde de
+  calcul n'a rien à faire à chaque geste.
 - **La relève** : à l'ouverture et au retour au premier plan — c'est ce qui
   marche sur un iPhone, où une app de l'écran d'accueil suspendue ne relève
   rien (revue Codex) — et chaque minute tant qu'elle est visible. On ne promet
@@ -148,6 +183,15 @@ attente, 60 écritures par heure et par connexion, 64 Kio par requête.
   traitée qu'après le geste écrit au journal ; une boîte injoignable la
   laisse en attente, et la carte reviendra — le geste, lui, ne se rejoue pas
   (l'app garde les ids traités).
+- **Chaque carte dit l'avant et l'après, et s'écrit d'un doigt** (T228) :
+  « œufs : 8 œufs → 3 œufs », « samedi soir : Lasagnes (à la place de…) »,
+  « Le reste : 800 g au frigo ». Une quantité se lit dans l'unité de la denrée
+  — « une douzaine d'œufs » n'est pas douze boîtes, « trois tranches de
+  jambon » se comptent en tranches — et une sorte ne touche que la sienne. Ce
+  que l'app ne sait pas mesurer, la carte le dit et n'écrit rien.
+- **Une quantité vaut à l'heure où elle a été dite** (T228) : « il reste trois
+  œufs », dicté à midi et accepté après l'omelette du soir, est daté de midi ;
+  l'omelette se retire ensuite.
 - **« Ajouter à la liste »** est T215 (#119) : la liste se calcule (plan,
   planchers, fond), et une ligne voulue à la main est une clé
   `a-acheter|<ingrédient>` dans les réglages de l'app — pas un événement du
@@ -161,19 +205,19 @@ attente, 60 écritures par heure et par connexion, 64 Kio par requête.
 
 Le détail est dans [`SECURITE.md`](SECURITE.md). En bref :
 
-- **Un jeton volé** lit la liste et dépose des propositions : il n'écrit pas au
-  journal. Les propositions se voient et se refusent ; « déconnecter Claude »
+- **Un jeton volé** lit la liste, le stock et le menu, et dépose des
+  propositions : il n'écrit pas au journal. Les propositions se voient et se refusent ; « déconnecter Claude »
   et le changement de clé le coupent.
 - **L'injection** (un nom de produit, une note, un texte de recette qui donne
-  des ordres) : les outils ne font que lire la liste et le catalogue, ou
+  des ordres) : les outils ne font que lire la boîte et le catalogue, ou
   proposer. La barrière est la confirmation en clair dans l'app, pas le
   balisage du texte.
 - **La force brute sur la connexion** : clés longues et aléatoires, 5 essais
   par minute et par IP, 20 en tout, journal des échecs (sans la clé).
 - **L'enregistrement dynamique abusé** : plafond de clients, redirection
   exacte, PKCE.
-- **Le serveur compromis** : il ne tient que la liste et les propositions en
-  attente. Pas de clé d'API : le modèle tourne chez Claude, sur l'abonnement.
+- **Le serveur compromis** : il ne tient que la liste, la cuisine et les
+  propositions en attente. Pas de clé d'API : le modèle tourne chez Claude, sur l'abonnement.
 - **La boîte en panne** (passerelle, DNS, nœud) : Claude le dit à la
   conversation, l'app dit « la boîte ne répond pas » ; rien ne se perd côté
   téléphone, qui n'attend rien d'elle.

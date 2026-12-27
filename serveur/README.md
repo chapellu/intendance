@@ -1,9 +1,10 @@
 # La boîte aux lettres (T214)
 
 Le connecteur MCP qui laisse l'app Claude parler à l'intendance : Claude lit la
-liste de courses et dépose des propositions (« ajoute du lait », « ce soir
-j'ai fait les lasagnes pour quatre ») ; l'app les relève et le foyer les
-valide d'un doigt.
+liste de courses, le stock et le menu, et dépose des propositions (« ajoute du
+lait », « il reste trois œufs », « mets les lasagnes samedi », « ce soir j'ai
+fait le dahl pour quatre ») ; l'app les relève et le foyer les valide d'un
+doigt.
 
 - Pourquoi, et ce qu'on ne fait pas : [`CONCEPTION.md`](CONCEPTION.md)
 - Ce qui est protégé, et comment : [`SECURITE.md`](SECURITE.md)
@@ -51,4 +52,6 @@ fois [`deploiement/activer.patch`](deploiement/activer.patch) appliqué (voir
 
 Puis, dans claude.ai : Réglages → Connecteurs → Ajouter un connecteur
 personnalisé → `https://intendance.chapellu.fr/mcp`. La page de connexion
-demande la clé de l'appareil (celle de l'app, écran des courses).
+demande la clé de l'appareil (celle qu'on colle dans l'app pour allumer
+« Claude »). Le connecteur est ajouté au compte : il n'y a rien à refaire dans
+l'app Claude du téléphone.

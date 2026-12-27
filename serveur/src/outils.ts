@@ -77,7 +77,7 @@ Pour proposer :
 - « il n'y a plus d'œufs » → proposer_plus_de. « Il reste trois œufs » → proposer_stock.
 - « on a fini le gratin d'hier » → lire_le_stock pour sa ref, puis proposer_reste_fini.
 - « j'ai acheté des poireaux au marché » → proposer_achats.
-Une phrase peut dire plusieurs choses (« on a fait une omelette, du coup il n'y a plus d'œufs » ; « il ne reste qu'un yaourt, rajoutes-en à la liste ») : une proposition pour chacune, même si la seconde semble suffire.
+Une phrase peut dire plusieurs choses (« on a fait une omelette, du coup il n'y a plus d'œufs ») : une proposition pour chacune.
 La phrase vient souvent d'une dictée : rends aux mots mal entendus leur sens de cuisine (« des pattes » → « des pâtes ») avant de proposer.
 Un id (recette, ingrédient, ref d'un reste) vient TOUJOURS d'une recherche ou d'une lecture ; si rien ne correspond, omets l'id et garde le nom. Ne dépose pas deux fois la même chose : propositions_en_attente dit ce qui attend déjà.
 Aujourd'hui, pour le foyer : `;
@@ -330,7 +330,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Proposer d'ajouter à la liste",
       description:
-        "« Ajoute du lait à la liste. » Propose une ou plusieurs lignes pour la liste de courses ; le foyer les ajoute d'un doigt dans l'app.",
+        "« Ajoute du lait à la liste. » Propose une ou plusieurs lignes pour la liste de courses ; le foyer les ajoute d'un doigt dans l'app. La phrase dit aussi ce qu'il en reste (« plus qu'un yaourt, rajoutes-en ») : dépose en plus un proposer_stock.",
       inputSchema: { articles: z.array(article).min(1).max(BORNES.articles), dit },
       annotations: ecriture,
     },
