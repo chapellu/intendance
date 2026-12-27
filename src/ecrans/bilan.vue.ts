@@ -2,6 +2,8 @@
 // `Bilan.tsx` les pose ; il ne calcule rien.
 
 import { bilan, type Bilan, type Periode, type Statistique, type Suggestion } from "../model/bilan";
+import { auDixiemeDEuro, type ContexteCout } from "../model/cout";
+import { prixLisible } from "../model/references";
 import type { Evenement } from "../model/journal";
 import type { Catalogue } from "../model/types";
 import { majuscule } from "../ui/format";
@@ -16,6 +18,8 @@ export interface VueBilan {
   restes: PhraseDeStat | null;
   legumes: PhraseDeStat | null;
   saison: PhraseDeStat | null;
+  /** `null` : pas de prix, ou pas assez de repas chiffrés pour en parler. */
+  cout: PhraseDeStat | null;
   suggestions: string[];
 }
 
@@ -105,7 +109,30 @@ export function phraseDeLaSaison(b: Bilan): PhraseDeStat {
   };
 }
 
+/** « 2,40 € » — arrondi à 10 centimes, jamais plus fin que ce que les prix permettent. */
+const euros = (x: number): string => prixLisible(auDixiemeDEuro(x));
+
+/** Rien (`null`) tant qu'une des deux périodes a moins de `REPAS_MINIMUM` repas chiffrés. */
+export function phraseDuCout(b: Bilan): PhraseDeStat | null {
+  const c = b.cout;
+  if (!c || c.tendance === "pas-assez" || c.courante == null || c.precedente == null) return null;
+  const { courante: a, precedente: p } = b;
+  const sur = (q: Periode) => `${q.repasChiffres} repas chiffrés sur ${q.repasNotes}`;
+  const verdict = { mieux: "C’est mieux", pareil: "C’est pareil", "moins-bien": "C’est moins bien" }[c.tendance];
+  return {
+    titre: "Le coût",
+    constat: `Coût moyen sur ${sur(a)} : ${euros(c.courante)} la part, ces 30 derniers jours.`,
+    comparaison: `${verdict} (${euros(c.precedente)} la part, sur ${sur(p)}, les 30 jours d’avant).`,
+  };
+}
+
 export function phraseDeSuggestion(s: Suggestion): string {
+  if (s.sorte === "cout") {
+    const tete = `Le coût par part monte : ${s.titre} a le plus pesé (${euros(s.parPart)} la part).`;
+    return s.moinsCher
+      ? `${tete} ${s.moinsCher.titre} coûte moins (${euros(s.moinsCher.parPart)} la part) et se fait avec le stock.`
+      : `${tete} En faire moins souvent.`;
+  }
   if (s.sorte === "saison") {
     const quoi = s.legumes && s.saison ? "des légumes et de la saison" : s.legumes ? "des légumes" : "la saison";
     return `Pour remettre ${quoi} au menu : ${s.titre}, de saison ce mois-ci.`;
@@ -120,9 +147,10 @@ export function vueDuBilan(
   catalogue: Catalogue,
   aujourdhui: string,
   restesAuDepot: number,
+  cout: ContexteCout | null = null,
 ): VueBilan {
-  const b = bilan(evenements, catalogue, aujourdhui, restesAuDepot);
-  if (b.vide) return { vide: true, phraseVide: PHRASE_VIDE, jete: null, restes: null, legumes: null, saison: null, suggestions: [] };
+  const b = bilan(evenements, catalogue, aujourdhui, restesAuDepot, cout);
+  if (b.vide) return { vide: true, phraseVide: PHRASE_VIDE, jete: null, restes: null, legumes: null, saison: null, cout: null, suggestions: [] };
   return {
     vide: false,
     phraseVide: null,
@@ -130,6 +158,7 @@ export function vueDuBilan(
     restes: phraseDesRestes(b),
     legumes: phraseDesLegumes(b),
     saison: phraseDeLaSaison(b),
+    cout: phraseDuCout(b),
     suggestions: b.suggestions.map(phraseDeSuggestion),
   };
 }

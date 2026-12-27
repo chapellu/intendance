@@ -30,7 +30,7 @@ const NOMBRE = String.raw`(\d+(?:[.,]\d+)?)`;
 const num = (s: string): number => Number(s.replace(",", "."));
 
 /** Grammes ou millilitres d'une quantité et de son unité, ou rien. */
-function enBase(q: number, unite: string): Mesure | null {
+export function enBase(q: number, unite: string): Mesure | null {
   switch (unite.toLowerCase()) {
     case "g":
       return { g: q };

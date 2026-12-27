@@ -53,3 +53,38 @@ describe("légumes et saison en phrases", () => {
     expect(v.suggestions).toContain("Pour remettre des légumes au menu : Plat gratin, de saison ce mois-ci.");
   });
 });
+
+describe("le coût en phrases", () => {
+  // Prix FICTIFS.
+  const ligne = (id: string, qty: number) => ({ id, ref: id, nom: id, qty, unit: "g", base: false, assaisonnement: false, central: true });
+  const plat = (id: string, ing: string, qty: number) => ({
+    id, titre: `Plat ${id}`, portions: 4, accepts: [], apports: { legumes: [] }, ingredients: [ligne(ing, qty)],
+    avec: [], cuisinable: true, role: "plat", emits: [], lotEntier: false,
+  });
+  const cat = { plats: [plat("cher", "a", 1000), plat("bon", "b", 1000)], rayons: { aliases: {} } } as unknown as Catalogue;
+  const ctx = (prix: Map<string, { g: number }>) => ({ prix, central: () => true, enStock: new Set(["b"]) });
+  const jour = (d: number) => new Date(Date.UTC(2026, 11, 27 - d)).toISOString().slice(0, 10);
+  const repas = (id: string, depart: number): Evenement[] =>
+    Array.from({ length: 5 }, (_, i) => ({ ...cuisine(jour(depart + i)), plat: id, parts: 4, jour: jour(depart + i) }) as Evenement);
+  const prix = new Map([["a", { g: 0.01 }], ["b", { g: 0.002 }]]);
+
+  test("coût moyen sur N repas chiffrés sur M, arrondi à 10 centimes, et la suggestion", () => {
+    const v = vueDuBilan([...repas("cher", 0), ...repas("bon", 30)], cat, "2026-12-27", 0, ctx(prix));
+    expect(v.cout?.constat).toBe("Coût moyen sur 5 repas chiffrés sur 5 : 2,50 € la part, ces 30 derniers jours.");
+    expect(v.cout?.comparaison).toBe("C’est moins bien (0,50 € la part, sur 5 repas chiffrés sur 5, les 30 jours d’avant).");
+    expect(v.suggestions).toEqual([
+      "Le coût par part monte : Plat cher a le plus pesé (2,50 € la part). Plat bon coûte moins (0,50 € la part) et se fait avec le stock.",
+    ]);
+  });
+  test("moins de 5 repas chiffrés d'un côté : rien", () => {
+    const v = vueDuBilan([...repas("cher", 0), ...repas("bon", 30).slice(1)], cat, "2026-12-27", 0, ctx(prix));
+    expect(v.cout).toBeNull();
+    expect(v.suggestions).toEqual([]);
+  });
+  test("sans prix : la ligne n'apparaît pas, le reste se lit", () => {
+    const v = vueDuBilan([...repas("cher", 0), ...repas("bon", 30)], cat, "2026-12-27", 0, ctx(new Map()));
+    expect(v.cout).toBeNull();
+    expect(v.vide).toBe(false);
+    expect(v.legumes).not.toBeNull();
+  });
+});

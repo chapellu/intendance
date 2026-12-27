@@ -1,10 +1,13 @@
 // Écran « Le mois » — lecture seule : ce qui a été jeté, les repas qu'un
-// reste a servis, la part de légumes et de saison, contre les 30 jours d'avant. Voir `bilan.vue.ts`.
+// reste a servis, la part de légumes et de saison, le coût par part, contre les 30 jours d'avant. Voir `bilan.vue.ts`.
 //
 // Rien n'est demandé et rien n'est écrit : des phrases, ni graphique, ni score.
 
 import { jourISO } from "../db";
-import { useCatalogue, useJournal, useSemaine } from "../db/hooks";
+import { useCatalogue, useJournal, usePlacard, useSemaine } from "../db/hooks";
+import { useReferences } from "../db/references";
+import { tableDesPrix } from "../model/cout";
+import { sansLuiPasDePlat } from "../model/pause";
 import { Corps } from "../ui/Coquille";
 import { Note, Pile, Section, Titre, Vide } from "../ui/kit";
 import { lotsQuiServent } from "../model/bilan";
@@ -14,11 +17,21 @@ export function Bilan() {
   const { catalogue } = useCatalogue();
   const { calc } = useSemaine(catalogue);
   const journal = useJournal();
-  if (!catalogue || !journal || !calc) return null;
+  const rejeu = usePlacard(catalogue);
+  const references = useReferences();
+  // Les références ont fini de charger (`undefined` avant) : sans cela, la ligne
+  // du coût clignoterait au premier rendu.
+  if (!catalogue || !journal || !calc || !rejeu || !references) return null;
   const maintenant = new Date();
   // Ce qui est périmé ne se met pas au menu : la suggestion ne le compte pas.
   const frais = calc.depot.initiales.filter((l) => !calc.depot.perime(l, maintenant));
-  const vue = vueDuBilan(journal, catalogue, jourISO(maintenant), lotsQuiServent(frais, catalogue));
+  const prix = tableDesPrix(references.copie?.refs, journal, catalogue);
+  const enStock = new Set([...rejeu.parIngredient].filter(([, e]) => e.lots.length > 0).map(([id]) => id));
+  const vue = vueDuBilan(journal, catalogue, jourISO(maintenant), lotsQuiServent(frais, catalogue), {
+    prix,
+    central: sansLuiPasDePlat(catalogue),
+    enStock,
+  });
   return (
     <Corps plat>
       <Pile>
@@ -31,6 +44,7 @@ export function Bilan() {
             {vue.restes ? <Stat s={vue.restes} /> : null}
             {vue.legumes ? <Stat s={vue.legumes} /> : null}
             {vue.saison ? <Stat s={vue.saison} /> : null}
+            {vue.cout ? <Stat s={vue.cout} /> : null}
             {vue.suggestions.length ? (
               <Section titre="À essayer">
                 <Pile espace="s">
