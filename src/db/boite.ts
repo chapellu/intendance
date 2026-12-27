@@ -23,7 +23,7 @@ import type { Correction } from "../model/mesure";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
 import type { Catalogue } from "../model/types";
 import { ajouterALaListe } from "./aAcheter";
-import { corrigerLigne, dejaCuisine, journaliserCuisson, journaliserEntree, observerReste, type Cuisson } from "./journal";
+import { corrigerLigne, dejaCuisine, jeNenAiPlus, journaliserCuisson, journaliserEntree, observerReste, type Cuisson } from "./journal";
 import { CLE_CLE, ENTETE } from "./references";
 import { clePasCeMidi, pasCeMidi, remettreLeMidi } from "./routines";
 import { base as baseApp, cleCreneau, jourISO, type Base } from "./schema";
@@ -429,7 +429,9 @@ export const accepterStock = (
   });
 
 /**
- * « Plus de carottes », et sur la liste si le doigt le demande.
+ * « Plus de carottes » : le même geste que « Je n'en ai plus » (`jeNenAiPlus`),
+ * pour chaque ingrédient. La ligne revient sur la liste par le calcul habituel
+ * (plancher ou semaine) : rien n'est ajouté « à la main ».
  *
  * LES CARTES DÉJÀ LANCÉES L'OUBLIENT AUSSI. `DecisionCreneau.ici` fige ce que
  * « Ce soir » disait là (T207) ; dit de loin, « il n'y en a plus » vaut pour
@@ -438,19 +440,17 @@ export const accepterStock = (
 export const accepterPlusDe = (
   p: Pick<Proposition, "id" | "creeeLe">,
   ingredients: readonly string[],
-  aLaListe: readonly ArticleResolu[] = [],
   b: Base = baseApp,
   f: typeof fetch = fetch,
 ) =>
   decider(b, f, p.id, "acceptee", async () => {
     const partis = new Set(ingredients);
-    if (!partis.size && !aLaListe.length) return false;
-    for (const i of partis) await dateDuDit(b, p.creeeLe, (quand) => corrigerLigne(b, i, 0, null, undefined, quand));
+    if (!partis.size) return false;
+    for (const i of partis) await dateDuDit(b, p.creeeLe, (quand) => jeNenAiPlus(b, i, null, quand));
     const aVenir = await b.creneaux.where("jour").aboveOrEqual(jourISO(new Date())).toArray();
     for (const d of aVenir)
       if (d.ici?.some((i) => partis.has(i)))
         await b.creneaux.put({ ...d, ici: d.ici.filter((i) => !partis.has(i)), maj: Date.now() });
-    for (const a of aLaListe) await ajouterALaListe(b, { ...a, par: "Claude" });
     return true;
   });
 

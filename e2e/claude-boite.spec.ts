@@ -246,3 +246,58 @@ test("un envoi raté repart la minute d'après, sans qu'on touche à rien", asyn
   await page.clock.runFor(130_000);
   expect(essais).toBe(2);
 });
+
+test("« plus de » et « pas ce midi » font le vrai geste, d'un doigt ; l'absent et l'inconnu se disent", async ({ page }) => {
+  const d = new Date();
+  const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const tete = { par: "Claude", creeeLe: Date.now(), statut: "en-attente" };
+  const propositions = [
+    {
+      ...tete,
+      id: "p-plus",
+      type: "plus-de",
+      ingredients: [{ nom: "riz", ingredient: "riz" }, { nom: "lait", ingredient: "lait" }, { nom: "truc" }],
+      dit: "il n'y a plus de riz, de lait ni de truc",
+    },
+    { ...tete, id: "p-midi", type: "pas-ce-midi", jour, dit: "on n'a pas mangé ici ce midi" },
+  ];
+  const accuses: string[] = [];
+  const cuisines: { stock: { id: string }[] }[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", async (r: Route) => {
+    const req = r.request();
+    const chemin = new URL(req.url()).pathname;
+    if (chemin === "/api/boite/cuisine") {
+      cuisines.push(req.postDataJSON());
+      return r.fulfill({ json: { ok: true } });
+    }
+    const m = /^\/api\/boite\/propositions\/(.+)$/.exec(chemin);
+    if (m) {
+      accuses.push(m[1]!);
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({ json: { maintenant: Date.now(), propositions: propositions.filter((p) => !accuses.includes(p.id)) } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+
+  const carte = (titre: string) => page.getByTestId("claude-carte").filter({ hasText: titre });
+  const plus = carte("Plus de riz");
+  await expect(plus).toContainText("L’app ne connaît pas : truc");
+  await expect(plus).toContainText("Déjà absent du stock : lait");
+  await plus.getByRole("button", { name: "Plus au stock" }).click();
+  await expect(plus).toHaveCount(0);
+
+  const midi = carte("Pas de déjeuner à la maison");
+  await expect(midi).toContainText("aujourd’hui");
+  await expect(midi).not.toContainText("À dire dans l’app");
+  await midi.getByRole("button", { name: "Pas ce midi" }).click();
+  await expect(page.getByText("Rien en attente.")).toBeVisible();
+  expect(accuses).toEqual(["p-plus", "p-midi"]);
+
+  // Le stock le reflète, sans recharger.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => cuisines.at(-1)?.stock.some((x) => x.id === "riz")).toBe(false);
+});

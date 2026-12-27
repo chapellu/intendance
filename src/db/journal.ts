@@ -502,13 +502,14 @@ export async function jeNenAiPlus(
   ingredient: string,
   cle: string | null = null,
   aujourdhui = new Date(),
-): Promise<void> {
-  await base.transaction("rw", base.evenements, base.creneaux, async () => {
-    await corrigerLigne(base, ingredient, 0, null, undefined, aujourdhui);
-    if (!cle) return;
+): Promise<number> {
+  return base.transaction("rw", base.evenements, base.creneaux, async () => {
+    const id = await corrigerLigne(base, ingredient, 0, null, undefined, aujourdhui);
+    if (!cle) return id;
     const d = await base.creneaux.get(cle);
-    if (!d?.ici?.includes(ingredient)) return;
-    await base.creneaux.put({ ...d, ici: d.ici.filter((id) => id !== ingredient), maj: Date.now() });
+    if (d?.ici?.includes(ingredient))
+      await base.creneaux.put({ ...d, ici: d.ici.filter((i) => i !== ingredient), maj: Date.now() });
+    return id;
   });
 }
 
