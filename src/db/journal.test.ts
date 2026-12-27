@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { Base, type LotStock } from "./schema";
 import { auModele } from "./stock";
 import { Depot } from "../model/depot";
-import { annulerCuisson, dejaCuisine, journaliserCuisson, journaliserEntree, lireJournal, poidsConnu, releverDepot } from "./journal";
+import { annulerCuisson, annulerEvenement, dejaCuisine, direLeDevenir, journaliserCuisson, journaliserEntree, lireJournal, poidsConnu, releverDepot } from "./journal";
 import type { Catalogue, Plat } from "../model/types";
 
 let base: Base;
@@ -357,5 +357,15 @@ describe("T153 — un accepts prend ce que la fiche cuisine, sur plusieurs lots,
     await journaliserCuisson(base, { jour: "2026-10-21", repas: "diner", plat: burgers, parts: 2.5 });
     const [l] = (await base.stock.toArray()).filter((x) => x.type === "lentilles-vertes-cuites");
     expect(l).toMatchObject({ qty: 800, band: "2-repas" });
+  });
+});
+
+describe("« jetés, ou mangés ? » — la réponse au journal", () => {
+  test("elle s'écrit datée, se relit, et s'annule en retirant l'observation", async () => {
+    const id = await direLeDevenir(base, "banane", "jete", new Date("2026-10-19T12:00:00"));
+    const [e] = await lireJournal(base);
+    expect(e).toMatchObject({ sorte: "devenir", ingredient: "banane", devenu: "jete", jour: "2026-10-19", saisi: "2026-10-19" });
+    await annulerEvenement(base, id);
+    expect(await lireJournal(base)).toEqual([]);
   });
 });
