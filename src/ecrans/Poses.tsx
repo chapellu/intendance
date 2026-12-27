@@ -77,7 +77,7 @@ export function Poses() {
       {vue.lignes.map(({ slot: s, jour }) => (
         <div key={s.id} className="co-lot">
           <span className="corps">
-            <div className="nom">{s.plat!.titre}</div>
+            <div className="nom">{s.nom}</div>
             <div className="ou">
               {/* LE LABEL DU CRÉNEAU EN PREMIER, parce que c'est lui qui
                   répondait à la question qu'on n'avait pas pu poser : un

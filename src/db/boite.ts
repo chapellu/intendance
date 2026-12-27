@@ -525,13 +525,22 @@ export const accepterMenu = (
       if (c.geste === "poser" && (!c.recette || !jeu.plats[c.recette])) continue;
       // UN PLAT PRÊT S'ÉCRIT SI LE LOT EST ENCORE LÀ, dans la base du doigt : la
       // carte l'a lu plus tôt, il a pu être mangé ou fini depuis.
-      if (c.pret && !stock.some((l) => l.id != null && refDuLot(l.id) === c.pret && (!c.plat || nomDuType(l.type) === c.plat))) continue;
+      const lot = c.pret
+        ? stock.find((l) => l.id != null && refDuLot(l.id) === c.pret && (!c.plat || nomDuType(l.type) === c.plat))
+        : undefined;
+      if (c.pret && !lot) continue;
+      const vise = lot ? { ref: String(lot.id), type: lot.type } : null;
       ecrits += 1;
       const avant = await b.creneaux.get(cleCreneau(c.jour, c.repas));
       const table = (parts: number): number => parts + (avant?.plat === c.recette ? (avant?.midi ?? 0) : 0);
-      if (c.geste === "poser" && avant?.plat === c.recette) {
+      // « Reste réchauffé » posé par le dîner de la veille (`de`) n'est pas le
+      // même repas que ce lot-ci : il se remplace, comme un autre plat.
+      if (c.geste === "poser" && avant?.plat === c.recette && !(vise && avant?.de)) {
         // Le même plat : seules les parts bougent, et le midi de demain tient.
-        if (c.parts && !c.pret) await reglerParts(b, jeu, i, table(c.parts));
+        // Pour un plat prêt, c'est le lot qui change.
+        if (vise) await b.creneaux.put({ ...avant!, lot: vise, maj: Date.now() });
+        else if (c.parts) await reglerParts(b, jeu, i, table(c.parts));
+        if (vise && c.repas === "dejeuner") await b.reglages.delete(clePasCeMidi(c.jour));
         continue;
       }
       if (c.repas === "diner" && avant?.midi) {
@@ -540,7 +549,17 @@ export const accepterMenu = (
         if (lendemain?.plat === RESTE_DE_LA_VEILLE && lendemain.de === avant.plat) await b.creneaux.delete(cleMidi);
         await rendreLeMidi(b, catalogue, c.jour);
       }
-      if (c.repas === "dejeuner" && avant?.plat === RESTE_DE_LA_VEILLE) await rendreLeMidi(b, catalogue, veilleDe(c.jour));
+      if (c.repas === "dejeuner" && avant?.plat === RESTE_DE_LA_VEILLE) {
+        await rendreLeMidi(b, catalogue, veilleDe(c.jour));
+        // Déjà cuisiné, le dîner avait marqué son reste pour ce midi : on y mange
+        // maintenant le lot nommé, l'autre redevient un reste du frigo.
+        if (vise)
+          for (const l of stock)
+            if (l.midiLe === c.jour && l.id !== lot!.id) {
+              const { midiLe: _m, midi: _p, ...libre } = l;
+              await b.stock.put({ ...libre, maj: Date.now() });
+            }
+      }
       const midiSaute = c.repas === "dejeuner" && !!(await b.reglages.get(clePasCeMidi(c.jour)));
       if (c.geste === "retirer") {
         await oublier(b, jeu, i);
@@ -552,7 +571,7 @@ export const accepterMenu = (
         // Un midi où l'on cuisine n'est plus « dehors ». Rien à recompter : le
         // plat posé dit ce qu'on y mange, et se note quand il est cuisiné.
         if (midiSaute) await b.reglages.delete(clePasCeMidi(c.jour));
-        await poserLeCreneau(b, jeu, i, c.recette!);
+        await poserLeCreneau(b, jeu, i, c.recette!, undefined, vise);
         if (c.parts && !c.pret) await reglerParts(b, jeu, i, c.parts);
       }
     }

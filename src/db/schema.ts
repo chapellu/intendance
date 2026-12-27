@@ -59,6 +59,7 @@ export interface ExceptionClassement {
   classement: Classement;
 }
 import Dexie, { type EntityTable } from "dexie";
+import type { LotVise } from "../model/jeu";
 import type { Evenement } from "../model/journal";
 import type { EmitKind, Espace, RepasId } from "../model/types";
 
@@ -109,6 +110,15 @@ export interface DecisionCreneau {
    * finit, pour que le midi dise « le reste de dahl » et pas « reste ».
    */
   de?: string;
+  /**
+   * LE LOT NOMMÉ POUR CE REPAS : « le chili du congélo, jeudi soir ». « Reste
+   * réchauffé » accepte n'importe quel reste ; sans ce champ, il prenait le
+   * premier du dépôt. `ref` est la clé du lot dans `stock`, `type` vérifie que
+   * c'est toujours lui. Il suit le plat (parts réglées, report) et tombe avec
+   * lui. Absent : le plat prend ce que le dépôt lui sert. Optionnel et non
+   * indexé, donc sans migration, comme `ici`.
+   */
+  lot?: LotVise;
   maj: number;
 }
 

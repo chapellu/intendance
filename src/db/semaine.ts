@@ -6,7 +6,7 @@
 // serait une seconde occasion de les désaligner.
 
 import { cleCreneau, jourISO, type Base, type DecisionCreneau } from "./schema";
-import { creerJeu, type Choix, type Jeu } from "../model/jeu";
+import { creerJeu, type Choix, type Jeu, type LotVise } from "../model/jeu";
 import type { Catalogue } from "../model/types";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
 
@@ -61,6 +61,7 @@ export function hydrater(jeu: Jeu, decisions: Map<string, DecisionCreneau>): Jeu
     jeu.dejaLa[i] = d.ici && d.plat ? { plat: d.plat, ids: d.ici } : null;
     if (jeu.midi) jeu.midi[i] = d.midi ?? null;
     if (jeu.deLaVeille) jeu.deLaVeille[i] = d.de ?? null;
+    if (jeu.lots) jeu.lots[i] = d.lot && d.plat ? { plat: d.plat, ...d.lot } : null;
   });
   return jeu;
 }
@@ -70,8 +71,16 @@ export function hydrater(jeu: Jeu, decisions: Map<string, DecisionCreneau>): Jeu
  *  plat, et retaper le chiffre serait une punition.
  *
  *  `ici` : ce que la carte de 15 h disait déjà là (`DecisionCreneau.ici`).
- *  Absent, l'instantané précédent tombe avec l'ancien plat. */
-export async function poser(base: Base, jeu: Jeu, i: number, plat: Choix, ici?: readonly string[]): Promise<void> {
+ *  Absent, l'instantané précédent tombe avec l'ancien plat. `lot` : le lot nommé
+ *  pour ce repas (`DecisionCreneau.lot`), même règle. */
+export async function poser(
+  base: Base,
+  jeu: Jeu,
+  i: number,
+  plat: Choix,
+  ici?: readonly string[],
+  lot?: LotVise | null,
+): Promise<void> {
   const c = jeu.creneaux[i];
   const cle = cleDuCreneau(jeu, i);
   if (!c || !cle) throw new RangeError(`créneau ${i} hors de la semaine`);
@@ -84,12 +93,14 @@ export async function poser(base: Base, jeu: Jeu, i: number, plat: Choix, ici?: 
     plat,
     parts: existant?.parts ?? null,
     ...(ici && plat ? { ici: [...ici] } : {}),
+    ...(lot && plat ? { lot } : {}),
     maj: Date.now(),
   });
   jeu.choix[i] = plat;
   jeu.dejaLa[i] = ici && plat ? { plat, ids: [...ici] } : null;
   if (jeu.midi) jeu.midi[i] = null;
   if (jeu.deLaVeille) jeu.deLaVeille[i] = null;
+  if (jeu.lots) jeu.lots[i] = lot && plat ? { plat, ...lot } : null;
 }
 
 /**
@@ -195,6 +206,7 @@ export async function reglerParts(
     // Ni le midi mis de côté (T142) : il reste compris dans les parts réglées.
     ...(existant?.midi ? { midi: existant.midi } : {}),
     ...(existant?.de ? { de: existant.de } : {}),
+    ...(existant?.lot ? { lot: existant.lot } : {}),
     maj: Date.now(),
   });
   jeu.parts[i] = parts ?? jeu.catalogue.foyer.parts;
@@ -232,6 +244,7 @@ export async function oublier(base: Base, jeu: Jeu, i: number): Promise<void> {
   jeu.choix[i] = null;
   jeu.parts[i] = jeu.catalogue.foyer.parts;
   jeu.dejaLa[i] = null;
+  if (jeu.lots) jeu.lots[i] = null;
 }
 
 /**
@@ -258,6 +271,7 @@ export async function toutOublier(base: Base, jeu: Jeu): Promise<number> {
   await base.creneaux.clear();
   jeu.choix.fill(null);
   jeu.dejaLa.fill(null);
+  jeu.lots?.fill(null);
   jeu.parts.fill(jeu.catalogue.foyer.parts);
   return n;
 }

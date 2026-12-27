@@ -5,7 +5,8 @@
 // choses. Une phrase partagée n'est pas de la factorisation, c'est la
 // condition pour qu'on lui fasse confiance.
 
-import type { Manque } from "../model/calcul";
+import type { Calcul, LotParti, Manque } from "../model/calcul";
+import { nomDuType } from "../model/typesLisibles";
 import type { Espace } from "../model/types";
 import { JOURS_VISIBLES } from "../nav/jours";
 import { fmt } from "./format";
@@ -19,6 +20,16 @@ export const phraseManque = (m: Manque): string =>
   ["manque", fmt(m.manque), m.unite, "de", m.acc.type ?? m.acc.kind]
     .filter((x): x is string => !!x)
     .join(" ");
+
+/** Un reste nommé pour ce repas, et qui n'y sera pas. */
+const phraseParti = (p: LotParti): string => `${nomDuType(p.type)} : plus au stock, ou passé d’ici là`;
+
+/** Tout ce qui cloche à un créneau, en une ligne. Vide : rien. */
+export const soucisDuCreneau = (calc: Pick<Calcul, "manques" | "partis">, i: number): string =>
+  [
+    ...calc.partis.filter((p) => p.creneau === i).map(phraseParti),
+    ...calc.manques.filter((m) => m.i === i).map(phraseManque),
+  ].join(" · ");
 
 /**
  * Le nom d'un espace de rangement.

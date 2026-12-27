@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CuisineRecue } from "../src/cuisine.js";
+import { direLeMenu, type CuisineRecue } from "../src/cuisine.js";
 import { BORNES } from "../src/outils.js";
 import { aujourdhui, decaler, lireJour } from "../src/jours.js";
 import { cuisine, ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
@@ -299,4 +299,16 @@ describe("les outils", () => {
     m.avancer(3_600_000);
     expect((await appeler(c, "proposer_pas_ce_midi", {})).erreur).toBe(false);
   });
+});
+
+it("un reste nommé pour un repas se lit avec son nom, les autres comme les restes de la veille", () => {
+  const menu = direLeMenu({
+    jour: "2026-12-28", stock: [], prets: [], plats: [],
+    menu: [
+      { jour: "2026-12-28", repas: "diner", etat: "reste", titre: "Reste réchauffé : dahl" },
+      { jour: "2026-12-29", repas: "dejeuner", etat: "reste" },
+    ],
+  });
+  expect(menu).toContain("soir : Reste réchauffé : dahl");
+  expect(menu).toContain("midi : les restes de la veille");
 });

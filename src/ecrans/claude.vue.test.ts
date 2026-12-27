@@ -99,6 +99,14 @@ describe("la cuisine envoyée", () => {
     expect(de("2026-10-22", "diner")).toMatchObject({ etat: "libre" });
   });
 
+  test("un reste nommé pour un repas se dit avec son nom", () => {
+    const m = monde({ stock: [lot()], poses: [[1, "diner", RESTE_DE_LA_VEILLE], [2, "diner", RESTE_DE_LA_VEILLE]] });
+    m.jeu.lots![m.jeu.creneaux.findIndex((c) => c.jour === 1 && c.repas === "diner")] = { plat: RESTE_DE_LA_VEILLE, ref: "7", type: "dahl" };
+    const restes = instantane(m).menu.filter((x) => x.etat === "reste");
+    expect(restes[0]!.titre).toBe(`Reste réchauffé : ${nomDuType("dahl")}`);
+    expect(restes[1]).not.toHaveProperty("titre");
+  });
+
   test("les plats : deux manques au plus, les complets d'abord, aucune ration", () => {
     const { plats } = instantane(monde());
     expect(plats.length).toBeGreaterThan(5);

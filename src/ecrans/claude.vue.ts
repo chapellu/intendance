@@ -17,11 +17,11 @@ import type { ArticleResolu } from "../db/boite";
 import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
 import { facteurAffiche, type Calcul } from "../model/calcul";
 import { ceQuiEstIci, suffitAuStock } from "../model/ici";
-import { estUneRation, faitUnRepas, joue, SAUTE, type Jeu } from "../model/jeu";
+import { estUneRation, faitUnRepas, joue, lotVise, SAUTE, type Jeu } from "../model/jeu";
 import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type Rejeu } from "../model/journal";
 import { correctionDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Correction, type Denree } from "../model/mesure";
 import { finitUnReste, platQuiPrend, type CarteDuSoir } from "../model/pause";
-import { estUneFournee, lotsEnBoites, platDuSoir, RESTE_DE_LA_VEILLE } from "../model/repas";
+import { estUneFournee, lotsEnBoites, platDuSoir, RESTE_DE_LA_VEILLE, titrePose } from "../model/repas";
 import { nomCourt } from "../model/remplacants";
 import type { Catalogue, Plat } from "../model/types";
 import { nomDuType } from "../model/typesLisibles";
@@ -85,7 +85,7 @@ export function cuisineAEnvoyer({
     if (cuit) menu.push({ ...base, etat: "cuisine", recette: cuit, titre: titre(cuit) });
     else if (choix === SAUTE || (choix === null && pasCeMidi && base.jour === jour && base.repas === "dejeuner"))
       menu.push({ ...base, etat: "dehors" });
-    else if (choix === RESTE_DE_LA_VEILLE) menu.push({ ...base, etat: "reste" });
+    else if (choix === RESTE_DE_LA_VEILLE) menu.push({ ...base, etat: "reste", ...(lotVise(jeu, i, choix) ? { titre: titrePose(jeu, i)! } : {}) });
     else if (joue(choix)) menu.push({ ...base, etat: "a-cuisiner", recette: choix, titre: titre(choix), ...(parts ? { parts } : {}) });
     else menu.push({ ...base, etat: "libre" });
   });
@@ -328,6 +328,8 @@ export function planDuMenu(
     const preneur = lot ? platDuPret(jeu, rejeu, lot, cas.repas, aujourdhui) : null;
     const plat = pose && cas.pret ? (preneur ?? undefined) : cas.recette ? jeu.plats[cas.recette] : undefined;
     const nouveau = pose ? (plat?.id ?? null) : cas.geste === "dehors" ? SAUTE : null;
+    // Un reste pour un autre : le même « Reste réchauffé », pas le même repas.
+    const autreReste = !!lot && nouveau === RESTE_DE_LA_VEILLE && lotVise(jeu, i, avant)?.ref !== lot.ref;
     const quoi =
       cas.geste === "retirer"
         ? "rien de prévu"
@@ -354,7 +356,7 @@ export function planDuMenu(
       cas: !refus && pose && cas.pret && plat ? { ...cas, recette: plat.id } : cas,
       quand: caseDite(cas.jour, cas.repas, aujourdhui),
       quoi,
-      remplace: !refus && joue(avant) && avant !== nouveau ? (jeu.plats[avant]?.titre ?? avant) : null,
+      remplace: !refus && joue(avant) && (avant !== nouveau || autreReste) ? titrePose(jeu, i) : null,
       refus,
     };
   });
@@ -363,10 +365,9 @@ export function planDuMenu(
 /** « Pas ce midi » : ce qui s'en va avec, ou pourquoi rien ne s'écrit. */
 export function planDuMidiSaute(jeu: Jeu, cuisines: ReadonlySet<string>, jour: string): { deja: boolean; remplace: string | null } {
   const i = indexDuCreneau(jeu, jour, "dejeuner");
-  const la = i >= 0 ? (jeu.choix[i] ?? null) : null;
   return {
     deja: cuisines.has(cleCreneau(jour, "dejeuner")),
-    remplace: joue(la) ? (jeu.plats[la]?.titre ?? la) : null,
+    remplace: titrePose(jeu, i),
   };
 }
 

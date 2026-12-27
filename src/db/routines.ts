@@ -19,6 +19,7 @@ import {
   midisPasses,
   prisesDesRoutines,
   RESTE_DE_LA_VEILLE,
+  type LotsNommes,
 } from "../model/repas";
 import { bandRepas } from "../model/depot";
 import { joue, SAUTE } from "../model/jeu";
@@ -129,6 +130,15 @@ async function reprendreLesPris(base: Base, lots: LotPris[]): Promise<void> {
   }
 }
 
+/** Les lots nommés par les repas, à partir de `depuis` — pour `couvertureDesMidis`. */
+async function lotsNommes(base: Base, depuis: string): Promise<LotsNommes> {
+  const poses = (await base.creneaux.where("jour").aboveOrEqual(depuis).toArray()).filter((c) => c.lot && joue(c.plat));
+  return {
+    midis: new Map(poses.filter((c) => c.repas === "dejeuner" && c.plat === RESTE_DE_LA_VEILLE).map((c) => [c.jour, c.lot!])),
+    gardes: poses.map((c) => ({ ref: c.lot!.ref, jour: c.jour })),
+  };
+}
+
 /** En deçà, le midi est couvert : un quart de part, c'est une tartine. */
 const PARTS_MIN = 0.25;
 
@@ -230,7 +240,8 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       for (const j of jours) if (await estDehors(j)) cuits.add(j);
       const majM = Date.now();
       const avantMidis = await base.stock.toArray();
-      const { prises, sansReste } = couvertureDesMidis(catalogue, avantMidis, jours, cuits, prevus);
+      const nommes = await lotsNommes(base, jours[0]!);
+      const { prises, sansReste } = couvertureDesMidis(catalogue, avantMidis, jours, cuits, prevus, nommes);
       for (const p of prises) {
         n += 1;
         if (p.band === null) await base.stock.delete(p.id);
@@ -241,7 +252,7 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       let prec = new Map(avantMidis.map((l) => [l.id!, { band: l.band as string | null, qty: l.qty, maj: l.maj }]));
       for (let k = 1; k <= jours.length; k++) {
         const suite = new Map(prec);
-        for (const p of couvertureDesMidis(catalogue, avantMidis, jours.slice(0, k), cuits, prevus).prises)
+        for (const p of couvertureDesMidis(catalogue, avantMidis, jours.slice(0, k), cuits, prevus, nommes).prises)
           suite.set(p.id, { band: p.band, qty: null, maj: majM });
         for (const [id, e] of suite) {
           const d = prec.get(id)!;
@@ -399,7 +410,7 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
       if (auMidi.length) return;
       const maj = Date.now();
       const lots = await base.stock.toArray();
-      const { prises, sansReste } = couvertureDesMidis(catalogue, lots, [jour], new Set(), new Map());
+      const { prises, sansReste } = couvertureDesMidis(catalogue, lots, [jour], new Set(), new Map(), await lotsNommes(base, jour));
       for (const p of prises)
         if (p.band === null) await base.stock.delete(p.id);
         else await base.stock.update(p.id, { band: p.band, qty: null, maj });

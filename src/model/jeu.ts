@@ -67,6 +67,27 @@ export const dejaLaPour = (jeu: Pick<Jeu, "dejaLa">, i: number, rid: string): re
   return d && d.plat === rid ? d.ids : [];
 };
 
+/**
+ * Le lot qu'un repas a nommé — « le chili du congélo, jeudi soir ». La ref
+ * (`LotInitial.ref`) ET le type : un lot devenu autre chose n'est plus celui-là.
+ */
+export interface LotVise {
+  ref: string;
+  type: string;
+}
+
+/** Le lot que le créneau `i` a nommé pour le plat `rid`, ou rien — un autre plat
+ *  simulé sur le même créneau n'en hérite jamais (comme `dejaLaPour`). */
+export const lotVise = (jeu: Pick<Jeu, "lots">, i: number, rid: Choix): LotVise | null => {
+  const l = jeu.lots?.[i];
+  return l && l.plat === rid ? l : null;
+};
+
+/** Les refs que les AUTRES créneaux ont nommées, à partir de `depuis` : elles
+ *  attendent leur repas, un plat qui prend « un reste » ne se sert pas dedans. */
+export const lotsReserves = (jeu: Pick<Jeu, "lots">, choix: readonly Choix[], sauf: number, depuis = 0): Set<string> =>
+  new Set((jeu.lots ?? []).flatMap((l, i) => (l && i !== sauf && i >= depuis && l.plat === choix[i] ? [l.ref] : [])));
+
 export interface Jeu {
   catalogue: Catalogue;
   /**
@@ -125,6 +146,9 @@ export interface Jeu {
   midi?: (number | null)[];
   /** T142 — par déjeuner « reste réchauffé », le plat de la veille qu'il finit. */
   deLaVeille?: (string | null)[];
+  /** Par créneau, le lot nommé pour ce repas (`DecisionCreneau.lot`), et le plat
+   *  qui le prend. `null` : le plat prend ce que le dépôt lui sert. */
+  lots?: ((LotVise & { plat: string }) | null)[];
   /** Les parts se règlent PAR REPAS, pas une fois pour la semaine. Un dîner
    *  avec des amis, un midi tout seul et une gamelle à prévoir n'ont pas la
    *  même taille, et c'est la taille qui commande le panier et les restes. */
@@ -195,6 +219,7 @@ export function creerJeu(catalogue: Catalogue, nJours = 7, aujourdhui = new Date
     dejaLa: Array<DejaLa | null>(creneaux.length).fill(null),
     midi: Array<number | null>(creneaux.length).fill(null),
     deLaVeille: Array<string | null>(creneaux.length).fill(null),
+    lots: Array<null>(creneaux.length).fill(null),
     parts: Array<number>(creneaux.length).fill(catalogue.foyer.parts),
     // On démarre sur le premier créneau réellement choisi : personne ne pioche
     // une carte pour son petit-déjeuner.
