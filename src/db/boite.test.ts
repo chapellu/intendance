@@ -10,6 +10,7 @@ import {
   jourDit,
   lireProposition,
   lirePropositions,
+  refDuLot,
   listePourLaBoite,
   resoudre,
   titreDe,
@@ -21,6 +22,7 @@ import { lireCatalogue } from "../model/catalogue";
 import { SAUTE } from "../model/jeu";
 import { contexte, rejouer, type Evenement, type LigneEntree } from "../model/journal";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
+import { nomDuType } from "../model/typesLisibles";
 import type { Catalogue } from "../model/types";
 import { lireAAcheter } from "./aAcheter";
 import {
@@ -89,6 +91,12 @@ describe("lire ce que la boîte rend", () => {
     });
     // Une case illisible écarte toute la proposition : une semaine à moitié lue n'est pas celle qui a été dite.
     for (const faux of [{ ...pose, recette: undefined }, { ...pose, repas: "gouter" }, { ...pose, geste: "cuisiner" }, { ...pose, jour: "demain" }])
+      expect(lireProposition(brute({ type: "menu", repas: [pose, faux] }))).toBeNull();
+    // Un plat prêt : la ref et le nom du lot, jamais avec une recette ni sans rien.
+    const pret = { jour: "2026-12-22", repas: "diner", geste: "poser", pret: "lot-3", plat: "dahl", parts: 4 };
+    const lue = lireProposition(brute({ type: "menu", repas: [pret] })) as { repas: object[] };
+    expect(lue.repas).toEqual([{ jour: "2026-12-22", repas: "diner", geste: "poser", pret: "lot-3", plat: "dahl" }]);
+    for (const faux of [{ ...pret, recette: "dahl" }, { ...pret, pret: undefined }, { ...pret, pret: "" }])
       expect(lireProposition(brute({ type: "menu", repas: [pose, faux] }))).toBeNull();
     expect(lireProposition(brute({ type: "restes-finis", restes: [{ ref: "lot-3", nom: "dahl" }] }))).toMatchObject({ restes: [{ ref: "lot-3" }] });
     expect(lireProposition(brute({ type: "restes-finis", restes: [{ nom: "dahl" }] }))).toBeNull();
@@ -537,6 +545,29 @@ describe("« mets le dahl jeudi »", () => {
     await accepter([poser("2026-10-19", "diner", DAHL, 6)]);
     expect(await creneau("2026-10-19", "diner")).toMatchObject({ plat: DAHL, parts: 9, midi: 3, ici: ["riz"] });
     expect((await creneau("2026-10-20", "dejeuner"))!.plat).toBe(RESTE_DE_LA_VEILLE);
+  });
+});
+
+describe("« mets le dahl du congélo jeudi »", () => {
+  const lotDahl = { type: "dahl", kind: "reste-plat", qty: null, unite: null, band: "2-repas", espace: "congelo", location: "congelo", born: "2026-10-18", maj: 1 } as LotStock;
+  const accepter = (repas: CaseProposee[]) => accepterMenu("n", catalogue, repas, base, muet, LUNDI);
+
+  test("le plat de l'app qui prend le lot se pose ; un lot parti ne s'écrit pas, les autres lignes si", async () => {
+    const id = (await base.stock.add(lotDahl)) as number;
+    const ok: CaseProposee = { jour: "2026-10-20", repas: "dejeuner", geste: "poser", recette: RESTE_DE_LA_VEILLE, pret: refDuLot(id), plat: nomDuType("dahl") };
+    const parti: CaseProposee = { ...ok, jour: "2026-10-21", pret: refDuLot(id + 1) };
+    expect(await accepter([ok, parti, { jour: "2026-10-22", repas: "diner", geste: "poser", recette: DAHL }])).toBe(true);
+    expect((await base.creneaux.toArray()).map((c) => [c.cle, c.plat])).toEqual([
+      ["2026-10-20|dejeuner", RESTE_DE_LA_VEILLE],
+      ["2026-10-22|diner", DAHL],
+    ]);
+  });
+
+  test("mangé entre l'affichage et le doigt : rien ne s'écrit, la carte reste", async () => {
+    const id = (await base.stock.add(lotDahl)) as number;
+    await base.stock.delete(id);
+    expect(await accepter([{ jour: "2026-10-20", repas: "dejeuner", geste: "poser", recette: RESTE_DE_LA_VEILLE, pret: refDuLot(id), plat: nomDuType("dahl") }])).toBe(false);
+    expect(await base.creneaux.count()).toBe(0);
   });
 });
 

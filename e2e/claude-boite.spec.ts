@@ -301,3 +301,64 @@ test("« plus de » et « pas ce midi » font le vrai geste, d'un doigt ; l'abse
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect.poll(() => cuisines.at(-1)?.stock.some((x) => x.id === "riz")).toBe(false);
 });
+
+test("deux restes au congélateur : le repas garde celui qui a été nommé, jusqu'au rappel de le sortir", async ({ page }) => {
+  const iso = (dans: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + dans);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  let propositions: object[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", (r: Route) =>
+    r.fulfill({ json: r.request().method() === "GET" ? { maintenant: Date.now(), propositions } : { ok: true } }),
+  );
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  // Les lasagnes d'abord au dépôt, le dahl ensuite : c'est le dahl qu'on nomme.
+  const dahl = await page.evaluate(
+    (born) =>
+      new Promise<number>((ok, ko) => {
+        const r = indexedDB.open("intendance");
+        r.onsuccess = () => {
+          const t = r.result.transaction("stock", "readwrite");
+          const lot = (type: string) => ({
+            type, kind: "reste-plat", qty: null, unite: null, band: "3-repas",
+            espace: "congelo", location: "congelo", born, origine: null, maj: Date.now(),
+          });
+          t.objectStore("stock").add(lot("lasagnes"));
+          const q = t.objectStore("stock").add(lot("dahl"));
+          t.oncomplete = () => {
+            r.result.close();
+            ok(q.result as number);
+          };
+          t.onerror = () => ko(t.error);
+        };
+        r.onerror = () => ko(r.error);
+      }),
+    iso(-3),
+  );
+  propositions = [
+    {
+      id: "p-pret", type: "menu", par: "Claude", creeeLe: Date.now(), statut: "en-attente", dit: "demain soir on sort le dahl du congélo",
+      repas: [{ jour: iso(1), repas: "diner", geste: "poser", pret: `lot-${dahl}` }],
+    },
+  ];
+  await page.reload();
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+  const carte = page.getByTestId("claude-carte").filter({ hasText: "Au menu" });
+  await expect(carte).toContainText("la boîte du congélo");
+  await carte.getByRole("button", { name: "Mettre au menu" }).click();
+  await expect(carte).toHaveCount(0);
+
+  await page.goto("/");
+  await page.reload();
+  await attendreLApp(page);
+  const geste = page.locator(".co-tache").filter({ hasText: /Sortir .* du congélo/ });
+  await expect(geste).toHaveCount(1, { timeout: 30_000 });
+  await expect(geste).toContainText(/dahl/i);
+  await page.goto("/#/cuisine/poses");
+  await expect(page.locator(".co-lot").filter({ hasText: /Reste réchauffé : .*dahl/i })).toHaveCount(1);
+});

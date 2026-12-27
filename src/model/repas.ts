@@ -21,15 +21,26 @@
 
 import { bandRepas, Depot, horlogesDu, type LotInitial } from "./depot";
 import { HEURE } from "./heures";
-import { estUneRation, joue, type Jeu } from "./jeu";
+import { estUneRation, joue, lotVise, type Jeu, type LotVise } from "./jeu";
 import type { Rejeu } from "./journal";
 import { ceQuiManque } from "./ici";
 import { deSaison, saisonDuPlat } from "./saisons";
 import { enUniteDeCompte } from "./unites";
+import { nomDuType } from "./typesLisibles";
 import type { Catalogue, Contenant, Foyer, Plat, Routine } from "./types";
 
 /** La carte qui finit un reste au midi — `catalogue/recipes/reste-de-la-veille.yaml`. */
 export const RESTE_DE_LA_VEILLE = "reste-de-la-veille";
+
+/** Le plat posé au créneau `i`, tel que le menu le nomme : « Reste réchauffé :
+ *  chili » quand le repas a nommé son lot. `null` : rien de posé, ou sauté. */
+export function titrePose(jeu: Pick<Jeu, "choix" | "plats" | "lots">, i: number): string | null {
+  const rid = jeu.choix[i] ?? null;
+  if (!joue(rid)) return null;
+  const titre = jeu.plats[rid]?.titre ?? rid;
+  const lot = rid === RESTE_DE_LA_VEILLE ? lotVise(jeu, i, rid) : null;
+  return lot ? `${titre} : ${nomDuType(lot.type)}` : titre;
+}
 
 /* ═══════════════════════════════════════════ le déjeuner sur le dîner */
 
@@ -360,12 +371,22 @@ export interface CouvertureDesMidis {
   sansReste: Map<string, number>;
 }
 
+/** Les lots que des repas ont nommés (`DecisionCreneau.lot`). */
+export interface LotsNommes {
+  /** Par jour, le reste nommé pour CE midi. */
+  midis: ReadonlyMap<string, LotVise>;
+  /** Tous, avec le jour du repas : jusque-là, un midi sans geste n'y touche pas. */
+  gardes: readonly { ref: string; jour: string }[];
+}
+const AUCUN_LOT_NOMME: LotsNommes = { midis: new Map(), gardes: [] };
+
 export function couvertureDesMidis(
   catalogue: Catalogue,
   lots: readonly { id?: number; type: string; kind?: string; band: string; born: string; location?: string; midiLe?: string }[],
   jours: readonly string[],
   cuits: ReadonlySet<string>,
   prevus: ReadonlySet<string> | ReadonlyMap<string, number>,
+  nommes: LotsNommes = AUCUN_LOT_NOMME,
 ): CouvertureDesMidis {
   const routine = typesDesRoutines(catalogue);
   const parts = partsDuMidi(catalogue.foyer);
@@ -383,9 +404,22 @@ export function couvertureDesMidis(
     // d'hier et deux d'avant-hier font le midi des quatre.
     let besoin = parts - (prevu ?? 0);
     const ok = auMidi(routine, j);
+    // UN MIDI QUI A NOMMÉ SON RESTE NE PREND QUE LUI, où qu'il soit, et rien ne
+    // le complète. Parti entre-temps, c'est un midi sans geste comme un autre,
+    // et la ligne « Midi » du cockpit dit lequel il prend.
+    const vise = nommes.midis.get(j);
+    const nomme = vise && frigo.find((l) => String(l.id) === vise.ref && l.type === vise.type && reste.get(l.id)! > 1e-9);
+    if (nomme) {
+      if (besoin > 1e-9) {
+        reste.set(nomme.id, Math.max(0, reste.get(nomme.id)! - besoin));
+        touches.add(nomme.id);
+      }
+      continue;
+    }
+    const gardes = new Set(nommes.gardes.filter((g) => g.jour >= j).map((g) => g.ref));
     for (const l of frigo) {
       if (besoin <= 1e-9) break;
-      if (!ok(l) || reste.get(l.id)! <= 1e-9) continue;
+      if (!ok(l) || gardes.has(String(l.id)) || reste.get(l.id)! <= 1e-9) continue;
       const pris = Math.min(besoin, reste.get(l.id)!);
       reste.set(l.id, reste.get(l.id)! - pris);
       besoin -= pris;

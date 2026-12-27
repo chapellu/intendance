@@ -17,6 +17,9 @@ export interface ArticlePropose {
   ingredient?: string;
 }
 
+/** La ref d'un plat prêt, comme `lire_le_stock` la donne. */
+export const refDuLot = (id: number | string): string => `lot-${id}`;
+
 /** Où est allé le reste d'un plat, quand le foyer l'a dit. */
 export type RestePropose = "frigo" | "congelo" | "rien";
 
@@ -24,7 +27,12 @@ export interface CaseProposee {
   jour: string;
   repas: "dejeuner" | "diner";
   geste: "poser" | "retirer" | "dehors";
+  /** Poser un plat à cuisiner. Exclusif avec `pret`. */
   recette?: string;
+  /** Poser un plat déjà prêt : la ref du lot (`refDuLot`), prise dans ce que
+   *  l'app a envoyé (`cuisine.prets`). Exclusif avec `recette`. */
+  pret?: string;
+  /** Le nom du plat — celui du lot, pour un `pret`. */
   plat?: string;
   parts?: number;
 }
@@ -111,8 +119,15 @@ function lireCase(v: unknown): CaseProposee | null {
   if (!c || !jour || (repas !== "dejeuner" && repas !== "diner")) return null;
   if (geste !== "poser" && geste !== "retirer" && geste !== "dehors") return null;
   const recette = txt(c["recette"], 80);
+  const pret = txt(c["pret"], 80);
   if (geste !== "poser") return { jour, repas, geste };
-  return recette ? sans<Case>({ jour, repas, geste, recette, plat: txt(c["plat"], 200), parts: partsValides(c["parts"]) }) : null;
+  // Une recette OU un lot prêt, jamais les deux ni aucun : une case qui dit
+  // deux choses n'est pas celle qui a été voulue.
+  if (!recette === !pret) return null;
+  const plat = txt(c["plat"], 200);
+  return pret
+    ? sans<Case>({ jour, repas, geste, pret, plat, recette: undefined, parts: undefined })
+    : sans<Case>({ jour, repas, geste, recette, plat, parts: partsValides(c["parts"]), pret: undefined });
 }
 
 /** Tous les éléments se lisent, ou la proposition entière est écartée : une

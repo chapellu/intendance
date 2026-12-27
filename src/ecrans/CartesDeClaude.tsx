@@ -207,7 +207,7 @@ function CartePlusDe({ p, c, g }: { p: De<"plus-de">; c: Cuisine; g: Geste }) {
 }
 
 function CarteMenu({ p, c, g }: { p: De<"menu">; c: Cuisine; g: Geste }) {
-  const lignes = planDuMenu(c.jeu, c.cuisines, p.repas, c.aujourdhui);
+  const lignes = planDuMenu(c.jeu, c.cuisines, p.repas, c.aujourdhui, c.rejeu);
   const ecrites = lignes.filter((l) => !l.refus).map((l) => l.cas);
   return (
     <>

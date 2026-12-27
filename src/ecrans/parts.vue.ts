@@ -12,10 +12,11 @@
 import { jourISO } from "../db";
 import { facteurAffiche, type Calcul } from "../model/calcul";
 import { joue, SAUTE, sePioche, type Jeu } from "../model/jeu";
+import { titrePose } from "../model/repas";
 import type { Plat } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { fmt } from "../ui/format";
-import { phraseManque } from "../ui/phrases";
+import { soucisDuCreneau } from "../ui/phrases";
 
 /**
  * LE PAS EST D'UN DEMI, ET C'EST LA MAILLE DU MODÈLE AUTANT QUE DU BON SENS :
@@ -184,13 +185,10 @@ export function apercuDeLaSemaine(jeu: Jeu, calc: Calcul, courant: number): Lign
         quand: `${j.nom.slice(0, 3)} ${c.label}`,
         ici: i === courant,
         saute: rid === SAUTE,
-        quoi: rid === SAUTE ? "on ne mange pas là" : (plat?.titre ?? "à prévoir"),
+        quoi: rid === SAUTE ? "on ne mange pas là" : ((plat && titrePose(jeu, i)) ?? "à prévoir"),
         parts,
         partsRegle: parts !== foyer,
-        souci: calc.manques
-          .filter((m) => m.i === i)
-          .map(phraseManque)
-          .join(" · "),
+        souci: soucisDuCreneau(calc, i),
       };
     });
 }

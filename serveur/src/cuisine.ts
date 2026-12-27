@@ -96,7 +96,7 @@ export function direLeMenu(c: InstantaneCuisine): string {
       const quoi = {
         libre: "libre",
         dehors: "personne ne mange à la maison",
-        reste: `les restes de la veille${m.parts ? `, ${nombre(m.parts)} parts` : ""}`,
+        reste: `${m.titre ?? "les restes de la veille"}${m.parts ? `, ${nombre(m.parts)} parts` : ""}`,
         "a-cuisiner": `${plat} — à cuisiner`,
         cuisine: `${plat} — déjà cuisiné`,
       }[m.etat];
