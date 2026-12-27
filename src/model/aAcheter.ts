@@ -33,6 +33,10 @@ export interface LigneAAcheter {
   ajouteLe: number;
   /** Qui l'a mise là, quand ce n'est pas le doigt : « Claude » (T214). */
   par?: string;
+  /** Un ticket l'a rayée : c'était un produit de la maison (lessive), qui ne
+   *  rentre pas au stock et ne laisse donc rien au journal. Elle est satisfaite
+   *  tant que `satisfaiteLe >= ajouteLe` : la redemander la rouvre. */
+  satisfaiteLe?: number;
 }
 
 /** « 2026-12-21 » du jour local d'un instant — le même calcul que `jourISO`. */
@@ -83,6 +87,7 @@ export function encoreAAcheter(
     }
   }
   return lignes.filter((l) => {
+    if (l.satisfaiteLe !== undefined && l.satisfaiteLe >= l.ajouteLe) return false;
     const depuis = jourDe(l.ajouteLe);
     return !(rentrees.get(canon(l.ingredient)) ?? []).some(
       (r) => r.maj > l.ajouteLe && r.jour >= depuis && memeSorte(l.variete, r.variete),

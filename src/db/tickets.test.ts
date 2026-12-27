@@ -1,7 +1,9 @@
 // T138 — la table apprise et l'entrée d'un ticket, contre un vrai Dexie.
 
 import { beforeEach, describe, expect, test } from "vitest";
+import { ajouterALaListe, lireAAcheter } from "./aAcheter";
 import { lireJournal } from "./journal";
+import { encoreAAcheter } from "../model/aAcheter";
 import { Base } from "./schema";
 import { apprendre, lireAppris, rentrerUnTicket } from "./tickets";
 
@@ -74,5 +76,31 @@ describe("rentrerUnTicket", () => {
   test("un ticket sans date ne rentre pas", async () => {
     await expect(rentrerUnTicket(base, "", [], new Map(), AUJOURDHUI)).rejects.toThrow(/sans date/);
     expect(await lireJournal(base)).toEqual([]);
+  });
+
+  test("un produit de la maison raye la ligne à la main, sans rien entrer au stock, et se retient", async () => {
+    await ajouterALaListe(base, { ingredient: "lessive", nom: "lessive", unites: 1 }, 1000);
+    const ligne = { cle: "ean|123", ingredient: null, unites: 1, parUnite: null, prixTTC: 7, maison: "lessive" };
+    const r = await rentrerUnTicket(base, "2026-10-03", [ligne], new Map(), AUJOURDHUI);
+    expect(r).toEqual({ rentrees: 0, cochees: 1 });
+    expect(await lireJournal(base)).toEqual([]);
+    expect(encoreAAcheter(await lireAAcheter(base), await lireJournal(base))).toEqual([]);
+    expect((await lireAppris(base)).get("ean|123")).toMatchObject({ ingredient: null, maison: "lessive" });
+    // Une redemande rouvre la ligne ; un second ticket la raye encore.
+    await ajouterALaListe(base, { ingredient: "lessive", nom: "lessive", unites: 1 }, 2000);
+    expect(encoreAAcheter(await lireAAcheter(base), [])).toHaveLength(1);
+    expect(await rentrerUnTicket(base, "2026-10-10", [ligne], new Map(), AUJOURDHUI)).toMatchObject({ cochees: 1 });
+    expect(encoreAAcheter(await lireAAcheter(base), [])).toEqual([]);
+    // Plus de ligne : rien ne s'ajoute nulle part.
+    await rentrerUnTicket(base, "2026-10-17", [ligne], new Map(), AUJOURDHUI);
+    expect(await lireAAcheter(base)).toHaveLength(1);
+    expect(await lireJournal(base)).toEqual([]);
+  });
+
+  test("sans rattachement, « pas pour la cuisine » laisse la ligne à la main", async () => {
+    await ajouterALaListe(base, { ingredient: "lessive", nom: "lessive", unites: 1 }, 1000);
+    const r = await rentrerUnTicket(base, "2026-10-03", [{ cle: "ean|9", ingredient: null, unites: 1, parUnite: null, prixTTC: 3 }], new Map(), AUJOURDHUI);
+    expect(r.cochees).toBe(0);
+    expect(encoreAAcheter(await lireAAcheter(base), [])).toHaveLength(1);
   });
 });

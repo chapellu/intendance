@@ -13,6 +13,7 @@ export { Depliant } from "./Depliant";
 export { Feuille } from "./Feuille";
 export { Note, Partage, Pile, Rangee, Section, Titre, Vide } from "./Page";
 export { Pied } from "./Pied";
+export { Puce } from "./Puce";
 export { Recherche } from "./Recherche";
 export { Segments } from "./Segments";
 export { TexteACopier } from "./TexteACopier";

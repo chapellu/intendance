@@ -18,6 +18,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `BarreDAction` | Le geste de l'écran, collé sous le pouce d'une liste qui défile. |
 | `Pied` | Le geste d'un écran plein, sous ce qui défile (la fiche, le guide). |
 | `Choix` | Une réponse parmi quelques-unes, toutes à vue. |
+| `Puce` | Une réponse qui s'allume, parmi des suggestions qui changent (le ticket). |
 | `Compteur` | − n + : un petit nombre entier. |
 | `Champ` | Une ligne à saisir ; `secret` pour une clé. |
 | `Segments` | Deux à quatre façons de voir la même chose. |
