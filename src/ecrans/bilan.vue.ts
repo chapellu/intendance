@@ -1,7 +1,7 @@
 // Ce que « Le mois » DIT — des phrases, jamais un tableau ni un score.
 // `Bilan.tsx` les pose ; il ne calcule rien.
 
-import { bilan, type Bilan, type Statistique, type Suggestion } from "../model/bilan";
+import { bilan, type Bilan, type Periode, type Statistique, type Suggestion } from "../model/bilan";
 import type { Evenement } from "../model/journal";
 import type { Catalogue } from "../model/types";
 import { majuscule } from "../ui/format";
@@ -14,6 +14,8 @@ export interface VueBilan {
   phraseVide: string | null;
   jete: PhraseDeStat | null;
   restes: PhraseDeStat | null;
+  legumes: PhraseDeStat | null;
+  saison: PhraseDeStat | null;
   suggestions: string[];
 }
 
@@ -63,7 +65,51 @@ export function phraseDesRestes(b: Bilan): PhraseDeStat {
   };
 }
 
+/** « 2 repas sur 3 » — la part en phrase, jamais en pourcentage. */
+const repasSur = (n: number, sur: number): string => `${n} repas sur ${sur}`;
+
+function compareLaPart(s: Statistique, b: Periode, sur: "repasNotes" | "repasConcernes"): string {
+  const avant = `${repasSur(s.precedente, b[sur])} les 30 jours d’avant`;
+  switch (s.tendance) {
+    case "pas-assez": return PAS_ASSEZ;
+    case "mieux": return `C’est mieux (${avant}).`;
+    case "pareil": return `C’est pareil (${avant}).`;
+    case "moins-bien": return `C’est moins bien (${avant}).`;
+  }
+}
+
+export function phraseDesLegumes(b: Bilan): PhraseDeStat {
+  const n = b.courante.repasNotes;
+  return {
+    titre: "Les légumes",
+    constat:
+      n === 0
+        ? "Aucun repas n’a été noté ces 30 derniers jours."
+        : `${repasSur(b.legumes.courante, n)} avec des légumes ces 30 derniers jours.`,
+    comparaison: compareLaPart(b.legumes, b.precedente, "repasNotes"),
+  };
+}
+
+export function phraseDeLaSaison(b: Bilan): PhraseDeStat {
+  const n = b.courante.repasConcernes;
+  const ecartes = b.courante.repasNotes - n;
+  // Un plat sans ingrédient à vraie saison n'est compté d'aucun côté : on le dit.
+  const autres = ecartes > 0 ? ` (${ecartes} sans ingrédient à saison, non comptés)` : "";
+  return {
+    titre: "La saison",
+    constat:
+      n === 0
+        ? "Aucun repas ne dépendait de la saison ces 30 derniers jours."
+        : `${b.saison.courante} repas de saison sur ${n} ${n > 1 ? "repas concernés" : "repas concerné"} ces 30 derniers jours${autres}.`,
+    comparaison: compareLaPart(b.saison, b.precedente, "repasConcernes"),
+  };
+}
+
 export function phraseDeSuggestion(s: Suggestion): string {
+  if (s.sorte === "saison") {
+    const quoi = s.legumes && s.saison ? "des légumes et de la saison" : s.legumes ? "des légumes" : "la saison";
+    return `Pour remettre ${quoi} au menu : ${s.titre}, de saison ce mois-ci.`;
+  }
   if (s.sorte === "jete")
     return `${majuscule(nomLisibleDe(s.ingredient))}, jeté ${fois(s.fois)} : en prendre moins la prochaine fois.`;
   return `Il reste ${s.auDepot === 1 ? "1 reste ou boîte" : `${s.auDepot} restes ou boîtes`} au dépôt : en mettre un au menu.`;
@@ -76,12 +122,14 @@ export function vueDuBilan(
   restesAuDepot: number,
 ): VueBilan {
   const b = bilan(evenements, catalogue, aujourdhui, restesAuDepot);
-  if (b.vide) return { vide: true, phraseVide: PHRASE_VIDE, jete: null, restes: null, suggestions: [] };
+  if (b.vide) return { vide: true, phraseVide: PHRASE_VIDE, jete: null, restes: null, legumes: null, saison: null, suggestions: [] };
   return {
     vide: false,
     phraseVide: null,
     jete: phraseDuJete(b),
     restes: phraseDesRestes(b),
+    legumes: phraseDesLegumes(b),
+    saison: phraseDeLaSaison(b),
     suggestions: b.suggestions.map(phraseDeSuggestion),
   };
 }

@@ -6,11 +6,12 @@ import type { Catalogue } from "./types";
 const AUJOURDHUI = "2026-12-27";
 
 const catalogue = {
+  rayons: { aliases: {} },
   plats: [
-    { id: "gratin", accepts: [] },
-    { id: "reste-rechauffe", accepts: [{ type: null, kind: "reste-plat", requis: true, qty: null, mere: null }] },
-    { id: "sur-base", accepts: [{ type: "sauce", kind: null, requis: true, qty: null, mere: null }] },
-    { id: "avec-option", accepts: [{ type: "sauce", kind: null, requis: false, qty: null, mere: null }] },
+    { id: "gratin", apports: { legumes: [] }, ingredients: [], avec: [], accepts: [] },
+    { id: "reste-rechauffe", apports: { legumes: [] }, ingredients: [], avec: [], accepts: [{ type: null, kind: "reste-plat", requis: true, qty: null, mere: null }] },
+    { id: "sur-base", apports: { legumes: [] }, ingredients: [], avec: [], accepts: [{ type: "sauce", kind: null, requis: true, qty: null, mere: null }] },
+    { id: "avec-option", apports: { legumes: [] }, ingredients: [], avec: [], accepts: [{ type: "sauce", kind: null, requis: false, qty: null, mere: null }] },
   ],
 } as unknown as Catalogue;
 
@@ -135,5 +136,79 @@ describe("ce que le dépôt peut servir", () => {
     const evts = [...repasSuffisants(), cuisine(40, "sur-base"), cuisine(41, "sur-base")];
     const auDepot = lotsQuiServent([{ type: "sauce", kind: "base" }], catalogue);
     expect(bilan(evts, catalogue, AUJOURDHUI, auDepot).suggestions).toEqual([{ sorte: "reste", auDepot: 1 }]);
+  });
+});
+
+describe("la part de légumes et de saison", () => {
+  const plat = (id: string, legumes: string[], ingredients: string[], accepts: unknown[] = []) => ({
+    id,
+    titre: `Plat ${id}`,
+    accepts,
+    apports: { legumes },
+    ingredients: ingredients.map((i) => ({ id: i })),
+    avec: [],
+  });
+  const saisonnier = {
+    plats: [
+      plat("soupe", ["racine"], ["potiron"]), // de saison en décembre
+      plat("ete", ["fruit"], ["tomate"]), // hors saison en décembre
+      plat("pates", [], ["pates"]), // sans légumes, sans saison
+      plat("gratin-hiver", ["chou"], ["chou"]), // de saison, légumes
+      plat("reste", ["chou"], ["chou"], [{ type: null, kind: "reste-plat", requis: true }]),
+    ],
+    rayons: { aliases: {} },
+    saisons: { mois: { potiron: [10, 11, 12], chou: [11, 12, 1], tomate: [7, 8], pates: Array.from({ length: 12 }, (_, i) => i + 1) } },
+  } as unknown as Catalogue;
+
+  /** `n` repas d'un plat à J-`depart`, J-`depart`-1… */
+  const repas = (id: string, n: number, depart: number): Evenement[] =>
+    Array.from({ length: n }, (_, i) => cuisine(depart + i, id));
+
+  test("les légumes comptent sur tous les repas ; la saison, sur les seuls repas concernés", () => {
+    const b = bilan([...repas("soupe", 2, 0), ...repas("ete", 1, 2), ...repas("pates", 2, 3)], saisonnier, AUJOURDHUI);
+    expect(b.courante.repasNotes).toBe(5);
+    expect(b.courante.avecLegumes).toBe(3);
+    expect(b.courante.repasConcernes).toBe(3);
+    expect(b.courante.deSaison).toBe(2);
+  });
+  test("le mois du repas décide, pas celui d'aujourd'hui", () => {
+    // Une tomate en juillet est de saison ; en décembre non.
+    const juillet = { ...cuisine(0, "ete"), jour: "2026-12-27" } as Evenement;
+    expect(bilan([juillet], saisonnier, AUJOURDHUI).courante.deSaison).toBe(0);
+    const b = bilan([{ ...juillet, jour: "2026-07-10" } as Evenement], saisonnier, "2026-07-20");
+    expect(b.courante.deSaison).toBe(1);
+  });
+  test("les routines ne comptent pas", () => {
+    const b = bilan([cuisine(0, "soupe", { routine: true })], saisonnier, AUJOURDHUI);
+    expect(b.courante.repasNotes).toBe(0);
+    expect(b.courante.avecLegumes).toBe(0);
+  });
+  test("un recul d'un dixième est un recul ; moins, c'est pareil", () => {
+    const avant = [...repas("soupe", 5, 30), ...repas("pates", 5, 35)]; // 5 sur 10
+    const recul = bilan([...repas("soupe", 4, 0), ...repas("pates", 6, 4), ...avant], saisonnier, AUJOURDHUI);
+    expect(recul.legumes.tendance).toBe("moins-bien");
+    const leger = bilan([...repas("soupe", 6, 0), ...repas("pates", 4, 6), ...repas("soupe", 5, 30), ...repas("pates", 5, 36)], saisonnier, AUJOURDHUI);
+    expect(leger.legumes.tendance).toBe("mieux");
+    const proche = bilan([...repas("soupe", 9, 0), ...repas("pates", 11, 9), ...repas("soupe", 10, 30), ...repas("pates", 10, 40)], saisonnier, AUJOURDHUI);
+    expect(proche.legumes.tendance).toBe("pareil");
+  });
+  test("la saison ne se compare que sur assez de repas concernés", () => {
+    // Beaucoup de repas, mais seulement 2 concernés par la saison : pas de tendance.
+    const b = bilan([...repas("pates", 10, 0), ...repas("soupe", 2, 10), ...repas("pates", 10, 30), ...repas("soupe", 2, 40)], saisonnier, AUJOURDHUI);
+    expect(b.saison.tendance).toBe("pas-assez");
+    expect(b.legumes.tendance).toBe("pareil");
+  });
+  test("un recul propose un plat de saison avec légumes, pas cuisiné récemment, hors restes", () => {
+    const evts = [...repas("pates", 5, 0), ...repas("soupe", 5, 30)];
+    const b = bilan(evts, saisonnier, AUJOURDHUI);
+    expect(b.legumes.tendance).toBe("moins-bien");
+    expect(b.suggestions).toEqual([{ sorte: "saison", plat: "gratin-hiver", titre: "Plat gratin-hiver", legumes: true, saison: false }]);
+    // « gratin-hiver » cuisiné récemment : plus rien à proposer (la soupe l'a été aussi).
+    const deja = bilan([...evts, cuisine(1, "gratin-hiver"), cuisine(2, "soupe")], saisonnier, AUJOURDHUI);
+    expect(deja.suggestions).toEqual([]);
+  });
+  test("pas de recul, pas de suggestion", () => {
+    const b = bilan([...repas("soupe", 5, 0), ...repas("pates", 5, 30)], saisonnier, AUJOURDHUI);
+    expect(b.suggestions).toEqual([]);
   });
 });

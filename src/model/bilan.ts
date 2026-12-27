@@ -10,14 +10,24 @@
 // LA FENÊTRE EST GLISSANTE ET FINIT AUJOURD'HUI, INCLUS : J-0 à J-29 pour la
 // période courante, J-30 à J-59 pour celle d'avant. Les routines (petit-déj,
 // goûter) ne comptent pour rien : elles ne sont ni une cuisine ni un choix.
+//
+// LES PARTS. « Avec des légumes » : le plat porte au moins une famille de
+// légumes (`apports.legumes`). « De saison » : au moins un ingrédient à vraie
+// saison, et de saison le mois du repas (`saisonDuPlat`). Un plat sans aucun
+// ingrédient à vraie saison n'est ni de saison ni hors saison : il sort du
+// dénominateur (`repasConcernes`) au lieu de tirer la part vers le bas.
 
 import type { EvtCuisine, Evenement } from "./journal";
+import { saisonDuPlat } from "./saisons";
 import type { Catalogue, EmitKind, Plat } from "./types";
 
 export const JOURS_DU_BILAN = 30;
 /** En dessous, une comparaison ne dit rien : trois repas notés d'un côté, vingt
  *  de l'autre, ce n'est pas une tendance. */
 export const REPAS_MINIMUM = 5;
+
+/** Une part qui baisse d'au moins un dixième (de repas) est un recul. */
+export const SEUIL_DE_PART = 0.1;
 
 export type Tendance = "mieux" | "pareil" | "moins-bien" | "pas-assez";
 
@@ -30,6 +40,18 @@ export interface Periode {
   ingredientsJetes: { ingredient: string; fois: number }[];
   /** Les repas servis par un reste ou une boîte, sans cuisiner. */
   servisParUnReste: number;
+  /** Parmi les repas notés, ceux dont le plat contient une famille de légumes. */
+  avecLegumes: number;
+  /** Parmi les repas concernés, ceux qui sont de saison. */
+  deSaison: number;
+  /** Les repas dont le plat a au moins un ingrédient à vraie saison. */
+  repasConcernes: number;
+}
+
+export interface Part {
+  courante: Periode;
+  precedente: Periode;
+  tendance: Tendance;
 }
 
 export interface Statistique {
@@ -40,13 +62,18 @@ export interface Statistique {
 
 export type Suggestion =
   | { sorte: "jete"; ingredient: string; fois: number }
-  | { sorte: "reste"; auDepot: number };
+  | { sorte: "reste"; auDepot: number }
+  | { sorte: "saison"; plat: string; titre: string; legumes: boolean; saison: boolean };
 
 export interface Bilan {
   courante: Periode;
   precedente: Periode;
   jete: Statistique;
   restes: Statistique;
+  /** La part des repas avec des légumes (sur `repasNotes`). */
+  legumes: Statistique;
+  /** La part des repas de saison (sur `repasConcernes`). */
+  saison: Statistique;
   suggestions: Suggestion[];
   /** Rien à lire dans les deux périodes : ni repas noté, ni réponse. */
   vide: boolean;
@@ -81,13 +108,50 @@ export function lotsQuiServent(
 }
 
 function periodeVide(): Periode {
-  return { repasNotes: 0, jetes: 0, ingredientsJetes: [], servisParUnReste: 0 };
+  return {
+    repasNotes: 0,
+    jetes: 0,
+    ingredientsJetes: [],
+    servisParUnReste: 0,
+    avecLegumes: 0,
+    deSaison: 0,
+    repasConcernes: 0,
+  };
 }
 
 function tendance(courante: Periode, precedente: Periode, a: number, b: number, pireSiHausse: boolean): Tendance {
   if (courante.repasNotes < REPAS_MINIMUM || precedente.repasNotes < REPAS_MINIMUM) return "pas-assez";
   if (a === b) return "pareil";
   return (a > b) === pireSiHausse ? "moins-bien" : "mieux";
+}
+
+const part = (n: number, sur: number): number => (sur === 0 ? 0 : n / sur);
+
+/** La tendance d'une part : un recul (ou un gain) d'au moins `SEUIL_DE_PART`. */
+function tendanceDePart(a: number, sura: number, b: number, surb: number): Tendance {
+  if (sura < REPAS_MINIMUM || surb < REPAS_MINIMUM) return "pas-assez";
+  const ecart = part(a, sura) - part(b, surb);
+  if (ecart <= -SEUIL_DE_PART + 1e-9) return "moins-bien";
+  if (ecart >= SEUIL_DE_PART - 1e-9) return "mieux";
+  return "pareil";
+}
+
+/**
+ * Un plat à proposer : de saison ce mois-ci, avec des légumes, qui ne se sert
+ * pas d'un reste et qui n'a pas été cuisiné sur la période courante. Le premier
+ * par identifiant, pour que la phrase ne change pas d'une ouverture à l'autre.
+ */
+function platDeSaison(catalogue: Catalogue, cuisines: ReadonlySet<string>, mois: number): Plat | null {
+  const candidats = catalogue.plats
+    .filter(
+      (p) =>
+        p.apports.legumes.length > 0 &&
+        !serviParUnReste(p) &&
+        !cuisines.has(p.id) &&
+        saisonDuPlat(catalogue, p, mois).deSaison.length > 0,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return candidats[0] ?? null;
 }
 
 /**
@@ -105,6 +169,7 @@ export function bilan(
   const periodes = [periodeVide(), periodeVide()] as const;
   const fois = [new Map<string, number>(), new Map<string, number>()] as const;
   const origine = rang(aujourdhui);
+  const cuisinesRecemment = new Set<string>();
 
   for (const e of evenements) {
     const age = origine - rang(e.jour);
@@ -114,7 +179,17 @@ export function bilan(
     if (e.sorte === "cuisine") {
       if ((e as EvtCuisine).routine) continue;
       p.repasNotes++;
-      if (serviParUnReste(plats.get(e.plat))) p.servisParUnReste++;
+      const plat = plats.get(e.plat);
+      if (serviParUnReste(plat)) p.servisParUnReste++;
+      if (i === 0) cuisinesRecemment.add(e.plat);
+      if (plat) {
+        if (plat.apports.legumes.length > 0) p.avecLegumes++;
+        const s = saisonDuPlat(catalogue, plat, Number(e.jour.slice(5, 7)));
+        if (s.deSaison.length + s.horsSaison.length > 0) {
+          p.repasConcernes++;
+          if (s.deSaison.length > 0) p.deSaison++;
+        }
+      }
     } else if (e.sorte === "devenir" && e.devenu === "jete") {
       p.jetes++;
       fois[i]!.set(e.ingredient, (fois[i]!.get(e.ingredient) ?? 0) + 1);
@@ -137,6 +212,17 @@ export function bilan(
     tendance: tendance(courante, precedente, courante.servisParUnReste, precedente.servisParUnReste, false),
   };
 
+  const legumes: Statistique = {
+    courante: courante.avecLegumes,
+    precedente: precedente.avecLegumes,
+    tendance: tendanceDePart(courante.avecLegumes, courante.repasNotes, precedente.avecLegumes, precedente.repasNotes),
+  };
+  const saison: Statistique = {
+    courante: courante.deSaison,
+    precedente: precedente.deSaison,
+    tendance: tendanceDePart(courante.deSaison, courante.repasConcernes, precedente.deSaison, precedente.repasConcernes),
+  };
+
   const suggestions: Suggestion[] = [];
   const premier = courante.ingredientsJetes[0];
   if (jete.tendance === "moins-bien" && premier)
@@ -144,6 +230,18 @@ export function bilan(
   if (restes.tendance === "moins-bien" && restesAuDepot > 0)
     suggestions.push({ sorte: "reste", auDepot: restesAuDepot });
 
+  if (legumes.tendance === "moins-bien" || saison.tendance === "moins-bien") {
+    const choisi = platDeSaison(catalogue, cuisinesRecemment, Number(aujourdhui.slice(5, 7)));
+    if (choisi)
+      suggestions.push({
+        sorte: "saison",
+        plat: choisi.id,
+        titre: choisi.titre,
+        legumes: legumes.tendance === "moins-bien",
+        saison: saison.tendance === "moins-bien",
+      });
+  }
+
   const vide = periodes.every((p) => p.repasNotes === 0 && p.jetes === 0);
-  return { courante, precedente, jete, restes, suggestions, vide };
+  return { courante, precedente, jete, restes, legumes, saison, suggestions, vide };
 }
