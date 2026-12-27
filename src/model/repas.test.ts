@@ -629,7 +629,7 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
     return j;
   };
   const rien = { attend: [], dejeuner: { plat: null }, fournee: null } as unknown as PropositionDuSoir;
-  const midi = (j: ReturnType<typeof decembre>, soir: PropositionDuSoir | null, m?: { parts: number | null; pasCeMidi: boolean; traite?: boolean }) =>
+  const midi = (j: ReturnType<typeof decembre>, soir: PropositionDuSoir | null, m?: { parts: number | null; pasCeMidi: boolean; traite?: boolean; pris?: string[] }) =>
     lignesDuJour(j, soir, m).find((x) => x.cle === "dejeuner");
 
   test("rien au frigo, rien à cuisiner : l'omelette, ses œufs, et « pas ce midi »", () => {
@@ -662,6 +662,18 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
     const dit = midi(j, rien, { parts: null, pasCeMidi: true })!;
     expect(dit.texte).toBe("Midi : pas à la maison — rien de compté");
     expect(dit.geste?.faire).toBe("remettre");
+  });
+
+  test("T228 — compté, le midi nomme ce qu'il a pris, pas le reste qui vient après, et garde « pas ce midi »", () => {
+    const j = decembre();
+    j.stock = [
+      { type: "goulasch-boeuf", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-12-25", location: "frigo" },
+      { type: "lasagnes", kind: "reste-plat", qty: null, qty_band: "3-repas", born: "2026-12-27", location: "frigo" },
+    ];
+    const l = midi(j, rien, { parts: null, pasCeMidi: false, traite: true, pris: ["goulasch-boeuf"] })!;
+    expect(l.texte).toMatch(/^Midi : le reste de .*, compté$/);
+    expect(l.texte).not.toMatch(/lasagnes/i);
+    expect(l.geste?.faire).toBe("pas-ce-midi");
   });
 
   test("le reste de la veille aussi se dit dehors, avant d'être compté", () => {

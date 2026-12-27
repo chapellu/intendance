@@ -52,6 +52,8 @@ export interface MidiDuJour {
   /** Le midi d'aujourd'hui est déjà compté (`CLE_MIDIS`) : un reste pris ne
    *  revient plus, la ligne n'offre donc plus « pas ce midi » sur un reste. */
   traite?: boolean;
+  /** T228 — les types des restes que le midi compté a pris au frigo. */
+  pris?: string[];
 }
 
 /** « 4 œufs » : la première ligne de la ration, aux parts du midi. */
@@ -118,6 +120,15 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
         cle: "dejeuner",
         texte: "Midi : pas à la maison — rien de compté",
         geste: { libelle: "remettre", faire: "remettre" },
+      });
+    else if (peutCompter && midiDuJour?.traite && midiDuJour.pris?.length)
+      // T228 — ce que le midi a réellement pris, pas le reste qui vient après.
+      out.push({
+        cle: "dejeuner",
+        texte: `Midi : le reste de ${midiDuJour.pris.map((t) => jeu.plats[t]?.titre ?? nomDuType(t)).join(" et de ")}, compté${
+          ration && midiDuJour.parts != null ? ` — et ${ration.titre.toLowerCase()}, comptée : ${ceQuElleCompte(ration, midiDuJour.parts)}` : ""
+        }`,
+        geste: pas,
       });
     else if (ration && midiDuJour?.parts != null)
       out.push({
