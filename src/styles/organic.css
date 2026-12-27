@@ -1055,12 +1055,7 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-soir .achats.zero { background: var(--color-accent-2-200); color: var(--color-accent-2-900); }
 .co-soir .achats.un { background: var(--color-accent-200); color: var(--color-accent-900); }
 .co-soir .achats.plusieurs { background: var(--color-neutral-200); color: var(--color-neutral-800); }
-/* T207 — « il en manque ? » : discret dans la pastille, il ne doit pas se lire
-   avant « rien à acheter ». */
-.co-soir .co-verifier {
-  margin-left: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 400;
-  color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px;
-}
+/* T207 — « il en manque ? » : discret dans la pastille. */
 .co-soir .co-pese { margin-top: 8px; }
 .co-soir .heure { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--color-neutral-800); }
 /* T142 — le déjeuner de demain pris au dîner, ou les boîtes pleines. */

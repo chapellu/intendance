@@ -104,7 +104,7 @@ export async function reporterLesPoses(base: Base, jeu: Jeu): Promise<Report> {
     const evts = await base.evenements.where("jour").below(debut).toArray();
     const cuits = new Set(
       // T206 — la ration du midi sans reste n'a pas cuisiné le plat posé.
-      evts.flatMap((e) => (e.sorte === "cuisine" && !e.routine ? [`${e.jour}|${e.repas}`] : [])),
+      evts.flatMap((e) => ((e.sorte === "cuisine" && !e.routine) || e.sorte === "sansRecette" ? [`${e.jour}|${e.repas}`] : [])),
     );
 
     const occupes = new Set(

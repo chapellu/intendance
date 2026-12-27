@@ -236,6 +236,8 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       const evts = await base.evenements.where("jour").between(jours[0]!, dernier, true, true).toArray();
       const auMidi = evts.flatMap((e) => (e.sorte === "cuisine" && e.repas === "dejeuner" ? [e] : []));
       const cuits = new Set(auMidi.filter((e) => !e.horsCreneau && !e.routine).map((e) => e.jour));
+      // T229 — un midi « On mange ça » est mangé : il ne prend rien au frigo.
+      for (const e of evts) if (e.sorte === "sansRecette" && e.repas === "dejeuner") cuits.add(e.jour);
       // Un midi dehors ne prend rien au frigo : il compte comme cuisiné ailleurs.
       for (const j of jours) if (await estDehors(j)) cuits.add(j);
       const majM = Date.now();
@@ -274,7 +276,7 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
       if (msr && ration) {
         // Une cuisson du midi gagne toujours, hors créneau comprise ; une
         // ration déjà là ne se double pas.
-        const occupes = new Set(auMidi.map((e) => e.jour));
+        const occupes = new Set([...auMidi.map((e) => e.jour), ...evts.flatMap((e) => (e.sorte === "sansRecette" && e.repas === "dejeuner" ? [e.jour] : []))]);
         // Un midi dehors n'est pas dans `sansReste` : il est parmi les `cuits`.
         // « Remettre », plus tard, le recompte en entier (`remettreLeMidi`).
         for (const [j, parts] of sansReste)
@@ -406,7 +408,7 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
       const depuis = catalogue.creneaux.routines?.depuis;
       if (r !== true || typeof traite !== "string" || traite < jour || !depuis || jour < depuis) return;
       const evts = await base.evenements.where("jour").equals(jour).toArray();
-      const auMidi = evts.filter((e) => e.sorte === "cuisine" && e.repas === "dejeuner");
+      const auMidi = evts.filter((e) => (e.sorte === "cuisine" || e.sorte === "sansRecette") && e.repas === "dejeuner");
       if (auMidi.length) return;
       const maj = Date.now();
       const lots = await base.stock.toArray();

@@ -9,8 +9,17 @@
 // veut que des recettes sourcées (T197). Ici, rien n'est rédigé : on rapproche
 // des denrées déjà là — un féculent, un légume, de quoi tenir — et l'on dit
 // lesquelles sortir. Ni étapes, ni durée, ni quantités inventées.
+//
+// « ON MANGE ÇA » DÉCOMPTE LE REPAS DU STOCK, PAR CETTE RÈGLE (`prisesDuRepas`) :
+//   — une denrée comptée à l'unité (bocal, boîte, sachet, pièce) perd UNE unité ;
+//   — un féculent pesé perd `FECULENT_G × parts du foyer`, la mesure dont
+//     `depannages` se sert pour juger qu'il y en a assez (jamais plus que ce qui
+//     reste) ;
+//   — un féculent au compte non chiffré (pas de poids) : son lot part EN ENTIER,
+//     comme `journaliserCuisson` le fait quand une face ne chiffre rien.
+// Aucune autre quantité n'est supposée : ni « un demi-bocal », ni « un peu ».
 
-import { contexte, type EtatIngredient, type Rejeu } from "./journal";
+import { contexte, type EtatIngredient, type PriseSansRecette, type Rejeu } from "./journal";
 import type { Catalogue } from "./types";
 
 /** Une denrée à sortir, sous le nom qu'on lui donne à table. */
@@ -28,7 +37,7 @@ export interface Depannage {
 export const DEPANNAGES = 3;
 
 /** Ce qu'une portion de féculent sec pèse, pour écarter un fond de paquet. */
-const FECULENT_G = 60;
+export const FECULENT_G = 60;
 
 const d = (id: string, nom: string): Prise => ({ id, nom });
 
@@ -104,4 +113,21 @@ export function depannages(catalogue: Catalogue, ici: ReadonlySet<string>, rejeu
     out.push({ denrees });
   }
   return out;
+}
+
+/**
+ * Ce que « On mange ça » retire du stock pour ce repas — la règle en tête de ce
+ * fichier. Écrit dans l'événement : le rejeu ne la recalcule pas.
+ */
+export function prisesDuRepas(catalogue: Catalogue, d: Depannage, rejeu: Rejeu): PriseSansRecette[] {
+  const { alias } = contexte(catalogue);
+  const feculents = new Set([...PATES, ...GRAINS].map((x) => alias(x.id)));
+  return d.denrees.map((x) => {
+    const id = alias(x.id);
+    const es = [...rejeu.parIngredient.values()].filter((e) => alias(e.ingredient) === id);
+    if (!feculents.has(id)) return { ingredient: id };
+    if (es.some((e) => e.grammes == null)) return { ingredient: id, tout: true as const };
+    const total = es.reduce((s, e) => s + e.grammes!, 0);
+    return { ingredient: id, grammes: Math.min(FECULENT_G * catalogue.foyer.parts, total) };
+  });
 }
