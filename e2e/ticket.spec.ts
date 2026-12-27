@@ -138,7 +138,6 @@ test("un ticket dit la sorte des pâtes et compte les yaourts en pots", async ({
   test.setTimeout(180_000);
   const lignes = [
     "CARREFOUR",
-    "FRANCHEVILLE",
     col("SPAGHETTI 500G", "1,50"),
     col("YAOURT NATURE", "2,00"),
     "2 ARTICLES",
