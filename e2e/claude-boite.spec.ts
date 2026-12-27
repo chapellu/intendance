@@ -220,10 +220,12 @@ test("un envoi raté repart la minute d'après, sans qu'on touche à rien", asyn
   let essais = 0;
   await page.clock.install();
   await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
-  await page.route("**/api/boite/**", (r: Route) => {
+  await page.route("**/api/boite/**", async (r: Route) => {
     if (!new URL(r.request().url()).pathname.endsWith("/cuisine")) return r.fulfill({ json: { maintenant: Date.now(), propositions: [] } });
     essais += 1;
-    return essais === 1 ? r.fulfill({ status: 503, json: {} }) : r.fulfill({ json: { ok: true } });
+    if (essais > 1) return r.fulfill({ json: { ok: true } });
+    await new Promise((ok) => setTimeout(ok, 400));
+    return r.fulfill({ status: 503, json: {} });
   });
   await page.goto("/#/cuisine/claude");
   await attendreLApp(page);
@@ -232,8 +234,14 @@ test("un envoi raté repart la minute d'après, sans qu'on touche à rien", asyn
   await expect(page.getByTestId("claude-etat")).toBeVisible();
   await page.clock.runFor(5_000);
   await expect.poll(() => essais).toBe(1);
-  await page.clock.runFor(61_000);
-  await expect.poll(() => essais).toBe(2);
+  // Par pas : la minute court à partir de la RÉPONSE, pas de l'envoi. Un seul
+  // saut de 61 s la dépassait quand la page n'avait pas encore lu le 503.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(20_000);
+      return essais;
+    }, { timeout: 15_000 })
+    .toBe(2);
   // Passé : il ne repart plus.
   await page.clock.runFor(130_000);
   expect(essais).toBe(2);
