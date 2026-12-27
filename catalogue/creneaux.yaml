@@ -142,6 +142,14 @@ routines:
 # fois par jour, au démarrage (`db/routines.ts`). « Pas ce midi », au
 # cockpit, la retire. `depuis` : rien ne se compte avant, une base neuve ne
 # rejoue pas des mois d'omelettes.
+#
+# `du_depot` : comme celui d'une routine, ce que la ration prend au dépôt — le
+# pain des tartines, une part du lot le plus ancien. Un midi sans lot de pain,
+# la ration se compte quand même et rien d'autre ne se retire. « Pas ce midi »
+# rend le pain avec le reste (`db/routines.ts`).
 midi_sans_reste:
   depuis: 2026-12-21
   recette: midi-omelette-tartines
+  du_depot:
+    types: [pain-de-mie-maison]
+    parts: 1

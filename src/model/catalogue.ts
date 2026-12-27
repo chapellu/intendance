@@ -767,7 +767,17 @@ function midiSansReste(v: unknown, plats: ReadonlySet<string>): MidiSansReste {
   const o = obj(v, ou);
   const recette = texte(o["recette"], `${ou}.recette`);
   if (!plats.has(recette)) throw new CatalogueInvalide(`${ou}.recette`, "l'id d'un plat", recette);
-  return { depuis: texte(o["depuis"], `${ou}.depuis`), recette };
+  const dd = o["du_depot"] == null ? null : obj(o["du_depot"], `${ou}.du_depot`);
+  return {
+    depuis: texte(o["depuis"], `${ou}.depuis`),
+    recette,
+    duDepot: dd
+      ? {
+          types: listeDeTextes(dd["types"] ?? [], `${ou}.du_depot.types`),
+          parts: dd["parts"] == null ? 1 : nombre(dd["parts"], `${ou}.du_depot.parts`),
+        }
+      : null,
+  };
 }
 
 function saisons(v: unknown, ou: string): Saisons {

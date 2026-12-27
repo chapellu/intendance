@@ -479,6 +479,8 @@ export interface MidiSansReste {
   /** Rien ne se compte avant ce jour, `AAAA-MM-JJ`. */
   depuis: string;
   recette: string;
+  /** Ce que la ration prend au dépôt (le pain des tartines), comme une routine. */
+  duDepot: { types: string[]; parts: number } | null;
 }
 
 /** Une routine : la ration d'un jour (une recette du foyer) et ce qu'elle
