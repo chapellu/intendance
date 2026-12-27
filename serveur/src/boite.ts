@@ -100,7 +100,7 @@ export type Jeton = {
 export type Etat = {
   version: 1;
   liste: Liste | null;
-  /** Le stock, le menu et les plats faisables, tels que l'app les a comptés (T221). */
+  /** Le stock, le menu et les plats faisables, tels que l'app les a comptés (T228). */
   cuisine: CuisineRecue | null;
   propositions: Proposition[];
   clients: Record<string, Client>;

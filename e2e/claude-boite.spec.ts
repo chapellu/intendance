@@ -124,3 +124,94 @@ test("une clé refusée ne s'allume pas ; la bonne, collée au même endroit, si
   await page.getByRole("button", { name: "Enregistrer la clé" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("toute la cuisine : le stock, le menu et la cuisson s'écrivent d'un doigt, et la boîte les relit", async ({ page }) => {
+  const DAHL = "dahl-riz-lentilles-corail-carottes";
+  const iso = (dans: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + dans);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const tete = { par: "Claude", creeeLe: Date.now(), statut: "en-attente" };
+  const propositions = [
+    { ...tete, id: "p-stock", type: "stock", constats: [{ nom: "œufs", quantite: 3, ingredient: "oeufs" }], dit: "il reste trois œufs" },
+    {
+      ...tete,
+      id: "p-menu",
+      type: "menu",
+      repas: [
+        { jour: iso(1), repas: "diner", geste: "poser", recette: DAHL, plat: "Dahl", parts: 4 },
+        { jour: iso(2), repas: "diner", geste: "dehors" },
+      ],
+      dit: "demain soir le dahl, et après-demain on sort",
+    },
+    { ...tete, id: "p-cuit", type: "cuisson", plat: "dahl", recette: DAHL, jour: iso(0), repas: "diner", parts: 2, reste: "frigo", dit: "on a fait le dahl ce soir, le reste est au frigo" },
+    { ...tete, id: "p-raclette", type: "cuisson", plat: "raclette", jour: iso(0), repas: "dejeuner", dit: "raclette à midi" },
+  ];
+  type Cuisine = {
+    stock: { id: string; reste: string; ou: string }[];
+    prets: { nom: string; ou: string }[];
+    menu: { jour: string; repas: string; etat: string; recette?: string; parts?: number }[];
+    plats: unknown[];
+  };
+  const cuisines: Cuisine[] = [];
+  const accuses: string[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", async (r: Route) => {
+    const req = r.request();
+    const chemin = new URL(req.url()).pathname;
+    if (chemin === "/api/boite/cuisine") {
+      cuisines.push(req.postDataJSON());
+      return r.fulfill({ json: { ok: true } });
+    }
+    const m = /^\/api\/boite\/propositions\/(.+)$/.exec(chemin);
+    if (m) {
+      accuses.push(m[1]!);
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({ json: { maintenant: Date.now(), propositions: propositions.filter((p) => !accuses.includes(p.id)) } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+
+  const carte = (titre: string) => page.getByTestId("claude-carte").filter({ hasText: titre });
+  await expect(page.getByTestId("claude-carte")).toHaveCount(4);
+  await page.screenshot({ path: "/tmp/claude-cuisine.png" });
+  await carte("Cuisiné : Dahl").screenshot({ path: "/tmp/claude-cuisson.png" });
+
+  await expect(carte("Il reste")).toContainText("→ 3 œufs");
+  await carte("Il reste").getByRole("button", { name: "Corriger le stock" }).click();
+  await expect(carte("Il reste")).toHaveCount(0);
+
+  await expect(carte("Au menu")).toContainText("demain soir : Dahl");
+  await expect(carte("Au menu")).toContainText("personne à la maison");
+  await carte("Au menu").getByRole("button", { name: "Mettre au menu" }).click();
+  await expect(carte("Au menu")).toHaveCount(0);
+
+  // Le reste dit part au frigo ; un autre choix reste sous le doigt.
+  const cuit = carte("Cuisiné : Dahl");
+  await expect(cuit.getByRole("button", { name: "Frigo" })).toHaveAttribute("aria-pressed", "true");
+  await expect(cuit).toContainText(/Le reste : .+ au frigo/);
+  await cuit.getByRole("button", { name: "Noter la cuisson" }).click();
+  await expect(cuit).toHaveCount(0);
+
+  // Hors catalogue : rien à décompter, la carte le dit et se range.
+  await expect(carte("raclette")).toContainText("Ce n’est pas une recette de l’app");
+  await carte("raclette").getByRole("button", { name: "C’est noté" }).click();
+  await expect(page.getByText("Rien en attente.")).toBeVisible();
+
+  // La boîte relit ce que les doigts viennent d'écrire.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect
+    .poll(() => {
+      const c = cuisines.at(-1);
+      return c && {
+        oeufs: c.stock.find((x) => x.id === "oeufs"),
+        soirs: [0, 1, 2].map((n) => c.menu.find((x) => x.jour === iso(n) && x.repas === "diner")?.etat),
+        dahl: c.prets.find((x) => /dahl/i.test(x.nom))?.ou,
+      };
+    })
+    .toMatchObject({ oeufs: { reste: "3 œufs", ou: "au frigo" }, soirs: ["cuisine", "a-cuisiner", "dehors"], dahl: "au frigo" });
+});

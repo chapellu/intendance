@@ -6,7 +6,7 @@
 // de l'app. Refaire l'un ou l'autre ici donnerait deux réponses à la même
 // question. L'instantané arrive donc en phrases courtes, prêtes à lire, et sert
 // à répondre — jamais à écrire : une proposition repart vers l'app, qui la
-// rejuge sur son stock à elle (T221).
+// rejuge sur son stock à elle (T228).
 //
 // EN LIGNES, PAS EN JSON. Un stock entier fait cent lignes ; le modèle les lit
 // aussi bien et deux fois moins cher.
