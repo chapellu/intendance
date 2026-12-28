@@ -42,3 +42,36 @@ test("à 15 h, plus de midi : le dîner reprend la tête", async ({ page }) => {
   await expect(page.getByText("Ce soir, à 18 h")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('section[aria-label="ce midi"]')).toHaveCount(0);
 });
+
+// T234 — deux classements nommaient deux déjeuners le même matin.
+test("le cockpit et « Repas » nomment le même déjeuner", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${jourDeCoursesISO()}T08:00:00`));
+  await page.goto("/#/cuisine");
+  await attendreLApp(page);
+  // Sans reste au dépôt : c'est là que les deux écrans choisissent un plat.
+  await page.evaluate(
+    () =>
+      new Promise<void>((ok, ko) => {
+        const r = indexedDB.open("intendance");
+        r.onsuccess = () => {
+          const t = r.result.transaction("stock", "readwrite");
+          t.objectStore("stock").clear();
+          t.oncomplete = () => { r.result.close(); ok(); };
+          t.onerror = () => ko(t.error);
+        };
+        r.onerror = () => ko(r.error);
+      }),
+  );
+  await page.reload();
+  await attendreLApp(page);
+  const premiere = page.locator('section[aria-label="ce midi"] .co-soir:not(.pose)').first();
+  await expect(premiere).toBeVisible({ timeout: 30_000 });
+  const carte = await premiere.innerText();
+
+  await page.goto("/#/cockpit");
+  await attendreLApp(page);
+  const ligne = page.locator('.co-note[data-repas="dejeuner"]');
+  await expect(ligne).toContainText(/rien à acheter|articles? à acheter/, { timeout: 30_000 });
+  const titre = /^Midi : (.*?)(?: \(Chioca\))? — /.exec((await ligne.innerText()).trim())![1]!;
+  expect(carte).toContain(titre);
+});

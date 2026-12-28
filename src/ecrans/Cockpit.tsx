@@ -27,7 +27,7 @@ import { titreDe } from "../model/boite";
 import { soirDe } from "../model/pause";
 import { aller } from "../nav/useRoute";
 import { LIBELLE_LANCER } from "../ui/phrases";
-import { useProposition } from "./CeSoir";
+import { useJournee } from "./CeSoir";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { chemin, ENTREE_CUISINE } from "../nav/routes";
@@ -58,7 +58,7 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   // LA PROPOSITION DE 15 H — T129. On l'attend comme le reste : une ligne
   // « Ce soir » qui dirait « Poser le dîner » une frame, puis le nom d'un plat,
   // serait une ligne qui se corrige sous les yeux.
-  const soir = useProposition(jeu);
+  const soir = useJournee(jeu);
   // Sans plat posé demain, le geste vient du bloc à sortir ce soir.
   const type = typeDuGeste(geste, soir);
   const fait = useDrapeau(type && jour0 ? cleGeste(jourISO(jour0.date), type) : null);

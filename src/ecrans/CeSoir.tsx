@@ -21,7 +21,7 @@ import { joue, type Jeu } from "../model/jeu";
 import { cuissonsRecentes, SACS, sacsEnReserve, type Evenement } from "../model/journal";
 import { HEURE } from "../model/heures";
 import { nomDuType } from "../model/plancher";
-import { JOURS_DE_VARIETE, minuteDuJour, proposerCeSoir, type CarteDuSoir, type PropositionDuSoir, type RepasVise } from "../model/pause";
+import { dejeunerDe, JOURS_DE_VARIETE, minuteDuJour, proposerCeMidi, proposerCeSoir, type CarteDuSoir, type PropositionDuSoir, type RepasVise } from "../model/pause";
 import type { Savoir } from "../model/scoring";
 import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
@@ -188,7 +188,7 @@ export function useMatiereDuSoir(jeu: Jeu | null): MatiereDuSoir | null {
   return useMemo(() => (jeu && savoir && evts && sortis ? { jeu, savoir, evts, sortis } : null), [jeu, savoir, evts, sortis]);
 }
 
-export function proposerDepuis({ jeu, savoir, evts, sortis }: MatiereDuSoir, repas: RepasVise, maintenant: Date): PropositionDuSoir {
+export function proposerDepuis({ jeu, savoir, evts, sortis }: MatiereDuSoir, repas: RepasVise, maintenant: Date, leSoir?: PropositionDuSoir): PropositionDuSoir {
   const recents = cuissonsRecentes(evts, jourISO(maintenant), JOURS_DE_VARIETE);
   const mange = evts.flatMap((e) => (e.sorte === "cuisine" ? [{ plat: e.plat, jour: e.jour }] : []));
   // LES BOÎTES PROPRES, après ce que le dépôt occupe : c'est elles qui disent
@@ -196,7 +196,9 @@ export function proposerDepuis({ jeu, savoir, evts, sortis }: MatiereDuSoir, rep
   const sacs = sacsEnReserve(savoir.rejeu, jeu.catalogue);
   const libres = contenantsLibres(jeu.catalogue.foyer, lotsEnBoites(jeu.catalogue, jeu.stock, maintenant),
     sacs == null ? new Map() : new Map([[SACS, sacs]]));
-  return proposerCeSoir({ jeu, savoir, recents, maintenant, sortis, mange, libres, repas });
+  const entree = { jeu, savoir, recents, maintenant, sortis, mange, libres };
+  if (repas === "dejeuner") return proposerCeMidi(entree, leSoir);
+  return proposerCeSoir({ ...entree, repas });
 }
 
 /**
@@ -211,6 +213,17 @@ export function proposerDepuis({ jeu, savoir, evts, sortis }: MatiereDuSoir, rep
 export function useProposition(jeu: Jeu | null, repas: RepasVise = "diner"): PropositionDuSoir | null {
   const matiere = useMatiereDuSoir(jeu);
   return useMemo(() => (matiere ? proposerDepuis(matiere, repas, new Date()) : null), [matiere, repas]);
+}
+
+/** Le dîner, et le midi que « Repas » montre — pour le cockpit (T234). */
+export function useJournee(jeu: Jeu | null): PropositionDuSoir | null {
+  const matiere = useMatiereDuSoir(jeu);
+  return useMemo(() => {
+    if (!matiere) return null;
+    const maintenant = new Date();
+    const soir = proposerDepuis(matiere, "diner", maintenant);
+    return { ...soir, dejeuner: dejeunerDe(proposerDepuis(matiere, "dejeuner", maintenant, soir)) };
+  }, [matiere]);
 }
 
 /** L'écran, par sa route `#/cuisine/ce-soir`. */

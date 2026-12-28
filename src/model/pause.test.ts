@@ -19,6 +19,8 @@ import {
   directAuFeu,
   horaire,
   ordre,
+  dejeunerDe,
+  proposerCeMidi,
   proposerCeSoir,
   scoreFormat,
   scoreSaison,
@@ -854,6 +856,32 @@ describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
   const savoir: Savoir = { rejeu, passe: PASSE_VIDE, cuisinesRecemment: new Set(), planchers: [] };
   const p = proposerCeSoir({ jeu, savoir, recents: new Set(), maintenant: MATIN, sortis: new Set(), repas: "dejeuner" });
 
+  const entree = { jeu, savoir, recents: new Set<string>(), maintenant: MATIN, sortis: new Set<string>() };
+
+  test("T234 — le cockpit nomme la première carte de « Repas »", () => {
+    const midi = proposerCeMidi(entree);
+    expect(dejeunerDe(midi)).toMatchObject({ plat: midi.cartes[0]!.plat, manque: 0 });
+    // Sans carte faisable, celui à qui il manque un article ; sinon rien.
+    expect(dejeunerDe({ ...midi, cartes: [], presque: [midi.cartes[1]!] }).plat).toBe(midi.cartes[1]!.plat);
+    expect(dejeunerDe({ ...midi, cartes: [], presque: [] })).toEqual({ plat: null });
+  });
+
+  test("T217 — le midi ne reprend jamais le dîner, prévu ou proposé", () => {
+    const tous = (m: ReturnType<typeof proposerCeMidi>) => [...m.cartes, ...m.presque, ...m.plus].map((c) => c.plat.id);
+    const propose = proposerCeSoir({ ...entree, repas: "diner" }).cartes[0]!.plat.id;
+    expect(tous(proposerCeMidi(entree))).not.toContain(propose);
+    const tete = p.cartes[0]!.plat.id;
+    const pose = { ...jeu, choix: [...jeu.choix] };
+    pose.choix[jeu.creneaux.findIndex((c) => c.jour === 0 && c.repas === "diner")] = tete;
+    expect(tous(proposerCeMidi({ ...entree, jeu: pose }))).not.toContain(tete);
+  });
+
+  test("T234 — un jour de courses, le midi reste au stock", () => {
+    const m = proposerCeMidi({ ...entree, joursDeCourses: ["lundi", "Lundi", jeu.jours[0]!.nom] });
+    expect(m.cartes.length).toBeGreaterThan(0);
+    for (const c of m.cartes) expect(c.manque).toEqual([]);
+  });
+
   test("le créneau visé est le déjeuner d'aujourd'hui", () => {
     expect(p.repas).toBe("dejeuner");
     expect(jeu.creneaux[p.soir]).toMatchObject({ jour: 0, repas: "dejeuner" });
@@ -874,7 +902,6 @@ describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
       expect(c.horaire.total, c.plat.titre).toBeLessThanOrEqual(35);
       expect(estLeger(c.plat), c.plat.titre).toBe(false);
     }
-    expect(p.dejeuner?.plat?.minutes ?? 0).toBeLessThanOrEqual(35);
   });
 
   test("un velouté de légumes se complète de ce qui est là ; un velouté aux lentilles, non", () => {

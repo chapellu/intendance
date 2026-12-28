@@ -44,13 +44,14 @@
 // l'annonce —, on le range là où il ne coûte pas un refus.
 
 import { complement, estLeger, platDuReste } from "./complement";
-import { dejeunerDuStock, fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
+import { fourneeAProposer, fruitsAuDelaDuGouter, fruitsMurs, partsAuFrigoDemain, midiDeDemain, type DejeunerDuStock, type Fournee, type MidiDeDemain } from "./repas";
 import { marque, SEUIL_A_MANGER } from "./axe";
 import { depannages, type Depannage, type Prise } from "./depannage";
 import { bandRepas, Depot, horlogesDu, type LigneDepot, type LotInitial } from "./depot";
 import { ceQuiEstIci, ceQuiManque, ceQueLaCarteDitIci, ceSurQuoiCompte, suffitAuStock, type Article, type Suffit } from "./ici";
 import { HEURE, heureDe } from "./heures";
-import type { Jeu } from "./jeu";
+import { joue, type Jeu } from "./jeu";
+import { nomDuType } from "./typesLisibles";
 import { deSaison, saisonDuPlat } from "./saisons";
 import { contexte } from "./journal";
 import { comptoir, type Carte, type Savoir } from "./scoring";
@@ -417,7 +418,7 @@ export interface PropositionDuSoir {
    * n'a rien laissé (« Même au boulot » d'abord, le moins d'achats). `null`
    * quand le catalogue n'en a aucun.
    */
-  dejeuner: DejeunerDuStock | null;
+  dejeuner?: DejeunerDuStock | null;
 }
 
 /** Les deux repas qu'on cuisine : le midi d'aujourd'hui, ou le dîner. */
@@ -456,6 +457,8 @@ export interface EntreeDuSoir {
    * (`sortie.vue.contenantsLibres`). Absent : toutes celles du foyer.
    */
   libres?: ReadonlyMap<string, number>;
+  /** T217 — les plats à ne pas proposer : au midi, celui du dîner du jour. */
+  ecartes?: ReadonlySet<string>;
 }
 
 /** Jours entiers de `de` à `a`, deux `AAAA-MM-JJ`. */
@@ -637,7 +640,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const soir = soirDe(jeu, repas);
   const jour0 = jeu.jours[0];
   const jourDeCourses = !!jour0 && (e.joursDeCourses ?? JOURS_DE_COURSES).includes(jour0.nom);
-  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (soir < 0 || !jour0) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null };
 
   const choix = [...jeu.choix];
   choix[soir] = null;
@@ -663,7 +666,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     (sortiCeSoir(l) && !directAuFeu(catalogue, l.type));
   const ceSoir: Jeu = { ...jeu, stock: jeu.stock.filter((l) => !bloque(l)) };
   const comp = comptoir(ceSoir, choix, soir, savoir);
-  if (!comp) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null, dejeuner: null };
+  if (!comp) return { soir, repas, jourDeCourses, cartes: [], presque: [], depannages: [], plus: [], attend: [], aSortir: [], fournee: null };
 
   // T147 — CE QUI ATTEND EST CE QUI EST LÀ : la table `stock` (cuisiné au
   // journal, ou relevé à la main), rien d'autre. `calculer(jeu, choix)` range
@@ -735,6 +738,7 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
   const central = sansLuiPasDePlat(catalogue);
   const cartes: CarteDuSoir[] = [];
   for (const p of catalogue.plats) {
+    if (e.ecartes?.has(p.id)) continue;
     const ecarts = comp.ecarts(p);
     const leve = ecarts.every((x) => x.cle === "creneau") && finitUnReste(p);
     if (ecarts.length && !leve) continue;
@@ -833,7 +837,10 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     });
   }
 
-  cartes.sort(ordre(jourDeCourses));
+  // T234 — AU MIDI, LE STOCK D'ABORD, MÊME UN JOUR DE COURSES : le dîner peut
+  // attendre le retour du marché, pas le déjeuner. Ce qui s'achète reste permis,
+  // derrière.
+  cartes.sort(ordre(jourDeCourses && !auMidi));
 
   // LA MAIN : les trois premiers que l'on peut faire ce soir. Un jour sans
   // courses, « faire ce soir » veut dire AVEC CE QUI EST LÀ, sans rien acheter
@@ -879,10 +886,6 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
         .slice(0, TAILLE);
 
   const dans = new Set([...main, ...presque].map((c) => c.plat.id));
-  // T217 — LE MIDI NE REPREND PAS LE DÎNER : le plat prévu ce soir, sinon la
-  // première carte, est écarté de la proposition du midi.
-  const platDuSoir = jeu.choix[soir] ?? main[0]?.plat.id;
-  const platsDuSoir = new Set(!auMidi && platDuSoir ? [platDuSoir] : []);
   // T145 — la fournée tourne : celle de la semaine passe après les autres.
   // T149 — la pomme du goûter avant la compote : les goûters d'ici les
   // prochaines courses, celui de cet après-midi compris, sont réservés.
@@ -892,8 +895,36 @@ export function proposerCeSoir(e: EntreeDuSoir): PropositionDuSoir {
     fruitsAuDelaDuGouter(catalogue, savoir.rejeu, gouters));
   return { soir, repas, jourDeCourses, ici, cartes: main, presque,
     depannages: main.length < TAILLE ? depannages(catalogue, ici, savoir.rejeu) : [],
-    plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee,
-    dejeuner: dejeunerDuStock(catalogue, ici, mois, platsDuSoir, recents) };
+    plus: cartes.filter((c) => !dans.has(c.plat.id)), attend, aSortir, fournee };
+}
+
+/**
+ * Le midi d'aujourd'hui — T234. UN SEUL CLASSEMENT : « Repas » montre cette
+ * proposition, le cockpit en nomme la première carte (`dejeunerDe`). Deux
+ * classements nommaient deux déjeuners le même matin.
+ *
+ * T217 — LE MIDI NE REPREND PAS LE DÎNER : le plat prévu ce soir, sinon la
+ * première carte du soir, est écarté. `leSoir` évite de la recalculer.
+ */
+export function proposerCeMidi(e: Omit<EntreeDuSoir, "repas" | "ecartes">, leSoir?: PropositionDuSoir): PropositionDuSoir {
+  const i = soirDe(e.jeu, "diner");
+  const pose = i >= 0 ? e.jeu.choix[i] : null;
+  const plat = joue(pose ?? null) ? pose! : (leSoir ?? proposerCeSoir({ ...e, repas: "diner" })).cartes[0]?.plat.id;
+  return proposerCeSoir({ ...e, repas: "dejeuner", ecartes: new Set(plat ? [plat] : []) });
+}
+
+/** Le déjeuner que « Repas » montre en premier, pour la ligne du cockpit ; à
+ *  défaut, celui à qui il ne manque qu'un article. */
+export function dejeunerDe(midi: PropositionDuSoir): DejeunerDuStock {
+  const c = midi.cartes[0] ?? midi.presque[0];
+  if (!c) return { plat: null };
+  const lot = finitUnReste(c.plat) ? (c.presse ?? c.attend) : null;
+  return {
+    plat: c.plat,
+    titre: lot && "type" in lot ? `${c.plat.titre} : ${nomDuType(lot.type)}` : c.plat.titre,
+    manque: c.manque.length,
+    chioca: /chioca/i.test(c.plat.source?.auteur ?? ""),
+  };
 }
 
 /**

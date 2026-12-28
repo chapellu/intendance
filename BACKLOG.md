@@ -7457,7 +7457,7 @@ Vu au téléphone les 27 et 28/12.
 - [x] Un reste ou un plat sans rien qui tienne au corps dit avec quoi le compléter, parmi ce qui est là
 - [x] Une quarantaine de plats faisables sans courses se cachaient sous « Voir plus », titre « Avec des courses ». Deux boutons, qui disent ce qu'ils cachent
 - [x] Cinq gâteaux sucrés se proposaient au dîner, faute de créneau
-- [ ] Le cockpit et « Repas » ne nomment pas toujours le même déjeuner : deux classements
+- [x] Le cockpit et « Repas » ne nomment pas toujours le même déjeuner : deux classements (T234)
 - [ ] Ce qui complète un reste ne se décompte pas du stock
 
 ## T233 — La liste de courses lit le stock
@@ -7471,3 +7471,9 @@ Vu au téléphone le 28/12 : la liste redemandait ce qu'il y avait déjà.
 - [x] Deux boîtes de 115 g comptaient pour 1,7 boîte de 135 g
 - [x] Un zéro venu de la ration estimée se disait sûr
 - [x] Ce que l'app n'a jamais compté est une question, à part : « J'en ai » ou « Il en faut ». La copie pour le drive le met aussi à part
+
+## T234 — Un seul déjeuner
+
+- [x] Le cockpit nomme la première carte du midi de « Repas » ; son classement à part a disparu
+- [x] Le midi de « Repas » ne reprend plus le plat du dîner (T217 ne valait que pour le cockpit)
+- [x] Au midi, ce qui se fait avec le stock passe d'abord, même un jour de courses
