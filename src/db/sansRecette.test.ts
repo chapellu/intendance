@@ -5,7 +5,7 @@ import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { lireCatalogue } from "../model/catalogue";
-import { depannages, FECULENT_G, prisesDuRepas } from "../model/depannage";
+import { depannages, FECULENT_G, FROMAGE_G, LEGUME_G, prisesDuRepas } from "../model/depannage";
 import { contexte, rejouer, type Evenement, type EvtEntree } from "../model/journal";
 import type { Catalogue } from "../model/types";
 import { annulerEvenement, dejaCuisine, lireJournal, mangerSansRecette } from "./journal";
@@ -41,6 +41,9 @@ beforeEach(async () => {
       ligne("couscous", 1, "sec"),
       ligne("ratatouille-boite", 1, "conserve"),
       ligne("sardines-boite", 1, "conserve"),
+      ligne("fromage-rape", 1, "sec", 400),
+      ligne("courgettes-surgelees", 1, "sec", 1000),
+      ligne("legumes-surgeles", 1, "sec"),
     ]) as never,
   );
 });
@@ -119,5 +122,83 @@ describe("T229 — « On mange ça »", () => {
     expect(await unites("sauce-bolognaise-bocal")).toBe(2);
     expect((await rejeu()).parIngredient.get("pates")!.grammes).toBe(500);
     expect(await dejaCuisine(base, JOUR, "diner")).toBe(false);
+  });
+
+  test("un fromage et un surgelé pesés perdent une portion, et restent entamés", async () => {
+    const r = await rejeu();
+    const parts = vide.foyer.parts;
+    const d = { denrees: [{ id: "pates", nom: "pâtes" }, { id: "courgettes-surgelees", nom: "courgettes" }, { id: "fromage-rape", nom: "fromage râpé" }] };
+    expect(prisesDuRepas(vide, d, r)).toEqual([
+      { ingredient: "pates", grammes: FECULENT_G * parts },
+      { ingredient: "courgettes-surgelees", grammes: LEGUME_G * parts },
+      { ingredient: "fromage-rape", grammes: FROMAGE_G * parts },
+    ]);
+
+    const id = (await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT))!;
+    const apres = await rejeu();
+    expect(apres.parIngredient.get("fromage-rape")!.grammes).toBe(400 - FROMAGE_G * parts);
+    expect(apres.parIngredient.get("courgettes-surgelees")!.grammes).toBe(1000 - LEGUME_G * parts);
+
+    await annulerEvenement(base, id);
+    const avant = await rejeu();
+    expect(avant.parIngredient.get("fromage-rape")!.grammes).toBe(400);
+    expect(avant.parIngredient.get("courgettes-surgelees")!.grammes).toBe(1000);
+  });
+
+  test("on ne retire jamais plus que ce qui reste", async () => {
+    const r = await rejeu();
+    const d = { denrees: [{ id: "fromage-rape", nom: "fromage râpé" }] };
+    const [p] = prisesDuRepas(vide, d, { ...r, parIngredient: new Map([["fromage-rape", { ...r.parIngredient.get("fromage-rape")!, grammes: 10 }]]) } as never);
+    expect(p).toEqual({ ingredient: "fromage-rape", grammes: 10 });
+  });
+
+  test("non pesé : le premier repas ouvre le lot, le suivant le finit, sans un gramme inventé", async () => {
+    const d = { denrees: [{ id: "legumes-surgeles", nom: "légumes surgelés" }] };
+    expect(prisesDuRepas(vide, d, await rejeu())).toEqual([{ ingredient: "legumes-surgeles", entame: true }]);
+
+    await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT);
+    const ouvert = (await rejeu()).parIngredient.get("legumes-surgeles")!;
+    expect(ouvert.unites).toBe(1);
+    expect(ouvert.grammes).toBeNull();
+
+    await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "dejeuner" }, MAINTENANT);
+    expect((await rejeu()).parIngredient.has("legumes-surgeles")).toBe(false);
+  });
+
+  test.each(["sec", "frais"] as const)(
+    "un morceau rentré sans poids (%s) ne se pèse pas au fond : il s'ouvre, puis se finit",
+    async (etat) => {
+      // Le fond dit qu'un morceau de fromage râpé fait 400 g ; le lot, lui, n'a
+      // pas été pesé. Aucune portion n'en est retirée.
+      expect(contexte(vide).contenu("fromage-rape")).not.toBeNull();
+      await base.evenements.clear();
+      await base.evenements.add(entree([{ ingredient: "fromage-rape", unites: 1, zone: null, etat, parUnite: null }]));
+      const d = { denrees: [{ id: "fromage-rape", nom: "fromage râpé" }] };
+      expect(prisesDuRepas(vide, d, await rejeu())).toEqual([{ ingredient: "fromage-rape", entame: true }]);
+
+      const id = (await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT))!;
+      const ouvert = (await rejeu()).parIngredient.get("fromage-rape")!;
+      expect(ouvert.unites).toBe(1);
+      expect(ouvert.lots.map((l) => l.etat)).toEqual(["entame"]);
+      expect(ouvert.lots[0]!.entame).toBeNull();
+
+      await annulerEvenement(base, id);
+      const rendu = (await rejeu()).parIngredient.get("fromage-rape")!;
+      expect(rendu.lots.map((l) => [l.etat, l.unites, l.entame])).toEqual([[etat, 1, null]]);
+
+      await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT);
+      await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "dejeuner" }, MAINTENANT);
+      expect((await rejeu()).parIngredient.has("fromage-rape")).toBe(false);
+    },
+  );
+
+  test("un événement d'avant, `{ ingredient }` seul, se rejoue comme avant : une unité", async () => {
+    await base.evenements.add({
+      sorte: "sansRecette", jour: JOUR, repas: "diner", parts: 2, saisi: JOUR, maj: 9,
+      prises: [{ ingredient: "fromage-rape" }, { ingredient: "sauce-bolognaise-bocal" }],
+    } as never);
+    const r = await rejeu();
+    expect(r.parIngredient.has("fromage-rape")).toBe(false);
+    expect(r.parIngredient.get("sauce-bolognaise-bocal")!.unites).toBe(1);
   });
 });
