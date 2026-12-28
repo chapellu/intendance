@@ -10,6 +10,7 @@
 import type { Base } from "./schema";
 import { cleAAcheter, lireAAcheter } from "./aAcheter";
 import { retenirAchatMaison } from "./achatsMaison";
+import { retenirAchatTicket } from "./achatsTickets";
 import { journaliserEntree, lireJournal } from "./journal";
 import { encoreAAcheter, memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
@@ -62,6 +63,8 @@ export async function rentrerUnTicket(
   /** Les articles de la liste en cours, par ingrédient. */
   liste: ReadonlyMap<string, readonly ArticleAttendu[]> = new Map(),
   aujourdhui = new Date(),
+  /** Ce que le ticket a coûté en tout (euros) et son nombre de lignes. */
+  cout?: { montant: number; lignes: number },
 ): Promise<{ rentrees: number; cochees: number }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Error(`ticket sans date : « ${jour} »`);
   const achat = new Date(`${jour}T12:00:00`);
@@ -94,6 +97,8 @@ export async function rentrerUnTicket(
         aujourdhui,
       );
     }
+    // LE TICKET SE RETIENT EN ENTIER, cuisine ou non : c'est ce qui se compare à l'enveloppe.
+    if (cout) await retenirAchatTicket(base, jour, cout.montant, cout.lignes);
     // LA LISTE SE COCHE TOUTE SEULE : l'article est acheté ET rangé. Pas de
     // seconde entrée au stock — elle vient d'être faite, avec le vrai poids.
     const maj = Date.now();

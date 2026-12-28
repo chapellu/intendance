@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test } from "vitest";
 import { ajouterALaListe, lireAAcheter } from "./aAcheter";
+import { lireAchatsTickets } from "./achatsTickets";
 import { lireAchatsMaison } from "./achatsMaison";
 import { lireJournal } from "./journal";
 import { encoreAAcheter } from "../model/aAcheter";
@@ -137,5 +138,30 @@ describe("rentrerUnTicket — la mémoire des produits de la maison", () => {
     const [achats] = await lireAchatsMaison(base);
     expect(achats?.jours).toHaveLength(18);
     expect(rythmeEnJours(achats!.jours)).toBe(30);
+  });
+});
+
+describe("l'achat du ticket", () => {
+  const ligne = { cle: "k|X|RIZ", ingredient: "riz", unites: 1, parUnite: null, prixTTC: 2 };
+  const rentrer = (montant: number, jour = "2026-10-19") =>
+    rentrerUnTicket(base, jour, [ligne], new Map(), AUJOURDHUI, { montant, lignes: 7 });
+
+  test("garde le jour, le montant payé en centimes et le nombre de lignes", async () => {
+    await rentrer(41.52);
+    expect(await lireAchatsTickets(base)).toEqual([{ jour: "2026-10-19", montant: 4152, lignes: 7 }]);
+  });
+
+  test("le même ticket rentré deux fois ne compte qu'une fois ; un autre montant ou jour, si", async () => {
+    await rentrer(41.52);
+    await rentrer(41.52);
+    expect(await lireAchatsTickets(base)).toHaveLength(1);
+    await rentrer(10, "2026-10-19");
+    await rentrer(41.52, "2026-10-18");
+    expect(await lireAchatsTickets(base)).toHaveLength(3);
+  });
+
+  test("sans achat donné, rien n'est retenu", async () => {
+    await rentrerUnTicket(base, "2026-10-19", [ligne], new Map(), AUJOURDHUI);
+    expect(await lireAchatsTickets(base)).toEqual([]);
   });
 });

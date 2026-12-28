@@ -148,6 +148,13 @@ export function aRentrer(rangees: readonly Rangee[]): LigneDuTicket[] {
     }));
 }
 
+/** Ce que le ticket a coûté : le total imprimé, sinon la somme des nets de TOUTES
+ *  les lignes — celles qui ne vont pas à la cuisine comprises. */
+export function achatDuTicket(lu: Pick<TicketLu, "totalImprime">, rangees: readonly Pick<Rangee, "net">[]): { montant: number; lignes: number } {
+  const somme = Math.round(rangees.reduce((s, r) => s + r.net, 0) * 100) / 100;
+  return { montant: lu.totalImprime ?? somme, lignes: rangees.length };
+}
+
 export const nbAuStock = (rangees: readonly Rangee[]): number =>
   rangees.filter((r) => typeof r.ingredient === "string" && !r.ignoree).length;
 

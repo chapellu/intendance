@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { DonneesBudget } from "../db/budget";
-import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesProvisions, vueDuMois, vueDuReleve } from "./budget.vue";
+import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesCourses, vueDesProvisions, vueDuMois, vueDuReleve } from "./budget.vue";
 
 const JOUR = "2026-11-07";
 const vide: DonneesBudget = { echeances: [], enveloppes: [], revenus: [], solde: null, depart: null, lieu: null, projets: [], courant: null };
@@ -91,5 +91,37 @@ describe("où dorment les provisions", () => {
 
   test("les mots parlent du livret, pas de la facture", () => {
     expect(Object.values(MOT_ETAT)).toEqual(["Prête", "Dans les temps", "À rattraper"]);
+  });
+});
+
+describe("les courses d'après les tickets", () => {
+  const alim = (montant: number) => ({ categorie: "alimentation" as const, montant });
+  const achat = (jour: string, montant: number) => ({ jour, montant, lignes: 5 });
+
+  test("sans enveloppe alimentation, rien à dire", () => {
+    expect(vueDesCourses([{ categorie: "transport", montant: 5_000 }], [achat(JOUR, 1_000)], JOUR)).toBeNull();
+  });
+
+  test("la somme du mois, le plafond, le nombre de tickets, et le mot « au moins »", () => {
+    const v = vueDesCourses([alim(60_000)], [achat("2026-11-02", 10_000), achat("2026-11-05", 11_200), achat("2026-10-30", 9_999)], JOUR)!;
+    expect(v.depense).toBe(21_200);
+    expect(v.texte).toContain("212 € sur 600 € ce mois-ci, d’après 2 tickets");
+    expect(v.texte).toContain("au moins");
+  });
+
+  test("un seul ticket s'accorde au singulier", () => {
+    expect(vueDesCourses([alim(60_000)], [achat(JOUR, 5_000)], JOUR)!.texte).toContain("1 ticket —");
+  });
+
+  test("plusieurs enveloppes alimentation : un seul texte, face au total des plafonds", () => {
+    const v = vueDesCourses([alim(40_000), alim(20_000)], [achat(JOUR, 5_000)], JOUR)!;
+    expect(v.texte).toContain("50 € sur 600 €");
+  });
+
+  test("pas de ticket ce mois-ci : jamais « 0 € »", () => {
+    const v = vueDesCourses([alim(60_000)], [achat("2026-10-30", 5_000)], JOUR)!;
+    expect(v.depense).toBeNull();
+    expect(v.texte).toBe("Aucun ticket n’est encore rentré ce mois-ci.");
+    expect(v.texte).not.toContain("0 €");
   });
 });
