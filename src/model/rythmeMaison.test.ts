@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { phraseDeLaProposition, proposees, rythmeEnJours, type AchatsDuProduit } from "./rythmeMaison";
+import { ajouteJours, dureeDite, joursDeReport, phraseDeLaProposition, proposees, rythmeEnJours, type AchatsDuProduit } from "./rythmeMaison";
 
 const lessive = (jours: string[]): AchatsDuProduit => ({ ingredient: "lessive", nom: "Lessive", jours });
 
@@ -40,6 +40,33 @@ describe("proposees", () => {
   test("le plus en retard d'abord", () => {
     const pq = { ingredient: "pq", nom: "Papier", jours: ["2026-11-01", "2026-11-11"] };
     expect(proposees([lessive(jours), pq], new Set(), "2026-12-27").map((p) => p.ingredient)).toEqual(["pq", "lessive"]);
+  });
+});
+
+describe("report « Il en reste »", () => {
+  const jours = ["2026-09-01", "2026-10-13"]; // rythme 42, dernier 2026-10-13
+  const report = { ingredient: "lessive", jusquau: "2026-12-15", dernier: "2026-10-13" };
+  test("durée : la moitié du rythme, sept jours au moins", () => {
+    expect(joursDeReport(42)).toBe(21);
+    expect(joursDeReport(9)).toBe(7);
+    expect(joursDeReport(15)).toBe(8);
+    expect(ajouteJours("2026-12-27", 7)).toBe("2027-01-03");
+    expect(dureeDite(21)).toBe("3 semaines");
+    expect(dureeDite(7)).toBe("7 jours");
+  });
+  test("report en cours : le produit se tait", () => {
+    expect(proposees([lessive(jours)], new Set(), "2026-12-14", [report])).toEqual([]);
+  });
+  test("report échu : le produit revient s'il est dû", () => {
+    expect(proposees([lessive(jours)], new Set(), "2026-12-15", [report])).toHaveLength(1);
+  });
+  test("achat plus récent que le report : le report est caduc", () => {
+    // nouveau dernier achat le 12-01, rythme (42+49)/2 → 46 : dû dès le 01-16
+    const achats = lessive([...jours, "2026-12-01"]);
+    expect(proposees([achats], new Set(), "2027-01-20", [{ ...report, jusquau: "2027-02-01" }])).toHaveLength(1);
+  });
+  test("le report d'un autre produit n'y change rien", () => {
+    expect(proposees([lessive(jours)], new Set(), "2026-12-14", [{ ...report, ingredient: "pq" }])).toHaveLength(1);
   });
 });
 
