@@ -14,13 +14,15 @@ import type { Cuisson } from "../db/journal";
 import { cleDuCreneau, indexDuCreneau } from "../db/semaine";
 import { cleCreneau, jourISO, type LotStock } from "../db/schema";
 import type { ArticleResolu } from "../db/boite";
-import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
+import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type DenreeDite, type Proposition, type Repas } from "../model/boite";
 import { facteurAffiche, type Calcul } from "../model/calcul";
+import { prisesDuRepas } from "../model/depannage";
 import { ceQuiEstIci, estLa, suffitAuStock } from "../model/ici";
 import { estUneRation, faitUnRepas, joue, lotVise, SAUTE, type Jeu } from "../model/jeu";
 import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type PriseSansRecette, type Rejeu } from "../model/journal";
-import { correctionDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Correction, type Denree } from "../model/mesure";
+import { correctionDe, doseDite, lecturesDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Correction, type Denree, type Dose } from "../model/mesure";
 import { finitUnReste, platQuiPrend, type CarteDuSoir } from "../model/pause";
+import { sansAccents } from "../model/plancherGardeManger";
 import { estUneFournee, lotsEnBoites, platDuSoir, RESTE_DE_LA_VEILLE, titrePose } from "../model/repas";
 import { nomCourt } from "../model/remplacants";
 import type { Catalogue, Plat } from "../model/types";
@@ -28,7 +30,7 @@ import { nomDuType } from "../model/typesLisibles";
 import { fmt } from "../ui/format";
 import { nomLisible } from "../ui/noms";
 import { quantiteDuLot, quantiteDuReste, rangementDesReponses, restesDeLaSortie, vueDeLaSortie, type LotSortie, type Reste } from "./sortie.vue";
-import { accorder, correspond, enPaquets, lots, motDuPaquet, motsDe, nomEtSorte, parPorte, sortesDe, type Porte } from "./stock.vue";
+import { accorder, contenuDit, correspond, enPaquets, ingredientsConnus, lots, motDuPaquet, motsDe, nomEtSorte, parPorte, sortesDe, type Porte } from "./stock.vue";
 
 /* ═══════════════════════════════════════════════════ ce que Claude lit */
 
@@ -492,38 +494,102 @@ export function denreesDuPlatDit(stock: readonly DenreeDuStock[], plat: string):
   return stock.filter((d) => mots.some((m) => correspond(d.cherche, m)));
 }
 
+/** « thon en boîte », « épinards surgelés » : le nom qu'on dit à table, sans ce qui le garde. */
+const sansGarde = (nom: string): string =>
+  nomCourt(nom).replace(/ (en (boîte|bocal|conserve)|(surgel|congel)[ée]e?s?)$/i, "");
+
+/** Une denrée dite, retrouvée au stock. Sans `dose`, la prise d'office. */
+export interface DenreeTrouvee extends DenreeDuStock {
+  dose?: Dose;
+}
+
+export interface DenreesDites {
+  /** Une seule denrée du stock porte ce nom : cochée. */
+  trouvees: DenreeTrouvee[];
+  /** Le mot en désigne plusieurs, ou de loin (« haricots ») : proposées, jamais cochées. */
+  aPreciser: { dit: string; denrees: DenreeTrouvee[] }[];
+  /** Pas au stock : dites sur la carte, jamais décomptées. */
+  absentes: string[];
+}
+
 /**
- * Les denrées que le foyer a nommées (`avec`), rapprochées du stock comme les remplacements :
- * id (alias compris), nom, nom court, nom lisible, ou une sorte (« pâtes spaghetti »).
- * Ce qui n'est pas au stock est rendu à part : dit sur la carte, jamais décompté.
+ * Les denrées que le foyer a nommées (`avec`), rapprochées du stock, avec la
+ * quantité dite.
+ *
+ * LE NOM ENTIER, OU RIEN DE COCHÉ. Id (alias compris), nom, ou une sorte
+ * (« pâtes spaghetti »), avec ou sans ce qui le garde : « thon » est le thon en
+ * boîte. « Riz cuit » ou « reste de riz » ne sont pas le paquet de riz.
  */
 export function denreesDites(
   catalogue: Catalogue,
   stock: readonly DenreeDuStock[],
-  avec: readonly string[],
-): { trouvees: DenreeDuStock[]; absentes: string[] } {
+  avec: readonly DenreeDite[],
+  rejeu: Rejeu,
+): DenreesDites {
   const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
   const est = (dit: string, d: DenreeDuStock): boolean =>
-    alias(dit) === d.id || d.cherche.some((c) => memeNom(dit, c) || memeNom(dit, nomCourt(c))) || memeNom(dit, nomLisible(catalogue, d.id));
-  const trouvees = new Map<string, DenreeDuStock>();
+    alias(dit) === d.id || d.cherche.some((c) => memeNom(dit, c) || memeNom(dit, c.replace(d.nom, sansGarde(d.nom))));
+  // De loin : la recherche du stock (« spaghetti », « haricots »). Mais un mot qui
+  // est lui-même une denrée n'appelle que ses formes : « jambon » le jambon cru,
+  // « poulet » ses filets ; jamais « pomme » les pommes de terre, ni « lait » le
+  // lait de coco.
+  let connues: ReadonlySet<string> | null = null;
+  const deLoin = (dit: string): DenreeDuStock[] => {
+    const mots = motsDe(dit);
+    if (!mots.length) return [];
+    connues ??= new Set(ingredientsConnus(catalogue).map((c) => motsDe(c.nom).join(" ")));
+    if (!connues.has(mots.join(" "))) return stock.filter((d) => correspond(d.cherche, dit));
+    return stock.filter((d) => {
+      const nom = sansAccents(d.nom).replace(/^(filet|pave)s de /, "");
+      return mots.every((m, i) => motsDe(nom)[i] === m) && !/ (de|d|du|des|a|au|aux) /.test(nom);
+    });
+  };
+  const avecDose = (d: DenreeDuStock, { quantite, unite }: DenreeDite): DenreeTrouvee => {
+    if (!quantite) return d;
+    const lots = [...rejeu.parIngredient.values()].filter((e) => alias(e.ingredient) === d.id).flatMap((e) => e.lots);
+    const { ingredient: _, ...office } = prisesDuRepas(catalogue, { denrees: [d] }, rejeu)[0]!;
+    const dose = doseDite(denreeDe(catalogue, d.id), lots, quantite, unite, Object.keys(office).length > 0);
+    return dose ? { ...d, dose } : d;
+  };
+
+  const trouvees = new Map<string, { d: DenreeDuStock; dit: DenreeDite }>();
+  const aPreciser: DenreesDites["aPreciser"] = [];
   const absentes: string[] = [];
-  for (const dit of avec) {
-    const d = stock.find((x) => est(dit, x));
-    if (d) trouvees.set(d.id, d);
-    else absentes.push(dit);
+  for (const a of avec) {
+    const lues = lecturesDe(a).map((dit) => ({ dit, exactes: stock.filter((d) => est(dit.nom, d)) }));
+    const lue = lues.find((l) => l.exactes.length);
+    if (lue?.exactes.length === 1) {
+      const d = lue.exactes[0]!;
+      const deja = trouvees.get(d.id)?.dit;
+      // « Une boîte de thon au naturel, une à l'huile » : deux boîtes de la même denrée.
+      const ensemble = deja?.quantite && lue.dit.quantite && memeNom(deja.unite ?? "", lue.dit.unite ?? "");
+      if (ensemble) trouvees.set(d.id, { d, dit: { ...deja, quantite: deja.quantite! + lue.dit.quantite! } });
+      else if (!deja?.quantite) trouvees.set(d.id, { d, dit: lue.dit });
+      continue;
+    }
+    const choix = lue ? { dit: lue.dit, denrees: lue.exactes } : lues.map(({ dit }) => ({ dit, denrees: deLoin(dit.nom) })).find((l) => l.denrees.length);
+    if (choix) aPreciser.push({ dit: lues[0]!.dit.nom, denrees: choix.denrees.map((d) => avecDose(d, choix.dit)) });
+    else absentes.push(lues[0]!.dit.nom);
   }
-  return { trouvees: [...trouvees.values()], absentes };
+  return { trouvees: [...trouvees.values()].map(({ d, dit }) => avecDose(d, dit)), aPreciser, absentes };
 }
 
 /** Ce que la frappe trouve au stock. */
 export const chercherAuStock = (stock: readonly DenreeDuStock[], q: string): DenreeDuStock[] =>
   motsDe(q).length ? stock.filter((d) => correspond(d.cherche, q)) : [];
 
+/** « œufs × 2 », « riz · 200 g » : la quantité retenue ; le nom seul, sans elle. */
+export const nomEtDose = (nom: string, dose?: Dose): string => {
+  const n = dose?.pieces ?? dose?.unites;
+  if (n != null) return `${nom} × ${fmt(n)}`;
+  return dose?.grammes != null ? `${nom} · ${contenuDit({ amount: Math.round(dose.grammes), unit: dose.ml ? "ml" : "g" })}` : nom;
+};
+
 /** « 1 pâtes, 1 pesto » : ce qui est sorti, d'après les prises écrites. */
 export function phraseDesPrises(prises: readonly PriseSansRecette[], nom: (id: string) => string): string {
   if (!prises.length) return "rien du stock";
   return prises
-    .map((x) => (x.grammes != null ? `${Math.round(x.grammes)} g de ${nom(x.ingredient)}` : x.tout ? `tout ${nom(x.ingredient)}` : x.entame ? `${nom(x.ingredient)} entamé` : `1 ${nom(x.ingredient)}`))
+    .map((x) => (x.pieces != null || x.unites != null || x.ml ? nomEtDose(nom(x.ingredient), x) : x.grammes != null ? `${Math.round(x.grammes)} g de ${nom(x.ingredient)}` : x.tout ? `tout ${nom(x.ingredient)}` : x.entame ? `${nom(x.ingredient)} entamé` : `1 ${nom(x.ingredient)}`))
     .join(", ");
 }
 

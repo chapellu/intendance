@@ -17,6 +17,9 @@ export interface ArticlePropose {
   ingredient?: string;
 }
 
+/** Une denrée d'un repas sans recette : la quantité à part, si elle a été dite. */
+export type DenreeDite = Omit<ArticlePropose, "ingredient">;
+
 /** La ref d'un plat prêt, comme `lire_le_stock` la donne. */
 export const refDuLot = (id: number | string): string => `lot-${id}`;
 
@@ -48,7 +51,7 @@ export type ContenuPropose =
       jour: string;
       remplacements?: { de: string; par: string }[];
       /** Hors catalogue : les denrées que le foyer a nommées. Exclusif avec `recette`. */
-      avec?: string[];
+      avec?: DenreeDite[];
       reste?: RestePropose;
       note?: string;
     }
@@ -183,8 +186,14 @@ export function lireProposition(v: unknown): Proposition | null {
             .filter((r): r is { de: string; par: string } => !!r)
             .slice(0, 20)
         : undefined;
+      // De simples noms, ou la quantité à part : le serveur et l'app ne se
+      // mettent pas à jour au même instant.
       const avec = Array.isArray(p["avec"])
-        ? p["avec"].map((x) => txt(x, 120)).filter((x): x is string => !!x).slice(0, 20)
+        ? p["avec"]
+            .map((x) => lireArticle(typeof x === "string" ? { nom: x } : x))
+            .filter((x) => !!x)
+            .map(({ ingredient: _, ...x }): DenreeDite => x)
+            .slice(0, 20)
         : undefined;
       return {
         ...tete,

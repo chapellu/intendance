@@ -10,7 +10,8 @@
 // que rien ne pèse ne deviennent pas trois paquets : la carte le montre, et le
 // foyer corrige à la main.
 
-import type { LigneEntree } from "./journal";
+import type { DenreeDite } from "./boite";
+import type { LigneEntree, LotPlacard, PriseSansRecette } from "./journal";
 import { sansAccents } from "./plancherGardeManger";
 import type { Quantite } from "./types";
 import { POIDS_PIECE } from "./unites";
@@ -160,4 +161,112 @@ export function correctionDe(d: Denree, m: Mesure | null): Correction | null {
     return { sorte: "reste", reste: { amount: m.n * poids, unit: "g" } };
   if (d.contenu || poids != null) return { sorte: "reste", reste: { amount: m.n, unit: "pièce" } };
   return Number.isInteger(m.n) && m.n <= UNITES_MAX ? { sorte: "unites", n: m.n } : null;
+}
+
+/* ──────────────────────────────────────────── ce qu'un repas en a pris */
+
+/** Une prise comptée par le foyer : des paquets, des pièces, ou un poids. */
+export type Dose = Pick<PriseSansRecette, "unites" | "pieces" | "grammes" | "ml">;
+
+/**
+ * « Deux œufs », « une boîte de thon », « 200 g de riz » : ce qui sort de CES
+ * lots-là, jamais plus que ce qu'ils portent. `null` : la quantité ne se
+ * convertit pas dans l'unité du stock — on ne devine pas, l'appelant garde la
+ * prise d'office.
+ *
+ * `auPoids` : la prise d'office est une portion, pas un paquet. Un nombre sans
+ * unité (« un riz ») n'y vaut pas un paquet d'un kilo.
+ */
+export function doseDite(d: Denree, lots: readonly LotPlacard[], quantite: number, unite: string | undefined, auPoids: boolean): Dose | null {
+  if (!lots.length) return null;
+  const u = unite ? sansPluriel(unite) : "";
+  const nu = !u || PIECES.has(u) || u === sansPluriel(d.nom);
+  const unParUn = lots.every((l) => l.parUnite && estPiece(l.parUnite.unit));
+  // Ce qui est compté à la pièce sur l'étagère se compte à la pièce : deux avocats.
+  const m: Mesure | null = nu && unParUn ? { sorte: "pieces", n: quantite } : mesurerCeQuiEstDit(d, quantite, unite);
+  if (!m) return null;
+  const contenu = (l: LotPlacard): number => (l.entame ?? 0) + l.unites * (l.parUnite?.amount ?? 0);
+  const total = lots.reduce((n, l) => n + contenu(l), 0);
+  const poids = poidsDUn(d);
+
+  if (unParUn) {
+    // « Une boîte d'œufs » en fait six ; « une botte » de poireaux, on ne sait pas.
+    const parPaquet = d.contenu && estPiece(d.contenu.unit) ? d.contenu.amount : null;
+    const n =
+      enUnParUn(d, m) ??
+      (m.sorte === "pieces"
+        ? m.n
+        : m.sorte === "paquets"
+          ? parPaquet && m.n * parPaquet
+          : poids && m.quantite.unit === "g"
+            ? Math.max(1, Math.round(m.quantite.amount / poids))
+            : null);
+    // Comme une recette : on ne casse pas la moitié d'un œuf.
+    return n ? { pieces: Math.min(Math.ceil(n - 1e-9), total) } : null;
+  }
+  if (m.sorte === "paquets") {
+    // Un morceau, un filet d'huile, une portion : une part du paquet, pas le paquet.
+    if (u === "morceau" || u === "filet" || (u === "portion" && d.mot !== "portion") || (nu && auPoids)) return null;
+    return { unites: Math.min(m.n, lots.reduce((n, l) => n + l.unites + (l.entame != null ? 1 : 0), 0)) };
+  }
+  const q = m.sorte === "poids" ? m.quantite : poids ? { amount: m.n * poids, unit: "g" } : null;
+  if (!q || !lots.every((l) => l.parUnite?.unit === q.unit)) return null;
+  return { grammes: Math.min(q.amount, total), ...(q.unit === "ml" ? { ml: true as const } : {}) };
+}
+
+/* ────────────────────────────────────── une quantité restée dans le nom */
+
+const NOMBRES = new Map(
+  ["un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze"].map((m, i) => [m, i + 1]),
+).set("une", 1);
+
+const lireNombre = (mot: string | undefined): number | undefined =>
+  mot && /^\d+([.,]\d+)?$/.test(mot) ? Number(mot.replace(",", ".")) : NOMBRES.get(mot?.toLowerCase() ?? "");
+
+const estUneUnite = (mot: string | undefined): mot is string => {
+  const u = mot ? sansPluriel(mot) : "";
+  return MASSES.has(u) || PAQUETS.has(u) || PIECES.has(u) || u === "douzaine" || u === "tranche";
+};
+
+/** « deux boîtes de thon » → 2, « boîtes », « de thon ». */
+function lireLaTete(texte: string): { n?: number; unite?: string; suite: string[] } {
+  const suite = texte.trim().replace(/^(\d+(?:[.,]\d+)?)(?=[a-z])/i, "$1 ").replace(/\b(demie?)-/i, "$1 ").split(/\s+/);
+  let n = lireNombre(suite[0]);
+  if (n !== undefined) suite.shift();
+  if (/^demie?$/i.test(suite[0] ?? "")) {
+    n = (n ?? 1) / 2;
+    suite.shift();
+  }
+  const unite = estUneUnite(suite[0]) ? suite.shift() : undefined;
+  return { ...(n ? { n } : {}), ...(unite ? { unite } : {}), suite };
+}
+
+/**
+ * Les façons de lire une denrée dite, de la plus littérale à la plus défaite :
+ * « deux filets de poulet », puis deux « filets de poulet », puis deux filets de
+ * « poulet ». L'appelant garde la première qui nomme une denrée du stock.
+ *
+ * Le modèle doit mettre la quantité à part (`quantite`, `unite`) ; il l'écrit
+ * parfois dans le nom : « deux œufs », « œufs (3) », « thon (1 boîte) ». Rien
+ * d'autre ne s'enlève d'un nom : « riz (reste) » reste entier.
+ */
+export function lecturesDe(a: DenreeDite): DenreeDite[] {
+  // « Un reste de riz » n'est pas du riz, même quand le reste est dans l'unité.
+  if (a.unite && /^(reste|cuit)/.test(sansAccents(a.unite))) return [{ nom: `${a.unite} de ${a.nom}` }];
+  const lire = (nom: string, n: number | undefined, unite: string | undefined): DenreeDite => {
+    const [q, u] = n && unite ? [n, unite] : [a.quantite ?? n, a.unite ?? unite];
+    return { nom, ...(q ? { quantite: q } : {}), ...(u ? { unite: u } : {}) };
+  };
+  const lectures = [a];
+  const fin = /^(.*\S)\s*(?:\((?:[x×]\s*)?([^()]+)\)|\s[x×]\s*(\d.*))$/i.exec(a.nom);
+  if (fin) {
+    const t = lireLaTete(fin[2] ?? fin[3]!);
+    if (!t.suite.length && (t.n || t.unite)) lectures.push(lire(fin[1]!, t.n, t.unite));
+  }
+  const t = lireLaTete(a.nom);
+  const nom = t.suite.join(" ");
+  // « Filets de poulet » est peut-être son nom ; « g de riz », jamais.
+  if (nom && t.n && !(t.unite && MASSES.has(sansPluriel(t.unite)))) lectures.push(lire([t.unite, nom].filter(Boolean).join(" "), t.n, undefined));
+  if (nom && t.unite) lectures.push(lire(nom, t.n, t.unite));
+  return lectures;
 }

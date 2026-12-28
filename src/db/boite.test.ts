@@ -79,6 +79,19 @@ describe("lire ce que la boîte rend", () => {
     expect(c).toEqual({ id: "p1", creeeLe: 1_000, par: "Claude", type: "cuisson", plat: "omelette", jour: "2026-12-21", parts: 3 });
   });
 
+  test("les denrées dites : de simples noms, ou la quantité à part", () => {
+    const avec = (l: unknown) => (lireProposition(brute({ type: "cuisson", plat: "riz", jour: "2026-12-21", avec: l })) as { avec?: unknown } | null)?.avec;
+    expect(avec(["riz", "deux œufs"])).toEqual([{ nom: "riz" }, { nom: "deux œufs" }]);
+    expect(avec([{ nom: "riz" }, { nom: "œufs", quantite: 2 }, { nom: "thon", quantite: 1, unite: "boîte", ingredient: "x" }])).toEqual([
+      { nom: "riz" },
+      { nom: "œufs", quantite: 2 },
+      { nom: "thon", quantite: 1, unite: "boîte" },
+    ]);
+    expect(avec(["riz", { nom: "œufs", quantite: -2 }, { quantite: 2 }, 3, null, ""])).toEqual([{ nom: "riz" }, { nom: "œufs" }]);
+    expect(avec(Array.from({ length: 30 }, () => "riz"))).toHaveLength(20);
+    expect(avec("riz")).toBeUndefined();
+  });
+
   test("le stock, le menu, les restes finis — T228", () => {
     expect(lireProposition(brute({ type: "stock", constats: [{ nom: "œufs", quantite: 3, ingredient: "oeufs" }] }))).toMatchObject({
       constats: [{ nom: "œufs", quantite: 3, ingredient: "oeufs" }],

@@ -35,6 +35,7 @@ import {
   denreesDuStock,
   lignesDArticles,
   lotsFinis,
+  nomEtDose,
   phraseDesRestes,
   planDeCuisson,
   planDuMenu,
@@ -326,16 +327,21 @@ function Cuisson({ p, plan, c, g }: { p: De<"cuisson">; plan: PlanDeCuisson; c: 
 /**
  * Un plat qui n'est pas une recette de l'app : on touche ce qui a servi, et le
  * repas se note comme « On mange ça » — il occupe son créneau et décompte le
- * stock. Ce que le foyer a nommé (`avec`) arrive coché, à décocher d'un doigt ; sinon les
- * mots du plat proposent des denrées, sans les cocher.
+ * stock. Ce que le foyer a nommé (`avec`) arrive coché, avec la quantité dite, à
+ * décocher d'un doigt ; sinon les mots du plat proposent des denrées, sans les cocher.
  */
 function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g: Geste; maintenant: Date }) {
   const { catalogue } = c.jeu;
   const quand = repasHorsCatalogue(p, { catalogue, evts: c.evts, maintenant });
   const stock = denreesDuStock(catalogue, c.evts, c.rejeu, c.aujourdhui);
   // Ce que le foyer a nommé arrive coché ; sans `avec`, les mots du plat proposent seulement.
-  const dites = denreesDites(catalogue, stock, p.avec ?? []);
-  const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set(dites.trouvees.map((d) => d.id)));
+  const dites = denreesDites(catalogue, stock, p.avec ?? [], c.rejeu);
+  const aPreciser = dites.aPreciser.flatMap((x) => x.denrees);
+  const doses = new Map([...aPreciser, ...dites.trouvees].map((d) => [d.id, d.dose]));
+  // LE DOIGT SEUL SE RETIENT. Des œufs notés au stock par la carte d'à côté
+  // arrivent après celle-ci : nommés, ils se cochent aussi.
+  const [touchees, setTouchees] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const choisie = (id: string): boolean => touchees.get(id) ?? dites.trouvees.some((d) => d.id === id);
   const [q, setQ] = useState("");
   if (quand.deja)
     return (
@@ -344,26 +350,22 @@ function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g
         <Gestes p={p} g={g} />
       </>
     );
-  const proposees = p.avec?.length ? dites.trouvees : denreesDuPlatDit(stock, p.plat);
+  const proposees = p.avec?.length ? [...dites.trouvees, ...aPreciser] : denreesDuPlatDit(stock, p.plat);
   const trouvees = chercherAuStock(stock, q);
   const vues = new Map<string, DenreeDuStock>();
-  for (const d of [...proposees, ...stock.filter((d) => choisies.has(d.id)), ...trouvees]) vues.set(d.id, d);
-  const bascule = (id: string) =>
-    setChoisies((avant) => {
-      const apres = new Set(avant);
-      if (!apres.delete(id)) apres.add(id);
-      return apres;
-    });
-  const prises = stock.filter((d) => choisies.has(d.id));
+  const prises = stock.filter((d) => choisie(d.id));
+  for (const d of [...proposees, ...prises, ...trouvees]) vues.set(d.id, d);
+  const bascule = (id: string) => setTouchees(new Map(touchees).set(id, !choisie(id)));
   return (
     <>
       <Note>Qu’est-ce qui a servi ?</Note>
+      {dites.aPreciser.length ? <Note>À préciser d’un doigt : {dites.aPreciser.map((x) => x.dit).join(", ")}.</Note> : null}
       {dites.absentes.length ? <Note>Pas au stock : {dites.absentes.join(", ")}.</Note> : null}
       {vues.size ? (
         <Rangee>
           {[...vues.values()].map((d) => (
-            <Puce key={d.id} allumee={choisies.has(d.id)} onClick={() => bascule(d.id)}>
-              {d.nom}
+            <Puce key={d.id} allumee={choisie(d.id)} onClick={() => bascule(d.id)}>
+              {nomEtDose(d.nom, doses.get(d.id))}
             </Puce>
           ))}
         </Rangee>
@@ -371,7 +373,7 @@ function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g
       <Recherche nom="Chercher au stock" invite="Chercher une denrée du stock" valeur={q} onChange={setQ} />
       <Note>
         {prises.length
-          ? `${pluriel(quand.parts, "part")} ${REPAS_DIT[quand.repas]} : ${prises.map((d) => d.nom).join(", ")} sortent du stock.`
+          ? `${pluriel(quand.parts, "part")} ${REPAS_DIT[quand.repas]} : ${prises.map((d) => nomEtDose(d.nom, doses.get(d.id))).join(", ")} sortent du stock.`
           : "Rien ne sortira du stock : le repas occupe son créneau, sans rien débiter."}
       </Note>
       <Gestes
@@ -379,7 +381,11 @@ function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g
         g={g}
         nom="Noter le repas"
         faire={async () => {
-          const r = await accepterSansRecette(p.id, catalogue, { denrees: prises.map((d) => ({ id: d.id, nom: d.nom })) }, quand);
+          const denrees = prises.map(({ id, nom }) => {
+            const dite = doses.get(id);
+            return { id, nom, ...(dite ? { dite } : {}) };
+          });
+          const r = await accepterSansRecette(p.id, catalogue, { denrees }, quand);
           if (!r) return false;
           c.annonce?.({
             texte: `Noté : ${p.plat} — ${phraseDesPrises(r.prises, (id) => nomLisible(catalogue, id))}`,

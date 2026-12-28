@@ -537,8 +537,78 @@
         "repas": "diner",
         "jour": 0,
         "avec": [
-          "riz",
-          "oeuf"
+          {
+            "nom": "riz",
+            "quantite": null
+          },
+          {
+            "nom": "oeuf",
+            "quantite": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "cuisson-libre-unites",
+      "phrase": "Ce midi on a mangé 300 grammes de pâtes avec deux boîtes de sardines",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": null,
+        "repas": "dejeuner",
+        "jour": 0,
+        "avec": [
+          {
+            "nom": "pates",
+            "quantite": 300,
+            "unite": "g"
+          },
+          {
+            "nom": "sardine",
+            "quantite": 2,
+            "unite": "boite"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cuisson-libre-reste",
+      "phrase": "Ce soir on a mangé un reste de riz avec trois œufs",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": null,
+        "repas": "diner",
+        "jour": 0,
+        "avec": [
+          {
+            "nom": "reste"
+          },
+          {
+            "nom": "oeuf",
+            "quantite": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "cuisson-libre-sans-compte",
+      "phrase": "Hier soir on a mangé du riz avec des œufs",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": null,
+        "repas": "diner",
+        "jour": -1,
+        "avec": [
+          {
+            "nom": "riz",
+            "quantite": null
+          },
+          {
+            "nom": "oeuf",
+            "quantite": null
+          }
         ]
       }
     },

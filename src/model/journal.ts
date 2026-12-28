@@ -283,13 +283,19 @@ export interface EvtDevenir extends Commun {
 }
 
 /**
- * Ce qu'un repas sans recette a pris à une denrée — T229. Sans `grammes` ni
- * `tout`, UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
+ * Ce qu'un repas sans recette a pris à une denrée — T229. Sans rien d'autre,
+ * UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
  */
 export interface PriseSansRecette {
   ingredient: string;
-  /** Un féculent pesé : la portion du foyer, en grammes. */
+  /** Un féculent pesé : la portion du foyer, en grammes ; ou le poids dit. */
   grammes?: number;
+  /** `grammes` compte des millilitres (une brique de crème). */
+  ml?: true;
+  /** « Deux boîtes de thon » : plus d'une unité, quand le foyer l'a dit. */
+  unites?: number;
+  /** « Deux œufs » : des pièces, pas des boîtes de six. */
+  pieces?: number;
   /** Un compte non chiffré : le lot part en entier. */
   tout?: true;
   /** Un fromage ou un surgelé non pesé : le lot s'ouvre, le repas suivant le finit. */
@@ -1421,8 +1427,9 @@ export function rejouer(
         }
         if (p.tout) lots.delete(id);
         else if (p.grammes != null) retirer(l, id, p.grammes);
+        else if (p.pieces != null) retirer(l, id, p.pieces, PIECE);
         else if (p.entame) entamerSansPoids(l, id);
-        else ajusterUnites(l, id, unitesDe(id) - 1, null);
+        else ajusterUnites(l, id, Math.max(0, unitesDe(id) - (p.unites ?? 1)), null);
         suiviDe(id).depuisVu += 1;
         if (l.length === 0) lots.delete(id);
       }

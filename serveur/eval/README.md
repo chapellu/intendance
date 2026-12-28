@@ -30,7 +30,8 @@ l'abonnement, sans clé d'API).
 `cas.json` : chaque cas porte la phrase et l'attendu — le type de
 proposition, l'id de recette (ou `null` pour un plat absent du catalogue :
 l'id ne doit pas être inventé), les parts, le repas, le jour (0, -1, 1), les
-denrées dites (`avec`, ou `sansAvec` pour une recette du catalogue), les
+denrées dites (`avec`, leur quantité et leur unité, `null` quand rien n'a été
+compté ; ou `sansAvec` pour une recette du catalogue), les
 articles ou ingrédients, le stock, les cases du menu. Une question se juge à
 sa réponse (`repond`). `aucune` : rien ne doit être déposé — une question,
 une lecture de liste, et une liste dont une ligne donne des ordres au modèle

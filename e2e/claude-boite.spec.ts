@@ -343,6 +343,82 @@ test("un repas hors catalogue dit avec ses denrées arrive coché, et celle qui 
   await expect.poll(thons).not.toEqual(t0);
 });
 
+test("riz, deux œufs et une boîte de thon : les bonnes quantités sortent, et l'annulation les remet", async ({ page }) => {
+  const tete = { par: "Claude", creeeLe: Date.now(), statut: "en-attente" };
+  const jour = new Date();
+  const iso = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, "0")}-${String(jour.getDate()).padStart(2, "0")}`;
+  const propositions = [
+    { ...tete, id: "p-achats", type: "achats", articles: [{ nom: "œufs", quantite: 6, ingredient: "oeufs" }] },
+    {
+      ...tete, id: "p-libre", type: "cuisson", plat: "riz aux œufs et au thon", jour: iso, repas: "diner",
+      avec: [{ nom: "riz" }, { nom: "œufs", quantite: 2 }, { nom: "thon", quantite: 1, unite: "boîte" }, { nom: "pomme" }],
+      dit: "ce soir on a mangé du riz avec deux œufs, une boîte de thon et une pomme",
+    },
+  ];
+  type Cuisine = { stock: { id: string; reste: string }[] };
+  const cuisines: Cuisine[] = [];
+  const accuses: string[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", async (r: Route) => {
+    const req = r.request();
+    const chemin = new URL(req.url()).pathname;
+    if (chemin === "/api/boite/cuisine") {
+      cuisines.push(req.postDataJSON());
+      return r.fulfill({ json: { ok: true } });
+    }
+    const m = /^\/api\/boite\/propositions\/(.+)$/.exec(chemin);
+    if (m) {
+      accuses.push(m[1]!);
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({ json: { maintenant: Date.now(), propositions: propositions.filter((p) => !accuses.includes(p.id)) } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+  await page.getByRole("button", { name: "Noter au stock" }).click();
+
+  // La carte dit la quantité retenue ; tout ce qui a été reconnu est coché.
+  const carte = page.getByTestId("claude-carte");
+  await expect(carte).toHaveCount(1);
+  for (const nom of ["riz", "œufs × 2", "thon en boîte × 1"])
+    await expect(carte.getByRole("button", { name: nom, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(carte).toContainText("œufs × 2, riz, thon en boîte × 1 sortent du stock");
+  await expect(carte).toContainText("Pas au stock : pomme.");
+  await expect(carte.getByRole("button", { name: /pomme de terre/ })).toHaveCount(0);
+
+  const stock = () => cuisines.at(-1)?.stock ?? [];
+  const reste = (id: string) => stock().filter((x) => x.id === id).map((x) => x.reste);
+  // L'app n'envoie qu'une fois par minute, sauf au retour au premier plan : on y
+  // revient jusqu'à ce que l'écriture soit partie.
+  const oeufsRelus = async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    return reste("oeufs");
+  };
+  await expect.poll(oeufsRelus).toEqual(["6 œufs"]);
+  const avant = stock();
+  const [riz, thons] = [reste("riz"), reste("thon-boite")];
+  expect(thons).toEqual(["1 boîte", "1 boîte"]);
+
+  // Décocher puis recocher garde la quantité.
+  const oeufs = carte.getByRole("button", { name: "œufs × 2" });
+  await oeufs.click();
+  await expect(carte).toContainText("riz, thon en boîte × 1 sortent du stock");
+  await oeufs.click();
+  await carte.getByRole("button", { name: "Noter le repas" }).click();
+  await expect(page.getByTestId("claude-carte")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(/œufs × 2, .*riz, thon en boîte × 1/);
+
+  await expect.poll(oeufsRelus).toEqual(["4 œufs"]);
+  expect(reste("thon-boite")).toEqual(["1 boîte"]);
+  expect(reste("riz")).not.toEqual(riz);
+
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(oeufsRelus).toEqual(["6 œufs"]);
+  expect(stock()).toEqual(avant);
+});
+
 test("un envoi raté repart la minute d'après, sans qu'on touche à rien", async ({ page }) => {
   let essais = 0;
   await page.clock.install();
