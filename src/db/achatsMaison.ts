@@ -20,6 +20,9 @@ const estAchats = (v: unknown): v is AchatsDuProduit => {
  * Retenir l'achat d'un produit, au jour du ticket. Le même jour deux fois ne
  * compte qu'une. TOUS LES JOURS SONT GARDÉS : le rythme est la médiane de tous
  * les écarts successifs, et dix caractères par achat ne pèsent rien.
+ *
+ * Rend `true` quand le jour est NOUVEAU : c'est ce qu'il faut savoir pour le
+ * retirer sans toucher à celui qu'un ticket avait déjà posé.
  */
 export async function retenirAchatMaison(
   base: Base,
@@ -27,11 +30,24 @@ export async function retenirAchatMaison(
   nom: string,
   jour: string,
   maintenant = Date.now(),
-): Promise<void> {
+): Promise<boolean> {
   const cle = `${PREFIXE}${ingredient}`;
   const avant = (await base.reglages.get(cle))?.valeur;
-  const jours = [...new Set([...(estAchats(avant) ? avant.jours : []), jour])].sort();
+  const connus = estAchats(avant) ? avant.jours : [];
+  const jours = [...new Set([...connus, jour])].sort();
   await base.reglages.put({ cle, valeur: { ingredient, nom, jours } satisfies AchatsDuProduit, maj: maintenant });
+  return !connus.includes(jour);
+}
+
+/** Le retour en arrière d'un achat retenu : ce jour-là seulement. Plus aucun
+ *  jour, plus de clé — comme avant le premier achat. */
+export async function oublierAchatMaison(base: Base, ingredient: string, jour: string): Promise<void> {
+  const cle = `${PREFIXE}${ingredient}`;
+  const avant = (await base.reglages.get(cle))?.valeur;
+  if (!estAchats(avant)) return;
+  const jours = avant.jours.filter((j) => j !== jour);
+  if (jours.length) await base.reglages.put({ cle, valeur: { ...avant, jours }, maj: Date.now() });
+  else await base.reglages.delete(cle);
 }
 
 export async function lireAchatsMaison(base: Base): Promise<AchatsDuProduit[]> {
