@@ -22,6 +22,7 @@ import {
   type LotsNommes,
 } from "../model/repas";
 import { bandRepas } from "../model/depot";
+import { heureDe } from "../model/heures";
 import { joue, SAUTE } from "../model/jeu";
 import type { EvtCuisine } from "../model/journal";
 import type { Catalogue, Plat } from "../model/types";
@@ -142,15 +143,27 @@ async function lotsNommes(base: Base, depuis: string): Promise<LotsNommes> {
 /** En deçà, le midi est couvert : un quart de part, c'est une tartine. */
 const PARTS_MIN = 0.25;
 
-/** La ration du midi sans reste, telle que le journal la garde. */
-export const rationDuMidi = (ration: Plat, jour: string, parts: number, maj: number): EvtCuisine => ({
+/** L'heure du déjeuner, ce jour-là. */
+const aMidi = (jour: string): number => {
+  const [a, m, j] = jour.split("-").map(Number) as [number, number, number];
+  return new Date(a, m - 1, j, 0, heureDe("dejeuner")).getTime();
+};
+
+/**
+ * La ration du midi sans reste, telle que le journal la garde.
+ *
+ * T236 — À L'HEURE DU DÉJEUNER, PAS À CELLE OÙ L'APP S'OUVRE. Le rejeu range les
+ * gestes d'un jour par `maj` : datée de l'ouverture, l'omelette de midi mangeait
+ * les œufs rentrés, ou comptés, entre le repas et l'ouverture.
+ */
+export const rationDuMidi = (ration: Plat, jour: string, parts: number): EvtCuisine => ({
   sorte: "cuisine",
   repas: "dejeuner",
   plat: ration.id,
   parts,
   jour,
   saisi: jour,
-  maj,
+  maj: aMidi(jour),
   routine: true,
 });
 
@@ -167,11 +180,11 @@ const veille = (iso: string): string =>
  * maison. Le reste de la veille, lui, est un midi prévu (`prevus`) : s'il ne
  * couvrait pas tout, l'omelette complète.
  */
-async function ajouterLaRation(base: Base, ration: Plat, j: string, parts: number, maj: number): Promise<boolean> {
+async function ajouterLaRation(base: Base, ration: Plat, j: string, parts: number): Promise<boolean> {
   if (parts < PARTS_MIN) return false;
   const pose = (await base.creneaux.get(cleCreneau(j, "dejeuner")))?.plat ?? null;
   if (pose === SAUTE || (joue(pose) && pose !== RESTE_DE_LA_VEILLE)) return false;
-  await base.evenements.add(rationDuMidi(ration, j, parts, maj) as never);
+  await base.evenements.add(rationDuMidi(ration, j, parts) as never);
   return true;
 }
 
@@ -280,7 +293,7 @@ export async function consommerLesRoutines(base: Base, catalogue: Catalogue, auj
         // Un midi dehors n'est pas dans `sansReste` : il est parmi les `cuits`.
         // « Remettre », plus tard, le recompte en entier (`remettreLeMidi`).
         for (const [j, parts] of sansReste)
-          if (j >= msr.depuis && !occupes.has(j) && (await ajouterLaRation(base, ration, j, parts, majM))) {
+          if (j >= msr.depuis && !occupes.has(j) && (await ajouterLaRation(base, ration, j, parts))) {
             n += 1;
             rationsEcrites.push(j);
           }
@@ -427,7 +440,7 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
         maj,
       );
       const reste = sansReste.get(jour);
-      if (ration && msr && jour >= msr.depuis && reste != null && (await ajouterLaRation(base, ration, jour, reste, maj)))
+      if (ration && msr && jour >= msr.depuis && reste != null && (await ajouterLaRation(base, ration, jour, reste)))
         await retenirEnPlus(base, jour, await prendreLePain(base, catalogue, jour, maj), maj);
       return;
     }
@@ -438,7 +451,7 @@ export async function remettreLeMidi(base: Base, catalogue: Catalogue, jour: str
       .equals(jour)
       .filter((e) => e.sorte === "cuisine" && e.plat === ration.id)
       .count();
-    if (!deja) await base.evenements.add(rationDuMidi(ration, jour, parts, Date.now()) as never);
+    if (!deja) await base.evenements.add(rationDuMidi(ration, jour, parts) as never);
   });
 }
 
