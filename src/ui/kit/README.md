@@ -21,7 +21,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Choix` | Une réponse parmi quelques-unes, toutes à vue. |
 | `Puce` | Une réponse qui s'allume, parmi des suggestions qui changent (le ticket). |
 | `Compteur` | − n + : un petit nombre entier. |
-| `Champ` | Une ligne à saisir ; `secret` pour une clé, `decimal` pour un montant (`invalide` le signale), `date` pour un jour, `mois` pour un mois AAAA-MM (`min`, `max` en bornes), `lignes` pour une saisie sur plusieurs lignes (une liste collée), `suggestions` pour proposer des textes à un texte libre. |
+| `Champ` | Une ligne à saisir ; `secret` pour une clé, `decimal` pour un montant (`invalide` le signale), `date` pour un jour, `mois` pour un mois AAAA-MM (`min`, `max` en bornes), `lignes` pour une saisie sur plusieurs lignes (une liste collée), `suggestions` pour proposer des textes à un texte libre, `court` pour quelques chiffres (une quantité), étroit mais toujours 44 px de haut. |
 | `Liste` | Un choix parmi beaucoup, derrière un seul champ (le sélecteur du téléphone). |
 | `Segments` | Deux à quatre façons de voir la même chose. |
 | `TexteACopier` | Un texte à emporter, quand la copie a été refusée. |

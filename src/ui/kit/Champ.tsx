@@ -15,6 +15,8 @@ export function Champ({
   lignes,
   suggestions,
   invalide = false,
+  court = false,
+  repere,
   onChange,
 }: {
   nom: string;
@@ -36,6 +38,10 @@ export function Champ({
   suggestions?: readonly string[];
   /** Ce qui est saisi n'est pas lisible : le champ le dit, sans bloquer la frappe. */
   invalide?: boolean;
+  /** Quelques chiffres (une quantité) : le champ est étroit, et garde ses 44 px de haut. */
+  court?: boolean;
+  /** Le repère des parcours de bout en bout (`data-testid`). */
+  repere?: string;
   onChange: (v: string) => void;
 }) {
   const idListe = useId();
@@ -56,7 +62,7 @@ export function Champ({
   return (
     <>
       <input
-        className="k-champ"
+        className={court ? "k-champ k-champ-court" : "k-champ"}
         type={secret ? "password" : date ? "date" : mois ? "month" : "text"}
         inputMode={decimal ? "decimal" : undefined}
         max={max}
@@ -65,6 +71,7 @@ export function Champ({
         aria-invalid={invalide || undefined}
         autoComplete="off"
         aria-label={nom}
+        data-testid={repere}
         placeholder={invite}
         value={valeur}
         onChange={(e) => onChange(e.target.value)}

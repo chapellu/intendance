@@ -163,3 +163,23 @@ test("un ticket dit la sorte des pâtes et compte les yaourts en pots", async ({
   await expect(rangee("SPAGHETTI")).toContainText("reconnu");
   await expect(rangee("SPAGHETTI").getByRole("button", { name: "Sorte : spaghetti" })).toBeVisible();
 });
+
+test("au téléphone, chaque champ de la revue se touche sur 44 px, sans sortir de l'écran", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await scanner(page, [...CORPS, `${avantHier()} 16:28`]);
+  const poireau = page.getByTestId("ticket-rangee").filter({ hasText: "POIREAU VRAC" });
+  const champs = [
+    poireau.getByLabel("Unités"),
+    poireau.getByLabel("Poids par unité"),
+    poireau.getByLabel("Autre ingrédient"),
+  ];
+  for (const c of champs) {
+    const b = (await c.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(43.5);
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(390);
+  }
+  // Le champ étroit garde de quoi lire le poids pesé.
+  await expect(poireau.getByLabel("Poids par unité")).toHaveValue("932");
+});
