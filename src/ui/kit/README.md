@@ -20,10 +20,15 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Choix` | Une réponse parmi quelques-unes, toutes à vue. |
 | `Puce` | Une réponse qui s'allume, parmi des suggestions qui changent (le ticket). |
 | `Compteur` | − n + : un petit nombre entier. |
-| `Champ` | Une ligne à saisir ; `secret` pour une clé. |
+| `Champ` | Une ligne à saisir ; `secret` pour une clé, `decimal` pour un montant (`invalide` le signale), `date` pour un jour. |
+| `Liste` | Un choix parmi beaucoup, derrière un seul champ (le sélecteur du téléphone). |
 | `Segments` | Deux à quatre façons de voir la même chose. |
 | `TexteACopier` | Un texte à emporter, quand la copie a été refusée. |
 | `Recherche` | Une liste qui s'amincit à la frappe. |
+| `Ligne` | Une ligne de liste : nom, précision, montant à droite ; touchable avec `onClick`. |
+| `Zone` | Un bloc entier qui se touche (une carte, un chiffre) : il se dessine dedans, la zone fait 44 px au moins. |
+| `Barre` | Une proportion découpée en parts (obligatoire, essentiel, plaisir, épargne), décorative. |
+| `Jauge` | Un remplissage en pourcentage avec un repère, décoratif. |
 | `Titre` | Le titre de l'écran. Un seul de niveau 1. |
 | `Section` | Un bloc nommé, avec au plus un geste au bout du titre. |
 | `Note` | Une phrase d'accompagnement. |

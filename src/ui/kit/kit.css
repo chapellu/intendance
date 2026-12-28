@@ -38,6 +38,13 @@
 .k-partage { display: flex; gap: var(--space-2); }
 .k-partage > * { flex: 1; min-width: 0; }
 
+.k-ligne { min-height: 44px; }
+.k-zone {
+  display: block; width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0;
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.k-liste { width: 100%; flex: none; }
+
 .k-pied { padding: var(--space-2) var(--space-4) var(--space-4); }
 
 .k-champ {

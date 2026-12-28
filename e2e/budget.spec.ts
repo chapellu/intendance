@@ -218,3 +218,36 @@ test("un projet détaillé en postes : une liste collée, un prêt déduit, la c
   await carte.click();
   await expect(page).toHaveURL(/#\/budget\/epargne\/[\w-]+$/);
 });
+
+test("sur 375 px, chaque zone du budget se touche du pouce et rien ne déborde", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/#/budget");
+  await attendreLApp(page);
+  await page.getByRole("button", { name: "+ Revenu" }).click();
+  await page.getByPlaceholder(/Salaire/).fill("Revenu A");
+  await page.getByPlaceholder("0").fill("3000");
+  await enregistrer(page);
+  await page.getByRole("link", { name: "Provisions" }).click();
+  await page.getByRole("button", { name: "+ Échéance" }).click();
+  await page.getByPlaceholder(/Eau, taxe/).fill("Provision annuelle");
+  await page.getByPlaceholder("0").fill("1200");
+  await page.locator("input[type=date]").fill("2027-10-15");
+  await enregistrer(page);
+
+  const verifie = async () => {
+    const trop = await page.evaluate(() => {
+      const touches = [...document.querySelectorAll<HTMLElement>(".co-corps button, .co-corps a, .co-corps select, .co-corps input")];
+      return {
+        petits: touches.filter((e) => e.getBoundingClientRect().height < 43.5 && e.getBoundingClientRect().height > 0).map((e) => e.textContent?.trim().slice(0, 30)),
+        deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    expect(trop.petits).toEqual([]);
+    expect(trop.deborde).toBe(false);
+  };
+  await verifie();
+  await page.getByRole("link", { name: "Enveloppes" }).click();
+  await verifie();
+  await page.getByRole("link", { name: "Le mois" }).click();
+  await verifie();
+});
