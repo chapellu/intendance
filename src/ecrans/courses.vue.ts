@@ -46,6 +46,11 @@ export interface Article {
    * ou fait la ligne à elle seule.
    */
   aLaMain: LigneAAcheter | null;
+  /**
+   * T233 — le fond la demande et l'app n'en sait rien : ni lot, ni œil récent.
+   * Ce n'est pas un manque, c'est une question ; la liste la range à part.
+   */
+  aVerifier?: boolean;
   /** T225 — toutes, quand la semaine porte la ligne et que plusieurs sortes
    *  sont voulues : elle les annonce, sans en faire d'autres lignes. */
   mains?: readonly LigneAAcheter[];
@@ -131,6 +136,8 @@ export function vueDesCourses(
   depuis = 0,
   /** T215 — les lignes voulues à la main, déjà filtrées (`aLaMainVisibles`). */
   aLaMain: readonly LigneAAcheter[] = [],
+  /** T233 — ce que la semaine demande et que le stock couvre (`Calcul.couverts`). */
+  dejaCouverts: ReadonlyMap<string, LignePanier> = new Map(),
 ): VueCourses {
   const parIngredient = new Map(planchers.map((p) => [p.ingredient, p]));
   const dejaDemandes = new Set([...panier.values()].map((l) => l.id));
@@ -222,6 +229,13 @@ export function vueDesCourses(
     });
   }
 
+  // T233 — CE QU'ON VIENT DE RANGER RESTE SOUS « DÉJÀ RANGÉS ». Rangé, l'article
+  // est au stock, donc la semaine ne le demande plus : sans cette reprise il
+  // s'effacerait sous le doigt, et un rangement trop vite fait n'aurait plus
+  // d'endroit où se défaire.
+  for (const [cle, l] of dejaCouverts)
+    if (!complet.has(cle) && etats.get(cle)?.rentre) complet.set(cle, { ...l, ...pieces(l.id) });
+
   const vus = new Set<string>();
   const annotesMain = new Set<string>();
   const annotes = new Set<string>();
@@ -250,7 +264,7 @@ export function vueDesCourses(
       const sien = ligne.n > 0 || !ligne.variete || couverts.has(ligne.id);
       const p = annotes.has(ligne.id) || !sien ? null : (parIngredient.get(ligne.id) ?? null);
       if (p) annotes.add(ligne.id);
-      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m, ...(mains.length > 1 ? { mains } : {}) };
+      return { cle, ligne, coche: e?.coche ?? false, rentre: e?.rentre ?? false, plancher: p, aLaMain: m, ...(p && ligne.n === 0 && !m && aRegarder(p) ? { aVerifier: true } : {}), ...(mains.length > 1 ? { mains } : {}) };
     }),
   }));
 
@@ -285,11 +299,18 @@ const court = (iso: string): string => {
   return m ? `${m[2]}/${m[1]}` : iso;
 };
 
+/** T233 — l'app n'a aucun lot, et personne n'a regardé. Le frais de la semaine
+ *  n'en est pas : passé sa vie, il est mangé, la question ne se pose guère. */
+const aRegarder = (p: LignePlancher): boolean => p.confiance !== "sur" && p.a <= 0 && !p.hebdo;
+
 /**
- * T193 — « il en reste 1, vous en voulez 3 » disait des unités d'achat sans les
- * nommer (le reste ouvert de T184) : une pomme ou un kilo ? Avec l'unité du
- * fond, la phrase compte comme la quantité de la ligne : « il en reste 1 kg,
- * vous en voulez 3 kg ».
+ * T193 — le reste se compte comme la quantité de la ligne : « il en reste 1 kg ».
+ *
+ * T233 — LE REPÈRE EST CELUI DE L'ACHAT. « Il en reste 0, vous en voulez 24 » à
+ * côté de « 36 pots » montrait le seuil qui déclenche et cachait celui qu'on
+ * vise. « Il en reste 4 pots sur 36 » et « 32 pots » se lisent ensemble. Et un
+ * reste estimé se dit avec son chiffre : « acheté le 27/12, à vérifier » taisait
+ * les trois paquets que l'app comptait.
  */
 export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string, pieces?: PiecesDAchat): string {
   const bouts: string[] = [];
@@ -297,20 +318,15 @@ export function phraseDuPlancher(p: LignePlancher, plats: number, achat?: string
   if (p.usage === "apero") bouts.push("pour l’apéro");
   else if (p.hebdo) bouts.push("pour la semaine");
   else if (p.fond) bouts.push("à toujours avoir");
-  const a = String(p.a).replace(".", ",");
-  if (p.confiance !== "sur")
-    bouts.push(
-      p.rentreLe
-        ? `acheté le ${court(p.rentreLe)}, à vérifier`
-        : p.vuLe
-          ? `vu le ${court(p.vuLe)}, à vérifier`
-          : "à vérifier",
-    );
-  else {
-    const dire = (n: number): string => pieces?.aLaPiece ? enPieces(n, pieces) : (achat ? enUnitesDAchat(n, achat) : String(n).replace(".", ","));
-    if (!p.sansPlancher) bouts.push(`il en reste ${achat ? dire(p.a) : a}, vous en voulez ${dire(p.niveau)}`);
-    else if (p.a > 0) bouts.push(`il en reste ${achat ? dire(p.a) : a}`);
-  }
+  const dire = (n: number): string => (pieces?.aLaPiece ? enPieces(n, pieces) : achat ? enUnitesDAchat(n, achat) : fmt(n));
+  if (p.a > 0) {
+    const cible = p.sansPlancher ? null : (p.cible ?? p.niveau);
+    // Le vrac garde son unité (« 500 g sur 1,5 kg »), le reste ne la répète pas.
+    const sur = cible === null ? "" : ` sur ${/en vrac/.test(achat ?? "") ? dire(cible) : fmt(pieces?.aLaPiece ? cible * pieces.parAchat : cible)}`;
+    bouts.push(`il en reste ${p.confiance === "sur" ? "" : "environ "}${dire(p.a)}${sur}`);
+  } else if (p.confiance === "sur") bouts.push("il n’y en a plus");
+  else if (p.rentreLe) bouts.push(`sans doute fini, acheté le ${court(p.rentreLe)}`);
+  else bouts.push(p.vuLe ? `vu le ${court(p.vuLe)}` : "jamais compté");
   return bouts.join(" · ");
 }
 
@@ -423,13 +439,18 @@ export function aVerifierParRaison(
 export const aAcheterEncore = (vue: VueCourses): { article: Article; rayon: string }[] =>
   vue.rayons.flatMap((r) => r.articles.filter((a) => !a.rentre && !a.coche).map((article) => ({ article, rayon: r.nom })));
 
-/** Le texte « Copier pour Carrefour » d'une liste d'articles. */
-export const texteDeLaListe = (articles: readonly Article[], refs: References | null, jour: string): string =>
-  texteCarrefour(
-    panierCarrefour(
-      articles.map((a) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) })),
-      refs,
-    ),
+/**
+ * Le texte « Copier pour Carrefour » d'une liste d'articles.
+ *
+ * T233 — CE QU'ON N'A PAS REGARDÉ NE SE COMMANDE PAS : ces articles partent dans
+ * une partie à eux, que l'assistant doit demander avant de mettre au panier.
+ */
+export const texteDeLaListe = (articles: readonly Article[], refs: References | null, jour: string): string => {
+  const dit = (a: Article) => ({ ligne: a.ligne, besoin: quantiteDeLArticle(a.ligne) });
+  return texteCarrefour(
+    panierCarrefour(articles.filter((a) => !a.aVerifier).map(dit), refs),
     jour,
     refs,
+    articles.filter((a) => a.aVerifier).map(dit),
   );
+};

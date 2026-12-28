@@ -54,7 +54,7 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
     if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes) return null;
     const depuis = new Date().setHours(0, 0, 0, 0);
     const visibles = aLaMainVisibles(aLaMain, ouvertes, etats, depuis, catalogue.rayons.aliases);
-    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles);
+    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles, calc.couverts);
   }, [catalogue, calc, etats, sous, aLaMain, ouvertes]);
   if (!vue || !aLaMain || !ouvertes) return null;
   return { vue, aLaMain, ouvertes };

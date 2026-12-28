@@ -396,7 +396,10 @@ describe("T137 — un article du fond à garde courte se finit par son âge", ()
     // T198 : quatre boîtes rentrées, deux quiches en prennent une.
     expect(l).toMatchObject({ a: 3, rentreLe: jourAvant(6) });
     expect(phraseDuPlancher(l!, 0)).not.toContain("jamais vu");
-    expect(phraseDuPlancher(l!, 0)).toContain(`acheté le ${jourAvant(6).slice(8, 10)}/${jourAvant(6).slice(5, 7)}`);
+    // T233 — tant qu'il en reste au compte, c'est le compte qui se dit…
+    expect(phraseDuPlancher(l!, 0)).toContain("il en reste environ 3");
+    // … et la date, une fois à zéro.
+    expect(phraseDuPlancher({ ...l!, a: 0 }, 0)).toContain(`acheté le ${jourAvant(6).slice(8, 10)}/${jourAvant(6).slice(5, 7)}`);
   });
 });
 
