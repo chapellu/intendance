@@ -39,6 +39,8 @@
 .k-partage > * { flex: 1; min-width: 0; }
 
 .k-ligne { min-height: 44px; }
+.k-fichier { position: relative; overflow: hidden; }
+.k-fichier.occupe { opacity: .7; }
 .k-zone {
   display: block; width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0;
   background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
