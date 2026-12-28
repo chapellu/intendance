@@ -22,9 +22,9 @@ const STOCK = [
   "ail", "pomme-de-terre",
 ];
 
-async function poserLeStock(page: Page, bocaux = 1, stock: readonly string[] = STOCK, fromage = false): Promise<void> {
+async function poserLeStock(page: Page, bocaux = 1, stock: readonly string[] = STOCK, fromage = false, pesees: Record<string, number> = {}): Promise<void> {
   await page.evaluate(
-    async ({ jour, stock, bocaux, fromage }) => {
+    async ({ jour, stock, bocaux, fromage, pesees }) => {
       const db = await new Promise<IDBDatabase>((ok, ko) => {
         const r = indexedDB.open("intendance");
         r.onsuccess = () => ok(r.result);
@@ -40,13 +40,13 @@ async function poserLeStock(page: Page, bocaux = 1, stock: readonly string[] = S
         sorte: "entree", jour, saisi: jour, maj: 2,
         lignes: stock.map((ingredient) => ({
           ingredient, unites: ingredient === "sauce-bolognaise-bocal" ? bocaux : 1,
-          parUnite: fromage && ingredient === "fromage-rape" ? { amount: 400, unit: "g" } : null, zone: null, etat: "sec",
+          parUnite: fromage && ingredient === "fromage-rape" ? { amount: 400, unit: "g" } : pesees[ingredient] ? { amount: pesees[ingredient], unit: "g" } : null, zone: null, etat: "sec",
         })),
       });
       await new Promise((ok) => (tx.oncomplete = ok));
       db.close();
     },
-    { jour: DIMANCHE, stock: [...stock], bocaux, fromage },
+    { jour: DIMANCHE, stock: [...stock], bocaux, fromage, pesees },
   );
   await page.reload();
   await attendreLApp(page);
@@ -167,4 +167,42 @@ test("« On mange ça » : un fromage rentré sans poids s'ouvre, sans gramme in
   const bloc = page.locator(".st-ligne", { hasText: "fromage râpé" });
   await expect(bloc).toHaveCount(1);
   await expect(bloc).not.toContainText(/\d+ g/);
+});
+
+// « ON MANGE ÇA » NE VIDE PAS LE SAC DE POMMES DE TERRE NI LE SACHET DE COLIN.
+// Un sac de 2 kg et un sachet de 1 kg : le repas en retire une portion pour la
+// table, et les deux restent au stock, entamés.
+test("« On mange ça » : le sac de pommes de terre et le sachet de colin restent au stock, entamés", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${DIMANCHE}T15:00:00`));
+  await page.goto("/#/cuisine/ce-soir");
+  await attendreLApp(page);
+  await poserLeStock(page, 1, ["pomme-de-terre", "haricots-verts-surgeles", "colin-surgele"], false, {
+    "pomme-de-terre": 2000, "colin-surgele": 1000,
+  });
+
+  const idee = page.locator(".co-soir.sans-recette", { hasText: "pommes de terre" });
+  await expect(idee.first()).toContainText("colin", { timeout: 30_000 });
+  await idee.first().getByRole("button", { name: "On mange ça" }).click();
+  await expect(page.getByText("Le dîner de ce soir est fait.")).toBeVisible();
+
+  await page.goto("/#/cuisine/stock");
+  await attendreLApp(page);
+  // Chaque denrée est rangée ailleurs : on fait le tour des rangements, comme un doigt.
+  const ligneDe = async (nom: string): Promise<string> => {
+    for (const zone of [...ZONES, "Frigo", "Congélateur"]) {
+      const panneau = await ouvrirRangement(page, zone);
+      const ligne = panneau.locator(".st-ligne", { hasText: nom });
+      if (await ligne.count()) return (await ligne.first().innerText()).replace(/\s+/g, " ");
+    }
+    return "";
+  };
+  // 2 kg − une portion pour la table, 1 kg − une portion : entamés, moins lourds.
+  expect(await ligneDe("pomme de terre")).toMatch(/1,8 kg/);
+  expect(await ligneDe("colin")).toMatch(/7\d\d g|0,8 kg|750 g/);
+  await page.screenshot({ path: "/tmp/on-mange-ca-pdt.png", fullPage: true });
+
+  await page.goto("/#/cuisine/courses");
+  await attendreLApp(page);
+  await expect(page.getByText("pommes de terre")).toHaveCount(0);
+  await expect(page.getByText("colin")).toHaveCount(0);
 });
