@@ -518,7 +518,14 @@ const fruitHebdo = (
  *
  * La liste les met APRÈS les planchers : `[...sousLeurPlancher(…), ...ceci]`.
  */
-export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: number): LignePlancher[] {
+export function fruitsDeLaSemaine(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+  mois: number,
+  /** T230 — « en prendre moins », comme pour `sousLeurPlancher` : la ligne vise
+   *  le minimum du fond, jamais moins. */
+  moins: ReadonlySet<string> = new Set(),
+): LignePlancher[] {
   const aliases = catalogue.rayons.aliases;
   const par = usages(catalogue);
   const ctx = contexte(catalogue);
@@ -536,7 +543,7 @@ export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: numb
       nom: nomDeLaDenree(id),
       niveau: d.minimum,
       a: auDixieme(a),
-      manque: aRacheter(a, d.minimum, Math.max(d.minimum, d.jusqua ?? 0)),
+      manque: aRacheter(a, d.minimum, moins.has(id) ? d.minimum : Math.max(d.minimum, d.jusqua ?? 0)),
       hebdo: true,
       sansPlancher: true,
       confiance: e?.confiance ?? "inconnu",
@@ -547,4 +554,24 @@ export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: numb
     });
   }
   return lignes;
+}
+
+/**
+ * Tout ce que le fond met sur la liste : les planchers, puis le fruit de la
+ * semaine. Un fruit qui a déjà un plancher validé ne fait pas deux lignes (T145).
+ *
+ * UNE SEULE FONCTION, ET LE RÉGLAGE « EN PRENDRE MOINS » Y EST OBLIGATOIRE :
+ * composée dans l'écran, la liste le donnait aux planchers et l'oubliait pour
+ * les fruits — le bouton du cockpit répondait « Noté », et rien ne changeait.
+ */
+export function fondARacheter(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+  planchers: readonly PlancherDenree[],
+  moins: ReadonlySet<string>,
+  mois: number,
+): LignePlancher[] {
+  const lignes = sousLeurPlancher(catalogue, rejeu, planchers, moins);
+  const fruits = fruitsDeLaSemaine(catalogue, rejeu, mois, moins);
+  return [...lignes, ...fruits.filter((f) => !lignes.some((p) => p.ingredient === f.ingredient))];
 }

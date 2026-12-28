@@ -7,7 +7,7 @@ import { lireCatalogue } from "./catalogue";
 import type { Evenement } from "./journal";
 import { contexte, rejouer } from "./journal";
 import { aProposerMoins, reponsesDe } from "./moinsRacheter";
-import { sousLeurPlancher } from "./plancherGardeManger";
+import { fondARacheter, sousLeurPlancher } from "./plancherGardeManger";
 import type { Catalogue } from "./types";
 
 const catalogue: Catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")));
@@ -87,5 +87,53 @@ describe("la cible du rachat", () => {
 
   test("le réglage d'une denrée ne touche pas les autres", () => {
     expect(manque(new Set(["pommes"]))).toBe(d.jusqua);
+  });
+});
+
+// UN BOUTON SANS EFFET EST LE DÉFAUT. Toutes les denrées de la semaine, d'un
+// coup : celle que le catalogue ajoutera demain est tenue par la même règle.
+describe("la proposition et la liste disent la même chose", () => {
+  const JOUR = "2026-10-20";
+  const commun = { jour: JOUR, saisi: JOUR };
+  /** Des placards relevés vides, puis `unites` de la denrée rentrées le jour même. */
+  const avec = (ingredient: string, unites: number) =>
+    rejouer(
+      catalogue,
+      [
+        ...catalogue.gardeManger.zones.map((z): Evenement => ({ sorte: "observation", portee: "zone", zone: z.id, ...commun, constats: [], maj: 1 })),
+        ...(unites ? [{ sorte: "entree", ...commun, maj: 2, lignes: [{ ingredient, unites, parUnite: null, zone: null, etat: "frais" }] } as Evenement] : []),
+      ],
+      contexte(catalogue),
+      JOUR,
+    );
+  const hebdo = catalogue.fond.denrees.filter((x) => x.hebdo);
+  const mois = Array.from({ length: 12 }, (_, i) => i + 1);
+  const ligne = (x: (typeof hebdo)[number], unites: number, m: number, moins: string[]) =>
+    fondARacheter(
+      catalogue,
+      avec(x.ingredient, unites),
+      x.ingredient === DENREE ? [{ ingredient: DENREE, niveau: x.minimum }] : [],
+      new Set(moins),
+      m,
+    ).find((l) => l.ingredient === x.ingredient);
+  const manque = (...a: Parameters<typeof ligne>) => ligne(...a)?.manque;
+
+  test.each(hebdo.map((x) => [x.ingredient, x] as const))("%s : proposée si, et seulement si, la ligne baisse", (id, x) => {
+    const enSaison = mois.filter((m) => manque(x, 0, m, []) !== undefined);
+    expect(enSaison).not.toEqual([]);
+    const baisse = enSaison.every((m) => manque(x, 0, m, [id])! < manque(x, 0, m, [])!);
+    expect(propose([reponse("jete", 1, id), reponse("jete", 2, id)])).toEqual(baisse ? [id] : []);
+  });
+
+  test("jamais sous le minimum, quel que soit ce qui reste", () => {
+    for (const x of hebdo)
+      for (let reste = 0; reste < x.minimum; reste++)
+        for (const m of mois) {
+          const l = ligne(x, reste, m, [x.ingredient]);
+          if (!l) continue; // hors saison
+          expect(l.a).toBe(reste);
+          expect(reste + l.manque, `${x.ingredient}, il en reste ${reste}`).toBeGreaterThanOrEqual(x.minimum);
+          expect(l.manque).toBeLessThanOrEqual(manque(x, reste, m, [])!);
+        }
   });
 });

@@ -10,7 +10,7 @@ import { useAAcheter, useCourses, useJournal, useMoins, usePlacard, usePlanchers
 import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
-import { fruitsDeLaSemaine, sousLeurPlancher } from "../model/plancherGardeManger";
+import { fondARacheter } from "../model/plancherGardeManger";
 import { aLaMainVisibles, vueDesCourses, type VueCourses } from "./courses.vue";
 
 export interface ListeVivante {
@@ -20,12 +20,6 @@ export interface ListeVivante {
   /** Celles qui restent à acheter. */
   ouvertes: LigneAAcheter[];
 }
-
-/** T145 — un fruit qui a déjà un plancher validé ne fait pas deux lignes. */
-const avecLesFruits = <L extends { ingredient: string }>(planchers: L[], fruits: L[]): L[] => [
-  ...planchers,
-  ...fruits.filter((f) => !planchers.some((p) => p.ingredient === f.ingredient)),
-];
 
 /**
  * `null` tant qu'une seule source n'a pas répondu.
@@ -52,10 +46,7 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   const sous = useMemo(
     () =>
       catalogue && placard && planchers && moins
-        ? avecLesFruits(
-            sousLeurPlancher(catalogue, placard, planchers, moins.actifs),
-            fruitsDeLaSemaine(catalogue, placard, new Date().getMonth() + 1),
-          )
+        ? fondARacheter(catalogue, placard, planchers, moins.actifs, new Date().getMonth() + 1)
         : null,
     [catalogue, placard, planchers, moins],
   );
