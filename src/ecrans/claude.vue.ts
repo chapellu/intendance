@@ -16,9 +16,9 @@ import { cleCreneau, jourISO, type LotStock } from "../db/schema";
 import type { ArticleResolu } from "../db/boite";
 import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
 import { facteurAffiche, type Calcul } from "../model/calcul";
-import { ceQuiEstIci, suffitAuStock } from "../model/ici";
+import { ceQuiEstIci, estLa, suffitAuStock } from "../model/ici";
 import { estUneRation, faitUnRepas, joue, lotVise, SAUTE, type Jeu } from "../model/jeu";
-import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type Rejeu } from "../model/journal";
+import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type PriseSansRecette, type Rejeu } from "../model/journal";
 import { correctionDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Correction, type Denree } from "../model/mesure";
 import { finitUnReste, platQuiPrend, type CarteDuSoir } from "../model/pause";
 import { estUneFournee, lotsEnBoites, platDuSoir, RESTE_DE_LA_VEILLE, titrePose } from "../model/repas";
@@ -28,7 +28,7 @@ import { nomDuType } from "../model/typesLisibles";
 import { fmt } from "../ui/format";
 import { nomLisible } from "../ui/noms";
 import { quantiteDuLot, quantiteDuReste, rangementDesReponses, restesDeLaSortie, vueDeLaSortie, type LotSortie, type Reste } from "./sortie.vue";
-import { accorder, correspond, enPaquets, lots, motDuPaquet, motsDe, nomEtSorte, parPorte, type Porte } from "./stock.vue";
+import { accorder, correspond, enPaquets, lots, motDuPaquet, motsDe, nomEtSorte, parPorte, sortesDe, type Porte } from "./stock.vue";
 
 /* ═══════════════════════════════════════════════════ ce que Claude lit */
 
@@ -436,6 +436,72 @@ function lireRemplacements(
     else ignores.push(`${r.par} au lieu de ${r.de}`);
   }
   return { remplacements, ignores };
+}
+
+/* ════════════════════════════════════ un repas dit, hors catalogue */
+
+/** Le repas qu'une cuisson hors catalogue occupe — la règle de `planDeCuisson`. */
+export interface RepasHorsCatalogue {
+  jour: string;
+  repas: Repas;
+  parts: number;
+  /** Le créneau est déjà fait (cuisson ou repas sans recette) : rien ne s'écrit. */
+  deja: boolean;
+}
+
+export function repasHorsCatalogue(
+  p: Extract<Proposition, { type: "cuisson" }>,
+  { catalogue, evts, maintenant }: { catalogue: Catalogue; evts: readonly Evenement[]; maintenant: Date },
+): RepasHorsCatalogue {
+  const aujourdhui = jourISO(maintenant);
+  // On n'a pas cuisiné demain : un jour à venir est un jour mal lu.
+  const jour = p.jour > aujourdhui ? aujourdhui : p.jour;
+  const repas: Repas = p.repas ?? (jour === aujourdhui && new Date(p.creeeLe).getHours() < FIN_DU_MIDI ? "dejeuner" : "diner");
+  const deja = evts.some(
+    (e) =>
+      (e.sorte === "cuisine" && !e.routine && !e.horsCreneau && e.jour === jour && e.repas === repas) ||
+      (e.sorte === "sansRecette" && e.jour === jour && e.repas === repas),
+  );
+  return { jour, repas, parts: p.parts ?? catalogue.foyer.parts, deja };
+}
+
+/** Une denrée au stock, avec les noms sous lesquels on la cherche. */
+export interface DenreeDuStock {
+  id: string;
+  nom: string;
+  /** Son nom, puis chaque sorte (« pâtes spaghetti ») : « spaghetti » la trouve. */
+  cherche: string[];
+}
+
+/** Ce qui est là, au stock, pour dire ce qui a servi. */
+export function denreesDuStock(catalogue: Catalogue, evts: readonly Evenement[], rejeu: Rejeu, aujourdhui: string): DenreeDuStock[] {
+  const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
+  const ids = new Set<string>();
+  for (const e of rejeu.parIngredient.values()) if (estLa(catalogue, e, aujourdhui)) ids.add(alias(e.ingredient));
+  return [...ids]
+    .map((id) => {
+      const nom = nomLisible(catalogue, id);
+      return { id, nom, cherche: [nom, ...sortesDe(catalogue, evts, id).map((v) => `${nom} ${v}`)] };
+    })
+    .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+}
+
+/** Les denrées du stock qui répondent à un mot du plat dit, par la recherche du stock. */
+export function denreesDuPlatDit(stock: readonly DenreeDuStock[], plat: string): DenreeDuStock[] {
+  const mots = motsDe(plat);
+  return stock.filter((d) => mots.some((m) => correspond(d.cherche, m)));
+}
+
+/** Ce que la frappe trouve au stock. */
+export const chercherAuStock = (stock: readonly DenreeDuStock[], q: string): DenreeDuStock[] =>
+  motsDe(q).length ? stock.filter((d) => correspond(d.cherche, q)) : [];
+
+/** « 1 pâtes, 1 pesto » : ce qui est sorti, d'après les prises écrites. */
+export function phraseDesPrises(prises: readonly PriseSansRecette[], nom: (id: string) => string): string {
+  if (!prises.length) return "rien du stock";
+  return prises
+    .map((x) => (x.grammes != null ? `${Math.round(x.grammes)} g de ${nom(x.ingredient)}` : x.tout ? `tout ${nom(x.ingredient)}` : `1 ${nom(x.ingredient)}`))
+    .join(", ");
 }
 
 export function planDeCuisson(

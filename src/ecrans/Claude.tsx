@@ -26,7 +26,7 @@ import { useCatalogue, useJournal, usePlacard, useSemaine, useStock } from "../d
 import { heureDe, resoudre } from "../model/boite";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
-import { Bouton, Depliant, Note, Pile, Rangee, Titre, Vide } from "../ui/kit";
+import { Annulable, Bouton, Depliant, Note, Pile, Rangee, Titre, Vide, type Fait } from "../ui/kit";
 import { nomLisible } from "../ui/noms";
 import { Carte, type Cuisine } from "./CartesDeClaude";
 import { sorteDite } from "./claude.vue";
@@ -97,7 +97,10 @@ export function phraseDeLaBoite(i: IssueBoite): string {
   }
 }
 
-function Contenu({ etat, cuisine }: { etat: EtatClaude; cuisine: Cuisine }) {
+function Contenu({ etat, cuisine: base }: { etat: EtatClaude; cuisine: Cuisine }) {
+  // Une carte rangée emporte son annonce : l'écran la garde, avec son « Annuler ».
+  const [fait, setFait] = useState<Fait | null>(null);
+  const cuisine = { ...base, annonce: setFait };
   return (
     <Corps plat>
       <Pile>
@@ -114,6 +117,7 @@ function Contenu({ etat, cuisine }: { etat: EtatClaude; cuisine: Cuisine }) {
               etat.enAttente.map((p) => <Carte key={p.id} p={p} c={cuisine} />)
             )}
             <Reglages />
+            <Annulable fait={fait} onFini={() => setFait(null)} />
           </>
         ) : (
           <Allumer aUneCle={etat.aUneCle} />

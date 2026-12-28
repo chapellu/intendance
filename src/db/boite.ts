@@ -18,13 +18,23 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { lirePropositions, refDuLot, type CaseProposee, type CuisineEnvoyee, type ListeEnvoyee, type Proposition } from "../model/boite";
 import { creerJeu, joue, SAUTE } from "../model/jeu";
-import type { LigneEntree } from "../model/journal";
+import type { LigneEntree, PriseSansRecette } from "../model/journal";
 import type { Correction } from "../model/mesure";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
 import { nomDuType } from "../model/typesLisibles";
-import type { Catalogue } from "../model/types";
+import type { Depannage } from "../model/depannage";
+import type { Catalogue, RepasId } from "../model/types";
 import { ajouterALaListe } from "./aAcheter";
-import { corrigerLigne, dejaCuisine, jeNenAiPlus, journaliserCuisson, journaliserEntree, observerReste, type Cuisson } from "./journal";
+import {
+  corrigerLigne,
+  dejaCuisine,
+  jeNenAiPlus,
+  journaliserCuisson,
+  journaliserEntree,
+  mangerSansRecette,
+  observerReste,
+  type Cuisson,
+} from "./journal";
 import { CLE_CLE, ENTETE } from "./references";
 import { clePasCeMidi, pasCeMidi, remettreLeMidi } from "./routines";
 import { base as baseApp, cleCreneau, jourISO, type Base } from "./schema";
@@ -609,6 +619,31 @@ export const accepterCuisson = (
     await journaliserCuisson(b, cuisson, maintenant);
     return true;
   });
+
+/**
+ * « Noter le repas » : une cuisson hors catalogue, comme « On mange ça ».
+ * `denrees` peut être vide : le repas occupe son créneau sans rien débiter.
+ *
+ * Rend l'id de l'événement (pour le défaire) et ses prises, ou `null` quand le créneau est déjà
+ * fait : la carte reste et ne débite pas une seconde fois.
+ */
+export async function accepterSansRecette(
+  id: string,
+  catalogue: Catalogue,
+  denrees: Depannage,
+  repas: { jour: string; repas: RepasId; parts: number },
+  b: Base = baseApp,
+  f: typeof fetch = fetch,
+): Promise<{ id: number; prises: PriseSansRecette[] } | null> {
+  let evt: number | null = null;
+  await decider(b, f, id, "acceptee", async () => {
+    evt = await mangerSansRecette(b, catalogue, denrees, repas, new Date());
+    return evt == null ? false : undefined;
+  });
+  if (evt == null) return null;
+  const e = (await b.evenements.get(evt)) as { prises?: PriseSansRecette[] } | undefined;
+  return { id: evt, prises: e?.prises ?? [] };
+}
 
 /** « C'est noté » : le geste a été fait à la main, dans l'app. */
 export const noterFait = (id: string, b: Base = baseApp, f: typeof fetch = fetch) =>
