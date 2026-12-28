@@ -15,7 +15,9 @@ import {
   type LotMange,
   type PropositionDuSoir,
 } from "../model/pause";
-import type { Depannage } from "../model/depannage";
+import { complement, platDuReste } from "../model/complement";
+import type { Depannage, Prise } from "../model/depannage";
+import type { Catalogue } from "../model/types";
 import { bandRepas } from "../model/depot";
 import { nomDuType } from "../model/plancher";
 import { duree, hhmm } from "../ui/format";
@@ -157,6 +159,23 @@ export function raison(c: CarteDuSoir): string | null {
 /** L'accompagnement qui n'est pas là, dit sans compter (voir `ici.ceQuiManque`). */
 export const ligneACote = (c: CarteDuSoir): string =>
   c.aCote.length ? `à côté : ${c.aCote.map((a) => a.nom).join(", ")} — ou ce que vous avez` : "";
+
+/** T232 — « du pain et des œufs » : ce qu'on pose à côté d'un plat léger. */
+export const ligneAvec = (avec: readonly Prise[] | undefined): string =>
+  avec?.length ? `avec ${avec.map((x) => x.nom).join(" et ")}, déjà là : seul, ça ne tient pas au corps` : "";
+
+/** T232 — de quoi compléter le reste d'un plat léger, ou rien. */
+export function avecLeReste(catalogue: Catalogue, type: string, ici: ReadonlySet<string> | undefined): Prise[] {
+  const p = ici && platDuReste(catalogue, type);
+  return p ? complement(catalogue, p, ici) : [];
+}
+
+/** T232 — CE QUI SE FAIT SANS COURSES NE SE CACHE PAS SOUS « AVEC DES COURSES ».
+ *  Un placard plein en avait quarante, tous rangés sous ce titre. */
+export const partager = (p: Pick<PropositionDuSoir, "plus">, plus: number): { sans: CarteDuSoir[]; courses: CarteDuSoir[] } => {
+  const seFait = (c: CarteDuSoir) => c.manque.length === 0 && c.horsSaison.length === 0;
+  return { sans: p.plus.filter(seFait).slice(0, plus), courses: p.plus.filter((c) => !seFait(c)).slice(0, plus) };
+};
 
 /** T229 — « Couscous, ratatouille et maquereaux ». */
 export function titreDepannage(d: Depannage): string {

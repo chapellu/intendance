@@ -74,8 +74,8 @@ test("« Je lance ça » prend aussi demain midi, et le cockpit le redit", async
 
   // T165 — le dépôt vidé, rien ne se fait avec ce qui est là : les plats qui
   // prennent demain midi (poulet, omelette) manquent de leur ingrédient central
-  // et attendent derrière « Voir plus ».
-  const plus = page.getByRole("button", { name: "Voir plus" });
+  // et attendent derrière « Avec des courses » (T232).
+  const plus = page.getByRole("button", { name: "Avec des courses" });
   await expect(plus).toBeVisible({ timeout: 30_000 });
   await plus.dispatchEvent("click");
   const cartes = page.locator(".co-soir:not(.pose)");
@@ -86,6 +86,13 @@ test("« Je lance ça » prend aussi demain midi, et le cockpit le redit", async
   const titre = (await carte.locator(".nom").innerText()).trim();
   await carte.getByRole("button", { name: LIBELLE_LANCER }).dispatchEvent("click");
   await expect(page).toHaveURL(new RegExp(`#/cuisine/cuisiner/${jourDeCoursesISO()}/diner$`));
+
+  // T232 — la table et demain midi se disent à part ; un autre plat, lu sur le
+  // même dîner, n'hérite pas des trois parts de demain.
+  await expect(page.getByText("2,5 à table, 3 pour demain midi")).toBeVisible({ timeout: 30_000 });
+  await page.goto(`/#/cuisine/cuisiner/${jourDeCoursesISO()}/diner/mitonnee-lentilles`);
+  await expect(page.getByText(/2,5 à table( ;|\.)/)).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: "/tmp/fiche-parts.png" });
 
   await page.goto("/#/cockpit");
   const repas = page.locator('[aria-label="les autres repas"]');

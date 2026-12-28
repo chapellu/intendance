@@ -19,6 +19,7 @@
 // PAS DE SEMAINE PLANIFIÉE. Le foyer la refuse (#66) : chaque fonction ici
 // répond à « aujourd'hui » ou à « demain midi », jamais à « mardi prochain ».
 
+import { estLeger } from "./complement";
 import { bandRepas, Depot, horlogesDu, type LotInitial } from "./depot";
 import { HEURE } from "./heures";
 import { estUneRation, joue, lotVise, type Jeu, type LotVise } from "./jeu";
@@ -793,6 +794,7 @@ export function dejeunerDuStock(
   /** Les plats cuisinés ces derniers jours : à manque égal, ils passent après. */
   recents: ReadonlySet<string> = new Set(),
 ): DejeunerDuStock | null {
+  const midi = catalogue.creneaux.repas.dejeuner?.minutes ?? 30;
   const c = catalogue.plats
     .filter(
       (p) =>
@@ -809,6 +811,9 @@ export function dejeunerDuStock(
       return {
         plat: p,
         recent: recents.has(p.id),
+        // T232 — UNE TOURTE N'EST PAS LE MIDI D'UN LUNDI : ce qui dépasse la
+        // demi-heure, ou ne tient pas au corps, passe après.
+        peine: Number(p.minutes > midi + 5) + Number(estLeger(p)),
         chioca: /chioca/i.test(p.source?.auteur ?? ""),
         boulot: /boulot/i.test(p.source?.ouvrage ?? ""),
         manque: m.length,
@@ -822,6 +827,7 @@ export function dejeunerDuStock(
       (a, b) =>
         a.manque - b.manque ||
         Number(a.recent) - Number(b.recent) ||
+        a.peine - b.peine ||
         b.saison - a.saison ||
         Number(b.chioca) - Number(a.chioca) ||
         Number(b.boulot) - Number(a.boulot) ||

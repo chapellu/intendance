@@ -11,6 +11,7 @@ import { lireCatalogue } from "./catalogue";
 import { Depot, DECONGELE_JOURS, horlogesDu, type LotInitial } from "./depot";
 import { ceQueLaCarteDitIci, ceQuiEstIci, ceQuiManque, ceSurQuoiCompte, estLa, suffitAuStock } from "./ici";
 import { calculer } from "./calcul";
+import { complement, estLeger } from "./complement";
 import { creerJeu, type Jeu } from "./jeu";
 import { contexte, rejouer, type Evenement } from "./journal";
 import {
@@ -865,6 +866,30 @@ describe("le matin, le midi d'aujourd'hui se propose comme le dîner", () => {
       expect(c.table).toBe(12 * 60 + 30);
       expect(c.midi.etat).toBe("non");
     }
+  });
+
+  // T232 — « ça ne ressemble pas vraiment à un déjeuner » (28/12).
+  test("des plats d'une demi-heure, qui tiennent au corps", () => {
+    for (const c of p.cartes) {
+      expect(c.horaire.total, c.plat.titre).toBeLessThanOrEqual(35);
+      expect(estLeger(c.plat), c.plat.titre).toBe(false);
+    }
+    expect(p.dejeuner?.plat?.minutes ?? 0).toBeLessThanOrEqual(35);
+  });
+
+  test("un velouté de légumes se complète de ce qui est là ; un velouté aux lentilles, non", () => {
+    const ici = new Set(["oeufs", "pain-levain-congele"]);
+    expect(complement(catalogue, plat("veloute-potimarron-quatre-versions"), ici).map((x) => x.id)).toEqual(["oeufs", "pain-levain-congele"]);
+    expect(complement(catalogue, plat("veloute-poireaux-pommes-de-terre-corail"), ici)).toEqual([]);
+    const jeuReste = { ...jeu, stock: [{ type: plat("veloute-potimarron-quatre-versions").emits.find((e) => e.kind === "reste-plat")!.type, kind: "reste-plat", qty_band: "3-repas", born: veille(MATIN), location: "frigo", ref: "1" }] } as typeof jeu;
+    const q = proposerCeSoir({ jeu: jeuReste, savoir, recents: new Set(), maintenant: MATIN, sortis: new Set(), repas: "dejeuner" });
+    const reste = [...q.cartes, ...q.plus].find((c) => c.plat.id === "reste-de-la-veille")!;
+    expect(reste.avec!.length).toBeGreaterThan(0);
+  });
+
+  test("aucun gâteau sucré ne se propose au dîner ni au déjeuner", () => {
+    for (const id of ["cookies-les-plus-simples", "mugcakes-chocolat", "madeleines-au-yaourt"])
+      expect([...p.cartes, ...p.plus].some((c) => c.plat.id === id), id).toBe(false);
   });
 });
 

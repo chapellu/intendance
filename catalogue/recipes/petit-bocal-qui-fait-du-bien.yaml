@@ -14,7 +14,8 @@
 recipe:
   id: petit-bocal-qui-fait-du-bien
   title: Le petit bocal qui fait du bien
-  format: cake
+  # T232 — un dessert : sans créneau dit, il se proposait au dîner.
+  creneaux: [dessert]
   lang: fr
   source:
     author: Marie Chioca

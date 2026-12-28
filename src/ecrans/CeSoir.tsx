@@ -31,14 +31,17 @@ import { duree } from "../ui/format";
 import { LIBELLE_LANCER } from "../ui/phrases";
 import {
   attendSansASortir,
+  avecLeReste,
   chapeau,
   classeAchats,
   ceQuiAttend,
   ligneACote,
   ligneAchats,
   ligneASortir,
+  ligneAvec,
   ligneHeure,
   nomCourt,
+  partager,
   raison,
   titreDepannage,
 } from "./ceSoir.vue";
@@ -63,6 +66,8 @@ export interface CeSoirVivant {
    * corail ». Le bloc le dit, et ne propose de cuisiner que si on le demande.
    */
   couvert: string | null;
+  /** T232 — de quoi compléter ce reste s'il est léger, ou rien. */
+  avec: string;
   jeu: Jeu;
   proposition: PropositionDuSoir;
   /** Le créneau du dîner de ce soir, tel que l'URL de la fiche le nomme. */
@@ -121,9 +126,12 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
   // CE QUI NOURRIT DÉJÀ LE MIDI : le reste de la veille mis de côté, ou un
   // reste du frigo — ce que la ligne « Midi » du cockpit nomme aussi.
   let couvert: string | null = null;
+  let avec = "";
   if (repas === "dejeuner") {
     const de = jeu.deLaVeille?.[proposition.soir] ?? null;
     const reste = resteDuFrigoAuMidi(jeu.catalogue, jeu.stock, iso);
+    const type = choix === RESTE_DE_LA_VEILLE && de ? de : reste?.type;
+    if (type) avec = ligneAvec(avecLeReste(jeu.catalogue, type, proposition.ici));
     if (choix === RESTE_DE_LA_VEILLE && de) couvert = `le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`;
     else if (!joue(choix) && reste) couvert = `le reste au frigo — ${nomDuType(reste.type)}`;
   }
@@ -131,6 +139,7 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
   return {
     repas,
     couvert,
+    avec,
     jeu,
     proposition,
     creneau,
@@ -229,7 +238,7 @@ export function CeSoir() {
  * proposer), posé (on le lance, ou on change), libre (la proposition).
  */
 export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; second?: boolean }) {
-  const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert, sansRecette, mangerCa } = vivant;
+  const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert, avec, sansRecette, mangerCa } = vivant;
   const auMidi = repas === "dejeuner";
   const niveau = second ? 2 : 1;
   const [autreChose, setAutreChose] = useState(false);
@@ -278,7 +287,10 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
       <section aria-label="ce midi">
         <Pile espace="s">
           <Titre niveau={niveau}>Ce midi, {aTable(repas)}</Titre>
-          <Note>Prévu : {couvert}. Rien à lancer.</Note>
+          <Note>
+            Prévu : {couvert}
+            {avec ? `, ${avec}` : ""}. Rien à lancer.
+          </Note>
           <Bouton large onClick={() => setAutreChose(true)}>
             Cuisiner autre chose
           </Bouton>
@@ -291,7 +303,7 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
   // La sortie du congélateur et la fournée sont des gestes de la pause de 15 h :
   // le bloc du dîner les porte, pas celui du midi.
   const sortir = auMidi ? "" : ligneASortir(proposition);
-  const autres = proposition.plus.slice(0, PLUS);
+  const { sans, courses } = partager(proposition, PLUS);
   const fournee = !auMidi && proposition.fournee ? ligneDeFournee(proposition.fournee, creneau.jour) : null;
 
   const carte = (c: CarteDuSoir) => (
@@ -316,9 +328,15 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
           {auMidi ? "Aucun déjeuner ne se fait avec ce qui est là." : "Aucun dîner ne se fait ce soir avec ce qui est là."}
         </Vide>
       )}
-      {autres.length ? (
-        <Depliant titre="Voir plus">
-          <Section titre={proposition.jourDeCourses ? "Les suivants" : "Avec des courses"}>{autres.map(carte)}</Section>
+      {/* T232 — le bouton dit ce qu'il cache : d'autres plats sans rien acheter. */}
+      {sans.length ? (
+        <Depliant titre={sans.length > 1 ? `${sans.length} autres, rien à acheter` : "Un autre, rien à acheter"}>
+          <Pile>{sans.map(carte)}</Pile>
+        </Depliant>
+      ) : null}
+      {courses.length ? (
+        <Depliant titre="Avec des courses">
+          <Pile>{courses.map(carte)}</Pile>
         </Depliant>
       ) : null}
     </>
@@ -402,6 +420,7 @@ function CarteSoir({
   const pourquoi = raison(c);
   const aCote = ligneACote(c);
   const midi = ligneMidi(c);
+  const avec = ligneAvec(c.avec);
   return (
     <div className="co-soir">
       <div className="tete">
@@ -411,6 +430,7 @@ function CarteSoir({
       <LigneAchats classe={classeAchats(c)} texte={ligneAchats(c)} compteSur={c.compteSur} creneau={creneau} />
       <div className="heure">{ligneHeure(c)}</div>
       {aCote ? <div className="heure">{aCote}</div> : null}
+      {avec ? <div className="heure">{avec}</div> : null}
       {midi ? <div className="midi">{midi}</div> : null}
       {pourquoi ? <div className="co-action">{pourquoi}</div> : null}
       <div className="pied">
