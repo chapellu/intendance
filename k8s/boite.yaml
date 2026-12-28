@@ -48,7 +48,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: boite
-          image: ghcr.io/chapellu/intendance-boite:2691a54abaf185297693ffea22265bb08415147d
+          image: ghcr.io/chapellu/intendance-boite:741b0f55eb5eb55c92dbbf730143c8bd6b934351
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
