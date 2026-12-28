@@ -63,6 +63,7 @@ export function hydrater(jeu: Jeu, decisions: Map<string, DecisionCreneau>): Jeu
     if (jeu.deLaVeille) jeu.deLaVeille[i] = d.de ?? null;
     if (jeu.lots) jeu.lots[i] = d.lot && d.plat ? { plat: d.plat, ...d.lot } : null;
     if (jeu.maison) jeu.maison[i] = d.maison?.length && d.plat ? { plat: d.plat, ids: d.maison } : null;
+    if (jeu.aCuisiner) jeu.aCuisiner[i] = d.cuisine && d.plat ? { plat: d.plat, parts: d.cuisine } : null;
   });
   return jeu;
 }
@@ -103,6 +104,7 @@ export async function poser(
   if (jeu.deLaVeille) jeu.deLaVeille[i] = null;
   if (jeu.lots) jeu.lots[i] = lot && plat ? { plat, ...lot } : null;
   if (jeu.maison) jeu.maison[i] = null;
+  if (jeu.aCuisiner) jeu.aCuisiner[i] = null;
 }
 
 /**
@@ -128,6 +130,19 @@ export async function faireMaison(
   void _avant;
   await base.creneaux.put({ ...reste, ...(ids.size ? { maison: [...ids] } : {}), maj: Date.now() });
   if (jeu.maison) jeu.maison[i] = ids.size ? { plat, ids: [...ids] } : null;
+}
+
+/**
+ * T235 — combien de parts cuisiner du plat posé sur ce créneau. `null` revient à la
+ * taille habituelle. Sans plat posé, il n'y a rien à régler.
+ */
+export async function reglerCuisine(base: Base, cle: string, parts: number | null): Promise<void> {
+  await base.transaction("rw", base.creneaux, async () => {
+    const d = await base.creneaux.get(cle);
+    if (!d?.plat) return;
+    const { cuisine: _, ...reste } = d;
+    await base.creneaux.put({ ...reste, ...(parts && parts > 0 ? { cuisine: parts } : {}), maj: Date.now() });
+  });
 }
 
 /**
@@ -235,6 +250,7 @@ export async function reglerParts(
     ...(existant?.de ? { de: existant.de } : {}),
     ...(existant?.lot ? { lot: existant.lot } : {}),
     ...(existant?.maison ? { maison: existant.maison } : {}),
+    ...(existant?.cuisine ? { cuisine: existant.cuisine } : {}),
     maj: Date.now(),
   });
   jeu.parts[i] = parts ?? jeu.catalogue.foyer.parts;

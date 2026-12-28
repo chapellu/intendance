@@ -13,9 +13,11 @@
 //
 // Port de `apps/proto-shell/comptoir.js` (`ecranCockpit`).
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
-import { useCatalogue, useCourses, useCuisines, usePlacard, useSemaine } from "../db/hooks";
+import { useCatalogue, useCourses, useCuisines, useJournal, useMoins, usePlacard, useSemaine } from "../db/hooks";
+import { accepterMoins, refuserMoins } from "../db/planchers";
+import { aProposerMoins } from "../model/moinsRacheter";
 import { annulerEvenement, direLeDevenir } from "../db/journal";
 import { sortirDuCongelo } from "../db/congelo";
 import { cleGeste, poserReglage, useDrapeau } from "../db/reglages";
@@ -25,7 +27,7 @@ import { titreDe } from "../model/boite";
 import { soirDe } from "../model/pause";
 import { aller } from "../nav/useRoute";
 import { LIBELLE_LANCER } from "../ui/phrases";
-import { useProposition } from "./CeSoir";
+import { useJournee } from "./CeSoir";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { chemin, ENTREE_CUISINE } from "../nav/routes";
@@ -56,7 +58,7 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   // LA PROPOSITION DE 15 H — T129. On l'attend comme le reste : une ligne
   // « Ce soir » qui dirait « Poser le dîner » une frame, puis le nom d'un plat,
   // serait une ligne qui se corrige sous les yeux.
-  const soir = useProposition(jeu);
+  const soir = useJournee(jeu);
   // Sans plat posé demain, le geste vient du bloc à sortir ce soir.
   const type = typeDuGeste(geste, soir);
   const fait = useDrapeau(type && jour0 ? cleGeste(jourISO(jour0.date), type) : null);
@@ -64,8 +66,15 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
   // T206 — ce que la base a compté du midi sans reste, et « pas ce midi ».
   const midi = useMidiCompte(jeu.catalogue, jour0 ? jourISO(jour0.date) : "");
   const rejeu = usePlacard(jeu.catalogue);
-  if (!courses || fait === undefined || !soir || !cuisines || !midi || !rejeu) return null;
-  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines, rejeu }), repas: lignesDuJour(jeu, soir, midi) };
+  const journal = useJournal();
+  const reglages = useMoins();
+  // T230 — deux « jetés » de suite : la proposition d'en racheter moins.
+  const moins = useMemo(
+    () => (journal && reglages ? aProposerMoins(jeu.catalogue, journal, reglages.actifs, reglages.refus) : null),
+    [jeu.catalogue, journal, reglages],
+  );
+  if (!courses || fait === undefined || !soir || !cuisines || !midi || !rejeu || !moins) return null;
+  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines, rejeu, moins }), repas: lignesDuJour(jeu, soir, midi) };
 }
 
 export function Cockpit() {
@@ -216,6 +225,37 @@ function Ligne({ tache, annoncer }: { tache: Tache; annoncer: (f: Fait) => void 
               {devenu === "jete" ? "Jetés" : "Mangés"}
             </Bouton>
           ))}
+        </Partage>
+      </div>
+    );
+  // « ON EN JETTE SOUVENT. EN PRENDRE MOINS ? » : deux boutons, les deux
+  // s'annulent. Le texte ouvre le stock, pour qui veut voir avant de répondre.
+  const moins = tache.moins;
+  if (moins)
+    return (
+      <div className="co-tache question">
+        <a className="quoi" href={chemin(tache.route)}>
+          {quoi}
+        </a>
+        <Partage>
+          <Bouton
+            onClick={() =>
+              void accepterMoins(base, moins.ingredient).then((defaire) =>
+                annoncer({ texte: `Noté : moins de ${moins.nom}`, annuler: defaire }),
+              )
+            }
+          >
+            En prendre moins
+          </Bouton>
+          <Bouton
+            onClick={() =>
+              void refuserMoins(base, moins.ingredient, moins.reponses).then((defaire) =>
+                annoncer({ texte: `Noté : ${moins.nom} comme avant`, annuler: defaire }),
+              )
+            }
+          >
+            Non, garder
+          </Bouton>
         </Partage>
       </div>
     );

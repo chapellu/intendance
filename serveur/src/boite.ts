@@ -32,6 +32,8 @@ export type Liste = {
 };
 
 export type Article = { nom: string; quantite?: number; unite?: string; ingredient?: string };
+/** Une denrée d'un repas sans recette ; la quantité à part, seulement si elle a été dite. */
+export type DenreeDite = Omit<Article, "ingredient">;
 export type Remplacement = { de: string; par: string };
 export type Repas = "petit-dejeuner" | "dejeuner" | "gouter" | "diner";
 /** Ce que le foyer dit du reste d'un plat : où il va, ou qu'il n'y en a pas. */
@@ -59,6 +61,9 @@ export type Contenu =
       repas?: Repas;
       jour: string;
       remplacements?: Remplacement[];
+      /** Hors catalogue : les denrées que le foyer a nommées. Exclusif avec `recette`.
+       *  Une proposition déposée avant les quantités ne porte que des noms. */
+      avec?: (DenreeDite | string)[];
       reste?: Reste;
       note?: string;
     }

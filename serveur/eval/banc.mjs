@@ -298,6 +298,15 @@ function jugerUn(a, du, verifier) {
       `remplacement par « ${r.par} » absent`,
     );
   }
+  const dites = du.flatMap((p) => p.avec ?? []);
+  for (const x of a.avec ?? []) {
+    const trouve = dites.find((y) => contient(y.nom, x.nom));
+    verifier(!!trouve, `denrée « ${x.nom} » absente de « avec » (${dites.map((y) => y.nom).join(", ")})`);
+    // `null` : le foyer n'a rien compté, le modèle ne compte pas à sa place.
+    if (x.quantite !== undefined) verifier((trouve?.quantite ?? null) === x.quantite, `quantité de ${x.nom} : ${trouve?.quantite ?? "∅"} au lieu de ${x.quantite ?? "∅"}`);
+    if (x.unite !== undefined) verifier(contient(trouve?.unite, x.unite), `unité de ${x.nom} : ${trouve?.unite ?? "∅"} au lieu de ${x.unite}`);
+  }
+  if (a.sansAvec) verifier(dites.length === 0, `« avec » porté par une recette : ${dites.map((y) => y.nom).join(", ")}`);
   const articles = du.flatMap((p) => p.articles ?? []);
   for (const x of a.articles ?? []) {
     const trouve = articles.find((y) => contient(`${y.nom} ${y.ingredient ?? ""}`, x.nom));

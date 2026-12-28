@@ -355,6 +355,9 @@ export interface LignePlancher {
   /** Combien il en manque pour tenir le plancher — jusqu'au `jusqua` du fond
    *  quand il en a un (T142). Toujours ≥ 1. */
   manque: number;
+  /** T233 — jusqu'où l'achat remonte. « Vous en voulez 24 » à côté de « 36 pots »
+   *  disait le seuil qui déclenche, pas ce qu'on achète. */
+  cible?: number;
   /** T142 — le frais de la semaine (`fond.yaml`, `hebdo: true`). */
   hebdo?: boolean;
   /** T144 — une ligne du fruit de la semaine : aucun plancher ne la porte. */
@@ -397,6 +400,9 @@ export function sousLeurPlancher(
   catalogue: Catalogue,
   rejeu: Rejeu,
   planchers: readonly PlancherDenree[],
+  /** T230 — les denrées que le foyer a décidé d'en racheter moins : la ligne
+   *  vise le minimum, jamais le `jusqua`. Le catalogue, lui, ne bouge pas. */
+  moins: ReadonlySet<string> = new Set(),
 ): LignePlancher[] {
   const par = usages(catalogue);
   const duFond = minimumsDuFond(catalogue);
@@ -412,19 +418,22 @@ export function sousLeurPlancher(
     if (a >= p.niveau - 1e-9) continue;
     // T142 — LE MINIMUM DÉCLENCHE, `jusqua` CHIFFRE. Sous le plancher, on
     // remonte jusqu'où le fond le dit, jamais en dessous du plancher posé.
-    const cible = Math.max(p.niveau, d?.jusqua ?? 0);
+    // T230 — « EN PRENDRE MOINS » : le réglage du foyer remplace le `jusqua`
+    // par le minimum, pour cette denrée seulement.
+    const cible = Math.max(p.niveau, moins.has(p.ingredient) ? (d?.minimum ?? 0) : (d?.jusqua ?? 0));
     lignes.push({
       ingredient: p.ingredient,
       nom: nomDeLaDenree(p.ingredient),
       niveau: p.niveau,
       a: auDixieme(a),
       manque: aRacheter(a, p.niveau, cible),
+      cible,
       ...(d?.hebdo ? { hebdo: true } : {}),
       // JAMAIS VU DU TOUT = INCONNU, et pas « sûr » par défaut. Un plancher peut
       // survivre à la denrée sur laquelle il a été posé — le relevé d'une zone
       // efface les lots, pas les décisions — et prétendre être sûr d'un placard
       // dont l'app n'a aucune nouvelle est la faute que T30 existe pour éviter.
-      confiance: e?.confiance ?? "inconnu",
+      confiance: e?.finiParRation && e.confiance === "sur" ? "probable" : (e?.confiance ?? "inconnu"),
       vuLe: e?.vuLe ?? null,
       rentreLe: rejeu.rentres?.get(p.ingredient) ?? null,
       usage: par.get(p.ingredient) ?? null,
@@ -462,7 +471,7 @@ export function unitesReelles(
   if (!e.lots.length) return e.unites;
   return e.lots.reduce((n, l) => {
     if (l.mot !== undefined && achat && l.parUnite && l.parUnite.unit === achat.unit)
-      return n + (l.unites * l.parUnite.amount + (l.entame ?? 0)) / achat.amount;
+      return n + l.unites * enUnPaquet(l.mot, l.parUnite.amount / achat.amount) + (l.entame ?? 0) / achat.amount;
     if (l.mot !== undefined && achat?.unit === "g" && poidsPiece && l.parUnite?.unit === "pièce")
       return n + ((l.unites * l.parUnite.amount + (l.entame ?? 0)) * poidsPiece) / achat.amount;
     if (l.entame == null) return n + l.unites;
@@ -473,6 +482,15 @@ export function unitesReelles(
     return n + l.unites + (pu ? Math.min(1, l.entame / pu) : 1);
   }, 0);
 }
+
+/**
+ * T233 — UNE BOÎTE EST UNE BOÎTE. Le fond compte des boîtes de sardines de
+ * 135 g, le rayon en vend de 115 : deux boîtes au placard en valaient 1,7, et la
+ * liste en redemandait. Un emballage presque aussi gros que celui du fond compte
+ * pour un ; au poids (`mot` vide), et en dessous de quatre cinquièmes, la balance
+ * a raison.
+ */
+const enUnPaquet = (mot: string, part: number): number => (mot && part >= 0.8 && part < 1 ? 1 : part);
 
 /**
  * Combien en racheter : de quoi repasser le plancher, et jusqu'au `jusqua`
@@ -513,7 +531,14 @@ const fruitHebdo = (
  *
  * La liste les met APRÈS les planchers : `[...sousLeurPlancher(…), ...ceci]`.
  */
-export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: number): LignePlancher[] {
+export function fruitsDeLaSemaine(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+  mois: number,
+  /** T230 — « en prendre moins », comme pour `sousLeurPlancher` : la ligne vise
+   *  le minimum du fond, jamais moins. */
+  moins: ReadonlySet<string> = new Set(),
+): LignePlancher[] {
   const aliases = catalogue.rayons.aliases;
   const par = usages(catalogue);
   const ctx = contexte(catalogue);
@@ -531,7 +556,7 @@ export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: numb
       nom: nomDeLaDenree(id),
       niveau: d.minimum,
       a: auDixieme(a),
-      manque: aRacheter(a, d.minimum, Math.max(d.minimum, d.jusqua ?? 0)),
+      manque: aRacheter(a, d.minimum, moins.has(id) ? d.minimum : Math.max(d.minimum, d.jusqua ?? 0)),
       hebdo: true,
       sansPlancher: true,
       confiance: e?.confiance ?? "inconnu",
@@ -542,4 +567,24 @@ export function fruitsDeLaSemaine(catalogue: Catalogue, rejeu: Rejeu, mois: numb
     });
   }
   return lignes;
+}
+
+/**
+ * Tout ce que le fond met sur la liste : les planchers, puis le fruit de la
+ * semaine. Un fruit qui a déjà un plancher validé ne fait pas deux lignes (T145).
+ *
+ * UNE SEULE FONCTION, ET LE RÉGLAGE « EN PRENDRE MOINS » Y EST OBLIGATOIRE :
+ * composée dans l'écran, la liste le donnait aux planchers et l'oubliait pour
+ * les fruits — le bouton du cockpit répondait « Noté », et rien ne changeait.
+ */
+export function fondARacheter(
+  catalogue: Catalogue,
+  rejeu: Rejeu,
+  planchers: readonly PlancherDenree[],
+  moins: ReadonlySet<string>,
+  mois: number,
+): LignePlancher[] {
+  const lignes = sousLeurPlancher(catalogue, rejeu, planchers, moins);
+  const fruits = fruitsDeLaSemaine(catalogue, rejeu, mois, moins);
+  return [...lignes, ...fruits.filter((f) => !lignes.some((p) => p.ingredient === f.ingredient))];
 }

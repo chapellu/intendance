@@ -5,7 +5,8 @@
 recipe:
   id: mini-cakes-fruits-seches
   title: Mini-cakes aux fruits séchés
-  format: cake
+  # T232 — un dessert : sans créneau dit, il se proposait au dîner.
+  creneaux: [dessert]
   lang: fr
   source:
     author: Marie Chioca

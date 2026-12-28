@@ -5,6 +5,8 @@ import { creerJeu, estUneRation, SAUTE } from "../model/jeu";
 import type { Catalogue, Etape } from "../model/types";
 import { echelleTexte, facteurAffiche } from "../model/calcul";
 import { vueDeLaSortie } from "./sortie.vue";
+import type { Jeu } from "../model/jeu";
+import type { Plat } from "../model/types";
 import {
   aArmer,
   aTable,
@@ -22,6 +24,8 @@ import {
   outilDe,
   sansModeContraire,
   phraseAussi,
+  mesureDeLaFiche,
+  phraseDesParts,
   pourLire,
   quantitesDeLEtape,
   provenanceIngredient,
@@ -637,6 +641,22 @@ describe("lire, ou cuisiner", () => {
   // retirerait « Terminer » au cuisinier qui s'y rend par son historique.
   test("le plat que le créneau porte déjà se cuisine, même nommé dans l'URL", () => {
     expect(pourLire("sauce-bolognaise", "sauce-bolognaise")).toBe(false);
+  });
+});
+
+describe("T232 — pour combien on cuisine", () => {
+  const p = { portions: 6, accepts: [], emits: [] } as unknown as Plat;
+  const jeu = { parts: [5.5], midi: [3], catalogue: { foyer: { parts: 2.5 } } } as unknown as Jeu;
+
+  test("LE CAS DU 27/12 : lire un velouté quand le dîner prévu porte demain midi ne dit pas 5,5", () => {
+    expect(mesureDeLaFiche(jeu, { facteurs: [2] }, 0, p, true)).toMatchObject({ parts: 2.5, midi: 0 });
+    expect(mesureDeLaFiche(jeu, { facteurs: [2] }, 0, p, true).f).not.toBe(2);
+  });
+
+  test("le plat prévu garde son midi, et la phrase sépare la table de demain", () => {
+    expect(mesureDeLaFiche(jeu, { facteurs: [1] }, 0, p, false)).toMatchObject({ parts: 5.5, midi: 3, f: 1 });
+    expect(phraseDesParts(5.5, 3, true)).toBe("2,5 à table, 3 pour demain midi ; le reste se garde.");
+    expect(phraseDesParts(2.5, 0, false)).toBe("2,5 à table.");
   });
 });
 

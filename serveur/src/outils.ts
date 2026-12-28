@@ -46,6 +46,13 @@ const article = z.object({
   ingredient: texte(80).optional().describe("L'id du catalogue (chercher_ingredient), si tu l'as trouvé ; sinon omets-le."),
 });
 
+/** Ce qui a servi à un repas sans recette : comme un article, sans l'id. */
+const denreeDite = article.omit({ ingredient: true }).extend({
+  nom: texte().describe("La denrée seule, sans quantité ni préparation : « œufs » pour « deux œufs au plat », « thon » pour « une boîte de thon ». Mais « reste de riz » et « riz cuit » se gardent entiers : ce n'est pas le paquet."),
+  quantite: article.shape.quantite.describe("Combien, seulement si le foyer l'a dit : 2 pour « deux œufs ». Rien de dit, rien ici : ne compte pas à sa place."),
+  unite: article.shape.unite.describe("L'unité dite avec la quantité : « boîte », « g », « paquet », « tranche ». Omets-la pour « deux œufs »."),
+});
+
 const REPAS = ["petit-dejeuner", "dejeuner", "gouter", "diner"] as const;
 const REPAS_EN_LETTRES: Record<(typeof REPAS)[number], string> = {
   "petit-dejeuner": "petit-déjeuner",
@@ -71,7 +78,7 @@ Pour répondre (sans rien déposer) :
 - « remplis le panier » → lire_la_liste, puis le connecteur du magasin s'il y en a un.
 Pour proposer :
 - « ajoute du lait à la liste » → proposer_a_la_liste.
-- « j'ai fait / on a mangé les lasagnes » → chercher_recette, puis proposer_cuisson avec l'id trouvé.
+- « j'ai fait / on a mangé les lasagnes » → chercher_recette, puis proposer_cuisson avec l'id trouvé. Un plat sans recette (« on a mangé du riz avec deux œufs ») : proposer_cuisson sans « recette », et « avec » = les denrées nommées, chacune avec la quantité dite, rien de plus.
 - « mets les lasagnes samedi soir », « prévois la semaine » → proposer_menu, avec des plats de que_cuisiner ou de chercher_recette.
 - « mets les lasagnes du congélo jeudi soir », « demain midi on finit le curry » → lire_le_stock pour la ref du plat prêt, puis proposer_menu avec « pret » (un reste ou une boîte déjà là, à manger tel quel). « recette » est pour un plat à cuisiner : jamais les deux.
 - « on ne mange pas à la maison ce midi » → proposer_pas_ce_midi.
@@ -90,8 +97,8 @@ const reponse = (phrase: string, donnees?: unknown): CallToolResult => ({
 });
 const refus = (phrase: string): CallToolResult => ({ content: [{ type: "text", text: phrase }], isError: true });
 
-const articlesEnLettres = (a: Article[]): string =>
-  a.map((x) => [x.quantite, x.unite, x.nom].filter((v) => v !== undefined).join(" ")).join(", ");
+const articlesEnLettres = (a: (Article | string)[]): string =>
+  a.map((x) => (typeof x === "string" ? [x] : [x.quantite, x.unite, x.nom]).filter((v) => v !== undefined).join(" ")).join(", ");
 
 export function resumer(p: Proposition | (Contenu & { id?: string })): string {
   switch (p.type) {
@@ -102,6 +109,7 @@ export function resumer(p: Proposition | (Contenu & { id?: string })): string {
       if (p.parts) bouts.push(`${p.parts} parts`);
       bouts.push(`${p.repas ? REPAS_EN_LETTRES[p.repas] : "repas"} du ${enLettres(p.jour)}`);
       if (p.remplacements?.length) bouts.push(`avec ${p.remplacements.map((r) => `${r.par} au lieu de ${r.de}`).join(", ")}`);
+      if (p.avec?.length) bouts.push(`denrées dites : ${articlesEnLettres(p.avec)}`);
       if (p.reste) bouts.push(RESTES_EN_LETTRES[p.reste]);
       if (p.note) bouts.push(`note : ${p.note}`);
       return bouts.join(", ");
@@ -348,7 +356,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
     {
       title: "Proposer une cuisson",
       description:
-        "« Ce soir j'ai fait les lasagnes avec des courgettes surgelées, pour quatre. » Propose de noter un plat cuisiné (l'app décompte alors le stock). Cherche d'abord la recette (chercher_recette) et passe son id ; omets ce que le foyer n'a pas dit.",
+        "« Ce soir j'ai fait les lasagnes avec des courgettes surgelées, pour quatre. » Propose de noter un plat cuisiné (l'app décompte alors le stock). Cherche d'abord la recette (chercher_recette) et passe son id ; omets ce que le foyer n'a pas dit. Sans recette, « avec » porte les denrées que le foyer a nommées, et seulement elles ; la quantité dite va à part du nom (« deux œufs » → nom « œufs », quantite 2).",
       inputSchema: {
         plat: texte().describe("Le plat, tel que dit (« les lasagnes »)."),
         recette: texte(80).optional().describe("L'id trouvé par chercher_recette. Omets-le si rien ne correspond."),
@@ -367,6 +375,11 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
           .max(BORNES.articles)
           .optional()
           .describe("« avec des courgettes surgelées au lieu des fraîches »."),
+        avec: z
+          .array(denreeDite)
+          .max(BORNES.articles)
+          .optional()
+          .describe("Sans recette seulement : les denrées que le foyer a nommées. « Du riz, deux œufs et une boîte de thon » → [{nom: « riz »}, {nom: « œufs », quantite: 2}, {nom: « thon », quantite: 1, unite: « boîte »}]. Rien que ce qu'il a dit, jamais une déduction. Jamais avec « recette »."),
         reste: z
           .enum(RESTES)
           .optional()
@@ -376,9 +389,12 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
       },
       annotations: ecriture,
     },
-    async ({ plat, recette, parts, repas, jour, remplacements, reste, note, dit }) => {
+    async ({ plat, recette, parts, repas, jour, remplacements, avec, reste, note, dit }) => {
       if (recette && !catalogue.recettes.has(recette)) {
         return refus(`Recette « ${recette} » inconnue. Cherche-la avec chercher_recette, ou omets « recette » et garde « plat ».`);
+      }
+      if (recette && avec?.length) {
+        return refus("« recette » et « avec » sont donnés tous les deux. « avec » est pour un plat hors catalogue (les denrées dites) ; avec une recette, l'app sait déjà ce qui sert. Rien n'a été déposé.");
       }
       const j = lireJour(jour, maintenant());
       if ("erreur" in j) return refus(j.erreur);
@@ -391,6 +407,7 @@ export function creerServeurMcp(ctx: Contexte): McpServer {
           ...(parts ? { parts } : {}),
           ...(repas ? { repas } : {}),
           ...(remplacements?.length ? { remplacements } : {}),
+          ...(avec?.length ? { avec } : {}),
           ...(reste ? { reste } : {}),
           ...(note ? { note } : {}),
         },

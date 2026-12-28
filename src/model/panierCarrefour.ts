@@ -185,7 +185,13 @@ const jourFr = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/
  * Le texte à coller. Une ligne par article, des champs séparés par « | » : un
  * humain le lit, un assistant le découpe sans ambiguïté.
  */
-export function texteCarrefour(p: PanierCarrefour, jour: string, refs: References | null): string {
+export function texteCarrefour(
+  p: PanierCarrefour,
+  jour: string,
+  refs: References | null,
+  /** T233 — ce que le foyer a peut-être encore. */
+  aVerifier: readonly { ligne: LignePanier; besoin: string }[] = [],
+): string {
   const total = p.auPanier.length + p.aChercher.length + p.ailleurs.length;
   const tete = [
     `Panier Carrefour — liste de courses du ${jourFr(jour)}, ${total} article${total > 1 ? "s" : ""}.`,
@@ -221,6 +227,14 @@ export function texteCarrefour(p: PanierCarrefour, jour: string, refs: Reference
       [
         `AILLEURS — pas chez Carrefour (${p.ailleurs.length})`,
         ...p.ailleurs.map((l) => [l.id, l.nom, `besoin ${l.besoin}`, ...(l.note ? [l.note] : [])].join(" | ")),
+      ].join("\n"),
+    );
+  }
+  if (aVerifier.length) {
+    parties.push(
+      [
+        `À VÉRIFIER (${aVerifier.length}) — il en reste peut-être : demande avant de les mettre au panier`,
+        ...aVerifier.map(({ ligne, besoin }) => `${ligne.id} | ${ligne.nom} | besoin ${besoin}`),
       ].join("\n"),
     );
   }

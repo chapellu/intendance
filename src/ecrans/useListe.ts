@@ -6,11 +6,11 @@
 // relais appellent donc ce hook, et rien d'autre ne recalcule la liste.
 
 import { useMemo } from "react";
-import { useAAcheter, useCourses, useJournal, usePlacard, usePlanchersDenrees } from "../db/hooks";
+import { useAAcheter, useCourses, useJournal, useMoins, usePlacard, usePlanchersDenrees } from "../db/hooks";
 import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
-import { fruitsDeLaSemaine, sousLeurPlancher } from "../model/plancherGardeManger";
+import { fondARacheter } from "../model/plancherGardeManger";
 import { aLaMainVisibles, vueDesCourses, type VueCourses } from "./courses.vue";
 
 export interface ListeVivante {
@@ -20,12 +20,6 @@ export interface ListeVivante {
   /** Celles qui restent à acheter. */
   ouvertes: LigneAAcheter[];
 }
-
-/** T145 — un fruit qui a déjà un plancher validé ne fait pas deux lignes. */
-const avecLesFruits = <L extends { ingredient: string }>(planchers: L[], fruits: L[]): L[] => [
-  ...planchers,
-  ...fruits.filter((f) => !planchers.some((p) => p.ingredient === f.ingredient)),
-];
 
 /**
  * `null` tant qu'une seule source n'a pas répondu.
@@ -42,6 +36,7 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   const etats = useCourses();
   const placard = usePlacard(catalogue);
   const planchers = usePlanchersDenrees();
+  const moins = useMoins();
   const aLaMain = useAAcheter();
   const journal = useJournal();
   const ouvertes = useMemo(
@@ -50,19 +45,16 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   );
   const sous = useMemo(
     () =>
-      catalogue && placard && planchers
-        ? avecLesFruits(
-            sousLeurPlancher(catalogue, placard, planchers),
-            fruitsDeLaSemaine(catalogue, placard, new Date().getMonth() + 1),
-          )
+      catalogue && placard && planchers && moins
+        ? fondARacheter(catalogue, placard, planchers, moins.actifs, new Date().getMonth() + 1)
         : null,
-    [catalogue, placard, planchers],
+    [catalogue, placard, planchers, moins],
   );
   const vue = useMemo(() => {
     if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes) return null;
     const depuis = new Date().setHours(0, 0, 0, 0);
     const visibles = aLaMainVisibles(aLaMain, ouvertes, etats, depuis, catalogue.rayons.aliases);
-    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles);
+    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles, calc.couverts);
   }, [catalogue, calc, etats, sous, aLaMain, ouvertes]);
   if (!vue || !aLaMain || !ouvertes) return null;
   return { vue, aLaMain, ouvertes };

@@ -163,6 +163,7 @@ export async function reporterLesPoses(base: Base, jeu: Jeu): Promise<Report> {
         parts: d.parts,
         // Ce que la carte disait là suit le plat, comme ses parts.
         ...(d.ici ? { ici: d.ici } : {}),
+        ...(d.cuisine ? { cuisine: d.cuisine } : {}),
         // Et le lot nommé pour lui : c'est toujours ce bocal-là qu'on attend.
         ...(d.lot ? { lot: d.lot } : {}),
         // Et ce qu'il fait maison.

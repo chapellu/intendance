@@ -27,6 +27,7 @@ import { minutesParJour, type Calcul } from "../model/calcul";
 import { joue, SAUTE, type Jeu } from "../model/jeu";
 import { aDemander, type Rejeu } from "../model/journal";
 import { heureDuDiner, horaire, type PropositionDuSoir } from "../model/pause";
+import type { PropositionMoins } from "../model/moinsRacheter";
 import { nomDuType } from "../model/plancher";
 import { nomDeLaDenree } from "../model/plancherGardeManger";
 import { JOURS_VISIBLES } from "../nav/jours";
@@ -94,6 +95,9 @@ export interface Tache {
    * arrivé, pas sur ce qu'il faut acheter, et la liste n'en change pas.
    */
   devenir?: string;
+  /** T230 — deux « jetés » de suite : « en prendre moins ? » se répond sur
+   *  place, d'un doigt, et s'écrit dans les réglages du foyer. */
+  moins?: PropositionMoins;
 }
 
 export interface CarteFacette {
@@ -128,6 +132,8 @@ export interface EtatDuJour {
   /** Le rejeu du journal, pour savoir ce que l'âge a sorti. Sans lui, aucune
    *  question « jetés, ou mangés ? » : la ligne n'existe qu'avec de quoi la poser. */
   rejeu?: Rejeu;
+  /** T230 — les denrées qu'on propose d'en racheter moins. */
+  moins?: readonly PropositionMoins[];
 }
 
 export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockpit {
@@ -295,6 +301,18 @@ export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockp
       detail: `Achetés il y a ${jours} j — l’app les compte finis, sans savoir comment.`,
       route: { ecran: "stock" },
       devenir: ingredient,
+    });
+
+  // 3 ter. DEUX FOIS JETÉS DE SUITE — T230. La suite logique de la question
+  // d'avant : une fois la réponse donnée deux fois, on propose d'acheter moins.
+  for (const m of etat.moins ?? [])
+    taches.push({
+      cle: `moins|${m.ingredient}`,
+      facette: "Cuisine",
+      titre: `${m.nom} : on en jette souvent. En prendre moins ?`,
+      detail: "Les courses viseraient le minimum plutôt que le haut de la fourchette.",
+      route: { ecran: "stock" },
+      moins: m,
     });
 
   // 4. LES COURSES. Le proto écrivait « rien de rentré au stock » quel que soit

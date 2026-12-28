@@ -25,14 +25,18 @@
 //     (`retirer(…, null)`) — le premier repas ouvre le lot, le suivant le finit.
 //     Aucun gramme inventé. Conserves, bocaux : une unité, comme avant.
 // Aucune autre quantité n'est supposée : ni « un demi-bocal », ni « un peu ».
+// Une quantité DITE par le foyer (« deux œufs ») passe devant (`Prise.dite`).
 
 import { contexte, type EtatIngredient, type PriseSansRecette, type Rejeu } from "./journal";
+import type { Dose } from "./mesure";
 import type { Catalogue } from "./types";
 
 /** Une denrée à sortir, sous le nom qu'on lui donne à table. */
 export interface Prise {
   id: string;
   nom: string;
+  /** Ce que le foyer a dit en avoir pris (`mesure.doseDite`). */
+  dite?: Dose;
 }
 
 /** Un repas sans recette : ce qu'on sort, dans l'ordre où on le dit. */
@@ -153,6 +157,7 @@ export function prisesDuRepas(catalogue: Catalogue, d: Depannage, rejeu: Rejeu):
   const colin = alias("colin-surgele");
   return d.denrees.map((x) => {
     const id = alias(x.id);
+    if (x.dite) return { ingredient: id, ...x.dite };
     const es = [...rejeu.parIngredient.values()].filter((e) => alias(e.ingredient) === id);
     const portion = fromages.has(id)
       ? FROMAGE_G

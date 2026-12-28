@@ -6,7 +6,7 @@ import { lireCatalogue } from "./catalogue";
 import { denreeDe } from "../ecrans/claude.vue";
 import { enPaquets, motDuPaquet, piecesDe } from "../ecrans/stock.vue";
 import { contexte, rejouer, type Constat, type Evenement } from "./journal";
-import { correctionDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Denree } from "./mesure";
+import { correctionDe, doseDite, lecturesDe, ligneDAchat, mesurerCeQuiEstDit, paquetsALister, type Denree } from "./mesure";
 
 const catalogue = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
 const ctx = contexte(catalogue);
@@ -162,5 +162,71 @@ describe("au rejeu, le constat garde son unité", () => {
   test("sans unité, l'ancien journal se rejoue comme avant", () => {
     const e = rejeu([{ ingredient: "oeufs", unites: null, grammes: 2 }], [entree("oeufs", 1, null)]).parIngredient.get("oeufs")!;
     expect(piecesDe(e.lots)).toBe(2);
+  });
+});
+
+describe("une quantité restée dans le nom", () => {
+  const lues = (nom: string) => lecturesDe({ nom }).slice(1).map((x) => [x.quantite, x.unite, x.nom].filter((v) => v !== undefined).join("|"));
+
+  test("devant, entre parenthèses, en chiffres ou en lettres", () => {
+    expect(lues("deux œufs")).toEqual(["2|œufs"]);
+    expect(lues("œufs (3)")).toEqual(["3|œufs"]);
+    expect(lues("œufs × 3")).toEqual(["3|œufs"]);
+    expect(lues("thon (1 boîte)")).toEqual(["1|boîte|thon"]);
+    expect(lues("200 g de riz")).toEqual(["200|g|de riz"]);
+    expect(lues("1,5kg de riz")).toEqual(["1.5|kg|de riz"]);
+    expect(lues("une demi-boîte de thon")).toEqual(["0.5|boîte de thon", "0.5|boîte|de thon"]);
+    // Le nom entier d'abord : « filets de poulet » est peut-être celui du stock.
+    expect(lues("deux filets de poulet")).toEqual(["2|filets de poulet", "2|filets|de poulet"]);
+  });
+
+  test("rien d'autre ne s'enlève d'un nom", () => {
+    for (const nom of ["riz", "riz cuit", "riz (reste)", "reste de riz", "quatre-épices", "beurre demi-sel", "pommes de terre", "noix"]) expect(lues(nom), nom).toEqual([]);
+  });
+
+  test("la quantité donnée à part gagne, sauf sur une paire entière du nom", () => {
+    expect(lecturesDe({ nom: "deux œufs", quantite: 3 }).at(-1)).toEqual({ nom: "œufs", quantite: 3 });
+    expect(lecturesDe({ nom: "200 g de riz", quantite: 1 }).at(-1)).toEqual({ nom: "de riz", quantite: 200, unite: "g" });
+    expect(lecturesDe({ nom: "riz", quantite: 1, unite: "reste" })).toEqual([{ nom: "reste de riz" }]);
+  });
+});
+
+describe("ce qu'un repas en a pris : dans l'unité de ces lots-là", () => {
+  type Lot = Parameters<typeof doseDite>[1][number];
+  const lot = (unites: number, parUnite: Lot["parUnite"], entame: number | null = null): Lot => ({
+    ingredient: "x", zone: "", unites, parUnite, etat: "sec", entame, court: false,
+  });
+  const prise = (id: string | Denree, lots: Lot[], q: number, u?: string, auPoids = false) =>
+    doseDite(typeof id === "string" ? d(id) : id, lots, q, u, auPoids);
+  const boiteDeSix = { amount: 6, unit: "pièce" };
+  const piece = { amount: 1, unit: "pièce" };
+  const kilo = { amount: 1000, unit: "g" };
+
+  test("des œufs, des boîtes, des grammes, des centilitres", () => {
+    expect(prise("oeufs", [lot(2, boiteDeSix)], 2)).toEqual({ pieces: 2 });
+    expect(prise("oeufs", [lot(2, boiteDeSix)], 1, "boîte")).toEqual({ pieces: 6 });
+    expect(prise("thon-boite", [lot(2, { amount: 140, unit: "g" })], 1, "boîte")).toEqual({ unites: 1 });
+    expect(prise("pates", [lot(1, kilo)], 300, "g", true)).toEqual({ grammes: 300 });
+    expect(prise("creme", [lot(1, { amount: 200, unit: "ml" })], 10, "cl")).toEqual({ grammes: 100, ml: true });
+    expect(prise("oignon", [lot(1, kilo)], 2)).toEqual({ grammes: 300 });
+    expect(prise("poireau", [lot(4, piece)], 2)).toEqual({ pieces: 2 });
+    expect(prise(inconnu, [lot(3, null)], 2)).toEqual({ unites: 2 });
+  });
+
+  test("jamais plus que ce qu'il y a", () => {
+    expect(prise("oeufs", [lot(0, boiteDeSix, 4)], 6)).toEqual({ pieces: 4 });
+    expect(prise("thon-boite", [lot(2, null)], 5, "boîtes")).toEqual({ unites: 2 });
+    expect(prise("pates", [lot(0, kilo, 200)], 1, "kg")).toEqual({ grammes: 200 });
+    expect(prise("oeufs", [], 2)).toBeNull();
+  });
+
+  test("ce qui ne se convertit pas n'est pas deviné", () => {
+    expect(prise("oeufs", [lot(1, boiteDeSix)], 100, "g")).toBeNull();
+    expect(prise("oeufs", [lot(1, null)], 2)).toBeNull();
+    expect(prise("pates", [lot(1, null)], 200, "g", true)).toBeNull();
+    expect(prise("pates", [lot(1, kilo)], 2, "assiettes", true)).toBeNull();
+    expect(prise("pates", [lot(1, kilo)], 1, "portion", true)).toBeNull();
+    expect(prise("pates", [lot(1, kilo)], 1, undefined, true)).toBeNull();
+    expect(prise("poireau", [lot(4, piece)], 1, "botte")).toBeNull();
   });
 });

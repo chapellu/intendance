@@ -35,7 +35,7 @@
 // s'il reste de la bolognaise, alors qu'il suffit d'ouvrir le tiroir.
 
 import { repartir, retenir } from "./remplacants";
-import { facteur } from "./calcul";
+import { facteurRegle } from "./calcul";
 import { enUniteDeCompte, POIDS_PIECE } from "./unites";
 import type {
   Catalogue, Denree, Espace, Etat, Plat, Quantite, RepasId,
@@ -101,6 +101,9 @@ export interface EvtCuisine extends Commun {
    * changer rétroactivement ce qui a été mangé.
    */
   parts: number;
+  /** T235 — les parts cuisinées, quand la fiche les a réglées ; `parts` reste ce
+   *  que la table et demain midi mangent. Absent : la taille habituelle. */
+  cuisinees?: number;
   /**
    * La proposition de rangement a-t-elle été suivie — T99.
    *
@@ -303,13 +306,19 @@ export interface EvtDevenir extends Commun {
 }
 
 /**
- * Ce qu'un repas sans recette a pris à une denrée — T229. Sans `grammes` ni
- * `tout`, UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
+ * Ce qu'un repas sans recette a pris à une denrée — T229. Sans rien d'autre,
+ * UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
  */
 export interface PriseSansRecette {
   ingredient: string;
-  /** Un féculent pesé : la portion du foyer, en grammes. */
+  /** Un féculent pesé : la portion du foyer, en grammes ; ou le poids dit. */
   grammes?: number;
+  /** `grammes` compte des millilitres (une brique de crème). */
+  ml?: true;
+  /** « Deux boîtes de thon » : plus d'une unité, quand le foyer l'a dit. */
+  unites?: number;
+  /** « Deux œufs » : des pièces, pas des boîtes de six. */
+  pieces?: number;
   /** Un compte non chiffré : le lot part en entier. */
   tout?: true;
   /** Un fromage ou un surgelé non pesé : le lot s'ouvre, le repas suivant le finit. */
@@ -445,6 +454,9 @@ export interface EtatIngredient {
    * question.
    */
   rentreEnVie: boolean;
+  /** T233 — à zéro parce que la ration l'a compté mangé : une estimation, que
+   *  la liste ne doit pas donner pour sûre. */
+  finiParRation?: true;
 }
 
 /** Ce qu'un décrément a réellement fait — pour que l'app puisse le DIRE. */
@@ -1199,6 +1211,8 @@ interface Suivi {
   predit: number | null;
   /** Le jour de la dernière entrée par les courses — T111. */
   rentreLe?: string;
+  /** T233 — le dernier lot est parti par une ration estimée, pas sous un œil. */
+  finiParRation?: boolean;
 }
 
 /**
@@ -1364,7 +1378,7 @@ export function rejouer(
       // six, la moitié des cookies, 62 % d'un dîner pour quatre —, et la farine
       // dérivait d'un sac par mois (année simulée n° 9), le beurre des
       // fournées aussi. Une ration de routine (`parts = portions`) n'y change rien.
-      const f = plat.portions > 0 ? facteur(plat, e.parts) : 1;
+      const f = plat.portions > 0 ? facteurRegle(plat, e.parts, e.cuisinees) : 1;
       // T167 — LA FARINE QU'ON A PRISE, PAS CELLE QUE LA RECETTE NOMME : le
       // choix de la fiche s'il y en a un, sinon ce qui a un lot. Et un fond
       // pesé qui ne suffit pas se complète avec l'option suivante (`repartir`).
@@ -1427,7 +1441,10 @@ export function rejouer(
         // `hydraterGardeManger` (qui teste `has`) le gardait « ici » : « Ce
         // soir » disait « rien à acheter » sur des lentilles finies. S'il a
         // été vu, il passe dans `vus` (connu, à zéro).
-        if (l.length === 0) lots.delete(id);
+        if (l.length === 0) {
+          lots.delete(id);
+          if (e.routine) suiviDe(id).finiParRation = true;
+        }
       }
       continue;
     }
@@ -1444,8 +1461,9 @@ export function rejouer(
         }
         if (p.tout) lots.delete(id);
         else if (p.grammes != null) retirer(l, id, p.grammes);
+        else if (p.pieces != null) retirer(l, id, p.pieces, PIECE);
         else if (p.entame) entamerSansPoids(l, id);
-        else ajusterUnites(l, id, unitesDe(id) - 1, null);
+        else ajusterUnites(l, id, Math.max(0, unitesDe(id) - (p.unites ?? 1)), null);
         suiviDe(id).depuisVu += 1;
         if (l.length === 0) lots.delete(id);
       }
@@ -1539,6 +1557,7 @@ export function rejouer(
         });
         lots.set(id, l);
         suiviDe(id).rentreLe = e.jour;
+        suiviDe(id).finiParRation = false;
         // UN NOUVEAU LOT, UNE NOUVELLE QUESTION. La réponse d'avant valait pour
         // le lot d'avant ; on la retire ici, dans l'ordre du rejeu, et pas en
         // comparant des jours : répondre puis racheter le même jour, c'est
@@ -1642,6 +1661,7 @@ export function rejouer(
 
       s.vuLe = e.jour;
       s.depuisVu = 0;
+      s.finiParRation = false;
       s.predit = avant;
     }
 
@@ -1687,6 +1707,7 @@ export function rejouer(
       derive,
       ...mesurer(l),
       rentreEnVie,
+      ...(s.finiParRation && !l.length ? { finiParRation: true as const } : {}),
     };
   };
 

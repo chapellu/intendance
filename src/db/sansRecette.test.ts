@@ -259,4 +259,26 @@ describe("T229 — « On mange ça »", () => {
     expect(r.parIngredient.has("fromage-rape")).toBe(false);
     expect(r.parIngredient.get("sauce-bolognaise-bocal")!.unites).toBe(1);
   });
+
+  test("une quantité dite sort telle quelle, jamais sous zéro, et l'annuler rend le stock exact", async () => {
+    await base.evenements.add(entree([ligne("oeufs", 1, "sec"), ligne("thon-boite", 3, "conserve", 140), ligne("riz", 1, "sec", 1000)]) as never);
+    const stock = async () => {
+      const r = await rejeu();
+      return ["oeufs", "thon-boite", "riz", "sardines-boite"].map((id) => {
+        const lots = r.parIngredient.get(id)?.lots ?? [];
+        return lots.reduce((s, l) => s + (l.entame ?? 0) + l.unites * (id === "thon-boite" || id === "sardines-boite" ? 1 : l.parUnite!.amount), 0);
+      });
+    };
+    expect(await stock()).toEqual([6, 3, 1000, 1]);
+    const denrees = [
+      { id: "oeufs", nom: "œufs", dite: { pieces: 2 } },
+      { id: "thon-boite", nom: "thon", dite: { unites: 2 } },
+      { id: "riz", nom: "riz", dite: { grammes: 200 } },
+      { id: "sardines-boite", nom: "sardines", dite: { unites: 9 } },
+    ];
+    const id = (await mangerSansRecette(base, vide, { denrees }, { jour: JOUR, repas: "diner" }, MAINTENANT))!;
+    expect(await stock()).toEqual([4, 1, 800, 0]);
+    await annulerEvenement(base, id);
+    expect(await stock()).toEqual([6, 3, 1000, 1]);
+  });
 });

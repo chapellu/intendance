@@ -13,7 +13,8 @@
 recipe:
   id: mugcakes-chocolat
   title: Mugcakes au chocolat
-  format: cake
+  # T232 — un dessert : sans créneau dit, il se proposait au dîner.
+  creneaux: [dessert]
   lang: fr
   source:
     author: Marie Chioca

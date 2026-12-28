@@ -16,7 +16,8 @@
 recipe:
   id: madeleines-au-yaourt
   title: Madeleines au yaourt
-  format: cake
+  # T232 — un dessert : sans créneau dit, il se proposait au dîner.
+  creneaux: [dessert]
   lang: fr
   source:
     author: Marie Chioca

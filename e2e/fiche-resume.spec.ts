@@ -102,3 +102,17 @@ test("le guide s'ouvre depuis le résumé, et reprend tous ses gestes", async ({
   // guide, c'est dire qu'on cuisine.
   await expect(page.getByRole("button", { name: /C’est fait|Terminer/ })).toBeVisible();
 });
+
+// T235 — la quantité se règle sur la fiche, et les ingrédients suivent.
+test("« Combien de parts ? » change les quantités, et « Comme d’habitude » les rend", async ({ page }) => {
+  await lire(page, "soupe-orge-petits-pois");
+  const orge = page.locator(".co-ing .l").filter({ hasText: "orge" }).locator(".q");
+  const avant = await orge.innerText();
+  const parts = page.getByRole("group", { name: "parts à cuisiner" });
+  await parts.getByRole("textbox").fill("12");
+  await expect(orge).not.toHaveText(avant);
+  await parts.getByRole("button", { name: "−" }).click();
+  await expect(parts.getByRole("textbox")).toHaveValue("11");
+  await page.getByRole("button", { name: "Comme d’habitude" }).click();
+  await expect(orge).toHaveText(avant);
+});

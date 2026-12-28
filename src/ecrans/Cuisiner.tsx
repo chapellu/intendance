@@ -14,7 +14,8 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCuisine`).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
+import { cleCreneau, cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
+import { reglerCuisine } from "../db/semaine";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
@@ -27,7 +28,7 @@ import {
   useObjets,
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
-import { facteurAffiche, prisesMaison, quantiteACuire, type Calcul } from "../model/calcul";
+import { prisesMaison, quantiteACuire, type Calcul } from "../model/calcul";
 import { estUneFournee, lotsEnBoites, platDuSoir, titrePose } from "../model/repas";
 import { joue, type Jeu } from "../model/jeu";
 import { heureDe } from "../model/heures";
@@ -40,7 +41,7 @@ import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
-import { Bouton, Choix, Note, Pied, Pile, Section } from "../ui/kit";
+import { Bouton, Choix, Compteur, Note, Pied, Pile, Rangee, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -59,6 +60,8 @@ import {
   montrerMiseEnPlace,
   outilDe,
   phraseAussi,
+  mesureDeLaFiche,
+  phraseDesParts,
   phraseDuRole,
   pourLire,
   provenanceIngredient,
@@ -162,6 +165,13 @@ function Fiche({
   // T167 — la farine qu'on prend, par `ref` de ligne, quand la recette en
   // accepte plusieurs. Vide : chaque ligne prend ce qui est en stock.
   const [choix, setChoix] = useState<Record<string, string>>({});
+  // T235 — les parts qu'on cuisine, sur une fiche lue. Le plat prévu, lui, les
+  // garde au créneau : la liste de courses les lit aussi.
+  const [lues, setLues] = useState<number | null>(null);
+  const regler = (n: number | null) => {
+    if (lecture) setLues(n);
+    else void reglerCuisine(base, cleCreneau(creneau.jour, creneau.repas), n);
+  };
   const choisir = (ref: string, id: string) => setChoix((c) => ({ ...c, [ref]: id }));
   const cle = cleEtape(creneau.jour, creneau.repas, p.id);
   const range = useNombre(cle);
@@ -177,11 +187,7 @@ function Fiche({
   const clesM = steps.map((s) => cleMinuteur(creneau.jour, creneau.repas, p.id, s.id));
   const etape = Math.min(range, Math.max(0, steps.length - 1));
 
-  const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
-  const f = (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts);
-  // T142 — le midi de demain, mis de côté ce soir : compris dans `parts`, et
-  // c'est la sortie qui le range.
-  const midi = (i >= 0 && !lecture ? jeu.midi?.[i] : null) ?? 0;
+  const { parts, midi, f, cuisinees } = mesureDeLaFiche(jeu, calc, i, p, lecture, lues);
   const pSoir = platDuSoir(p, midi);
 
   /**
@@ -226,6 +232,7 @@ function Fiche({
       repas: creneau.repas,
       plat: pSoir,
       parts,
+      cuisinees,
       midi,
       rangement,
       sortie: marque,
@@ -328,11 +335,14 @@ function Fiche({
         i={i}
         p={p}
         parts={parts}
+        midi={midi}
         f={f}
         jeu={jeu}
         calc={calc}
         choix={choix}
         choisir={choisir}
+        regle={cuisinees !== null}
+        regler={i >= 0 || lecture ? regler : undefined}
         geste={
           <Bouton large onClick={commencer}>
             {etape > 0 ? `Reprendre à l’étape ${etape + 1}` : "Cuisiner ce plat"}
@@ -363,11 +373,14 @@ function Fiche({
         i={i}
         p={p}
         parts={parts}
+        midi={midi}
         f={f}
         jeu={jeu}
         calc={calc}
         choix={choix}
         choisir={choisir}
+        regle={cuisinees !== null}
+        regler={i >= 0 || lecture ? regler : undefined}
         geste={
           steps.length ? (
             <Bouton variante="primaire" large onClick={() => void poserReglage(cleP, true)}>
@@ -389,7 +402,7 @@ function Fiche({
     return (
       <>
         {tete}
-        <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} calc={calc} />
+        <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} calc={calc} />
         <Pied>
           <Bouton large onClick={() => setIngr(false)}>
             Revenir à l’étape {etape + 1}
@@ -462,11 +475,14 @@ function Preparer({
   i,
   p,
   parts,
+  midi,
   f,
   jeu,
   calc,
   choix,
   choisir,
+  regle,
+  regler,
   geste,
 }: {
   calc: Calcul;
@@ -476,10 +492,14 @@ function Preparer({
   i: number;
   p: Plat;
   parts: number;
+  midi: number;
   f: number;
   jeu: Jeu;
   choix: Readonly<Record<string, string>>;
   choisir: (ref: string, id: string) => void;
+  /** T235 — un doigt a changé la quantité, et le geste qui la change. */
+  regle: boolean;
+  regler: ((parts: number | null) => void) | undefined;
   geste: ReactNode;
 }) {
   const m = miseEnPlace(p, parts, f, jeu.catalogue.foyer);
@@ -498,7 +518,7 @@ function Preparer({
           <span>{muet.long}</span>
         </div>
       ) : null}
-      <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} calc={calc}>
+      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} calc={calc} regle={regle} regler={regler}>
         {m.rien ? null : (
           <div className="co-mep">
             <Section titre="Pour ranger à la fin">
@@ -834,6 +854,7 @@ const LA = new Set(["en stock", "au garde-manger", "déjà là"]);
 function Ingredients({
   p,
   parts,
+  midi = 0,
   f,
   jeu,
   i,
@@ -841,6 +862,8 @@ function Ingredients({
   choix = {},
   choisir,
   calc,
+  regle = false,
+  regler,
   children,
 }: {
   /** Le calcul de la semaine : d'où sort la base d'une ligne faite maison. */
@@ -848,11 +871,17 @@ function Ingredients({
   /** T167 — la farine prise, par `ref`, et le geste qui la change. */
   choix?: Readonly<Record<string, string>>;
   choisir?: (ref: string, id: string) => void;
+  /** T235 — la quantité se règle avant de cuisiner ; en cours de route, elle est
+   *  dans la casserole. */
+  regle?: boolean;
+  regler?: ((parts: number | null) => void) | undefined;
   /** Le créneau de la fiche : la provenance lit ce que la carte de 15 h y
    *  disait là (`Jeu.dejaLa`), comme la liste de courses. */
   i: number;
   p: Plat;
   parts: number;
+  /** T142 — les parts mises de côté pour demain midi, comprises dans `parts`. */
+  midi?: number;
   f: number;
   // LE JEU, ET PLUS LE SEUL CATALOGUE : la provenance d'un ingrédient dépend de
   // ce qu'il reste au garde-manger, que le rejeu du journal repose sur le jeu.
@@ -880,16 +909,31 @@ function Ingredients({
   const table = aTable(jeu, p, parts, i, enStock);
   return (
     <div className="co-corps">
+      {regler ? (
+        <Section titre="Combien de parts ?">
+          <Rangee>
+            <Compteur
+              nom="parts à cuisiner"
+              valeur={produit}
+              min={p.lotEntier ? p.portions : 1}
+              max={99}
+              pas={p.lotEntier ? p.portions : 1}
+              onChange={regler}
+            />
+            {regle ? <Bouton variante="discret" onClick={() => regler(null)}>Comme d’habitude</Bouton> : null}
+          </Rangee>
+        </Section>
+      ) : null}
       <div className="co-encart">
         <Icone nom="info" />
         <span>
           {produit > parts + 0.05 ? (
             <>
-              <b>Recette entière : {fmt(produit)} parts</b> pour {fmt(parts)} ce soir{garde ? " — le reste se garde" : ""}.{" "}
+              <b>{regle ? "On cuisine" : "Recette entière :"} {fmt(produit)} parts.</b> {phraseDesParts(parts, midi, garde)}{" "}
             </>
           ) : (
             <>
-              <b>Pour {fmt(parts)} parts.</b>{" "}
+              <b>Pour {fmt(parts)} parts.</b> {midi ? phraseDesParts(parts, midi, false) : null}{" "}
             </>
           )}
           {/* LE RÔLE, DANS LA LIGNE QUI PORTE DÉJÀ LES PARTS, parce que c'est

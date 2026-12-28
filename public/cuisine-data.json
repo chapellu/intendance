@@ -24849,7 +24849,7 @@
     }
    ],
    "role": "plat",
-   "format": "cake",
+   "format": null,
    "avec": [],
    "steps": [
     {
@@ -24980,8 +24980,7 @@
    "actifMin": 12,
    "accepts": [],
    "creneaux": [
-    "dejeuner",
-    "diner"
+    "dessert"
    ],
    "transportable": true,
    "sansReste": null,
@@ -61121,7 +61120,7 @@
     }
    ],
    "role": "plat",
-   "format": "cake",
+   "format": null,
    "avec": [],
    "steps": [
     {
@@ -61249,8 +61248,7 @@
    "actifMin": 12,
    "accepts": [],
    "creneaux": [
-    "dejeuner",
-    "diner"
+    "dessert"
    ],
    "transportable": true,
    "sansReste": null,
@@ -64802,7 +64800,7 @@
     }
    ],
    "role": "plat",
-   "format": "cake",
+   "format": null,
    "avec": [],
    "steps": [
     {
@@ -64914,8 +64912,7 @@
    "actifMin": 10,
    "accepts": [],
    "creneaux": [
-    "dejeuner",
-    "diner"
+    "dessert"
    ],
    "transportable": true,
    "sansReste": null,
@@ -72844,7 +72841,7 @@
     }
    ],
    "role": "plat",
-   "format": "cake",
+   "format": null,
    "avec": [],
    "steps": [
     {
@@ -72936,8 +72933,7 @@
    "actifMin": 5,
    "accepts": [],
    "creneaux": [
-    "dejeuner",
-    "diner"
+    "dessert"
    ],
    "transportable": true,
    "sansReste": null,
@@ -85163,7 +85159,7 @@
     }
    ],
    "role": "plat",
-   "format": "cake",
+   "format": null,
    "avec": [],
    "steps": [
     {
@@ -85293,8 +85289,7 @@
    "actifMin": 12,
    "accepts": [],
    "creneaux": [
-    "dejeuner",
-    "diner"
+    "dessert"
    ],
    "transportable": true,
    "sansReste": null,

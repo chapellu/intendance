@@ -127,6 +127,12 @@ export interface DecisionCreneau {
    * avec lui. Optionnel et non indexé, donc sans migration.
    */
   maison?: string[];
+  /**
+   * T235 — combien de parts en CUISINER, réglé sur la fiche. `parts` dit combien
+   * on est à table ; ceci, la taille de la casserole. Suit le plat, tombe avec
+   * lui. Absent : la taille habituelle. Non indexé, donc sans migration.
+   */
+  cuisine?: number;
   maj: number;
 }
 

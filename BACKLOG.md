@@ -7446,3 +7446,44 @@ Décidé le 27/12, d'après l'année simulée (T230).
 - [ ] Le melon se jette encore un peu : l'année simulée ne le mange ni en entrée ni au dîner, à revoir à l'usage
 - [ ] De novembre à mars, encore 40 goûters sans fruit, souvent la veille des courses
 - [ ] Les cerises n'y sont pas : le noyau
+
+## T232 — Un déjeuner qui en est un, et des parts qui comptent juste
+
+Vu au téléphone les 27 et 28/12.
+
+- [x] « Pour 5,5 ce soir » à une table de 2,5 : lire un autre plat lui prêtait les parts et le facteur du plat prévu, demain midi compris. Le cuisiner notait 5,5 parts mangées
+- [x] La fiche du plat prévu sépare la table et demain midi
+- [x] Au midi, ce qui se fait en une demi-heure passe d'abord : l'écran proposait une tarte d'une heure et un mijoté
+- [x] Un reste ou un plat sans rien qui tienne au corps dit avec quoi le compléter, parmi ce qui est là
+- [x] Une quarantaine de plats faisables sans courses se cachaient sous « Voir plus », titre « Avec des courses ». Deux boutons, qui disent ce qu'ils cachent
+- [x] Cinq gâteaux sucrés se proposaient au dîner, faute de créneau
+- [x] Le cockpit et « Repas » ne nomment pas toujours le même déjeuner : deux classements (T234)
+- [ ] Ce qui complète un reste ne se décompte pas du stock
+
+## T233 — La liste de courses lit le stock
+
+Vu au téléphone le 28/12 : la liste redemandait ce qu'il y avait déjà.
+
+- [x] La semaine ne voyait que le relevé d'origine : un surgelé ajouté à la main, ou rentré des courses, restait à acheter. « Ce soir », lui, disait « rien à acheter »
+- [x] « Il y en a » n'est pas « il y en a assez » : la liste demande ce qui manque, plat après plat
+- [x] Ranger un article ne l'efface pas : il passe sous « Déjà rangés »
+- [x] « Vous en voulez 24 » à côté de « 36 pots » : le seuil et la cible. La ligne dit « il en reste 4 pots sur 36 »
+- [x] Deux boîtes de 115 g comptaient pour 1,7 boîte de 135 g
+- [x] Un zéro venu de la ration estimée se disait sûr
+- [x] Ce que l'app n'a jamais compté est une question, à part : « J'en ai » ou « Il en faut ». La copie pour le drive le met aussi à part
+
+## T234 — Un seul déjeuner
+
+- [x] Le cockpit nomme la première carte du midi de « Repas » ; son classement à part a disparu
+- [x] Le midi de « Repas » ne reprend plus le plat du dîner (T217 ne valait que pour le cockpit)
+- [x] Au midi, ce qui se fait avec le stock passe d'abord, même un jour de courses
+
+## T235 — Combien de parts ?
+
+Demandé le 28/12 : changer la quantité sur la fiche, comme sur Marmiton.
+
+- [x] « − n + » en tête de la fiche, avant de cuisiner : les ingrédients, les étapes et le récipient suivent
+- [x] Sur le plat prévu, le réglage reste, et la liste de courses achète pour cette quantité
+- [x] Cuisiné, le stock descend de ce qu'on a fait et les restes grossissent d'autant
+- [x] Un plat bâti sur un objet entier (un poulet) va de lot en lot
+- [ ] Des invités devant un plat qui se garde : la fiche compte la table habituelle, le surplus en restes. « Rien gardé » le corrige à la fin

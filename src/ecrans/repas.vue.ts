@@ -8,6 +8,7 @@
 // attendent », et elles n'ont pas de bouton.
 
 import { jourISO } from "../db/schema";
+import { complement, platDuReste } from "../model/complement";
 import { bandRepas } from "../model/depot";
 import { joue, lotsReserves, lotVise, SAUTE, type Jeu } from "../model/jeu";
 import type { CarteDuSoir, PropositionDuSoir } from "../model/pause";
@@ -80,6 +81,12 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
   const routines = cat.creneaux.routines?.liste ?? [];
   const jour0 = jeu.jours[0];
   const iso = jour0 ? jourISO(jour0.date) : "";
+  // T232 — un velouté seul n'est pas un déjeuner : la ligne dit avec quoi.
+  const complete = (type: string): string => {
+    const p = soir?.ici && platDuReste(cat, type);
+    const avec = p ? complement(cat, p, soir!.ici!) : [];
+    return avec.length ? `, avec ${avec.map((x) => x.nom).join(" et ")}` : "";
+  };
 
   // ── le petit-déjeuner
   const pdj = routines.find((r) => r.repas === "petit-dejeuner");
@@ -143,14 +150,14 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
         geste: pas,
       });
     else if (pose === RESTE_DE_LA_VEILLE && de)
-      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}`, ...pasReste });
+      out.push({ cle: "dejeuner", texte: `Midi : le reste de ${jeu.plats[de]?.titre ?? nomDuType(de)}${complete(de)}`, ...pasReste });
     else if (joue(pose) && jeu.plats[pose] && !(pose === RESTE_DE_LA_VEILLE && vise && !viseLa))
       out.push({
         cle: "dejeuner",
         texte: vise && pose === RESTE_DE_LA_VEILLE ? `Midi : le reste prévu — ${nomDuType(vise.type)}` : `Midi : ${jeu.plats[pose]!.titre}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau } as Route } : {}),
       });
-    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}`, ...pasReste });
+    else if (reste) out.push({ cle: "dejeuner", texte: `Midi : le reste au frigo — ${nomDuType(reste.type)}${complete(reste.type)}`, ...pasReste });
     else if (ration && !soir?.dejeuner?.plat)
       out.push({
         cle: "dejeuner",
@@ -163,7 +170,7 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
       const d = soir.dejeuner;
       out.push({
         cle: "dejeuner",
-        texte: `Midi : ${d.plat.titre}${d.chioca ? " (Chioca)" : ""} — ${d.manque ? `${d.manque} article à acheter` : "rien à acheter"}`,
+        texte: `Midi : ${d.titre}${d.chioca ? " (Chioca)" : ""} — ${d.manque ? `${d.manque} article${d.manque > 1 ? "s" : ""} à acheter` : "rien à acheter"}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau, plat: d.plat.id } as Route } : {}),
         // T206 — PAS CUISINÉ, C'EST L'OMELETTE QUI SE COMPTE : la ligne le
         // dit le matin, pas seulement après coup.

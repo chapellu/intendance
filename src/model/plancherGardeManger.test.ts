@@ -239,6 +239,7 @@ describe("T41 — aucun arbitrage cuisiner/acheter, l'objet dicte le canal", () 
     const [ligne] = sousLeurPlancher(catalogue, placard(), [{ ingredient: "mais", niveau: 9 }]);
     expect(Object.keys(ligne!).sort()).toEqual([
       "a",
+      "cible",
       "confiance",
       "fond",
       "ingredient",
