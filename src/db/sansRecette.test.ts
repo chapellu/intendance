@@ -5,7 +5,7 @@ import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 import { lireCatalogue } from "../model/catalogue";
-import { depannages, FECULENT_G, FROMAGE_G, LEGUME_G, prisesDuRepas } from "../model/depannage";
+import { COLIN_G, depannages, FECULENT_G, FROMAGE_G, LEGUME_G, POMME_DE_TERRE_G, prisesDuRepas } from "../model/depannage";
 import { contexte, rejouer, type Evenement, type EvtEntree } from "../model/journal";
 import type { Catalogue } from "../model/types";
 import { annulerEvenement, dejaCuisine, lireJournal, mangerSansRecette } from "./journal";
@@ -191,6 +191,64 @@ describe("T229 — « On mange ça »", () => {
       expect((await rejeu()).parIngredient.has("fromage-rape")).toBe(false);
     },
   );
+
+  test.each([
+    ["pomme-de-terre", "pommes de terre", 2000, POMME_DE_TERRE_G],
+    ["colin-surgele", "colin", 1000, COLIN_G],
+  ] as const)("%s pesé : le sac ou le sachet reste entamé, moins la portion de la table", async (id, nom, total, portion) => {
+    await base.evenements.clear();
+    await base.evenements.add(entree([ligne(id, 1, "sec", total)]));
+    const d = { denrees: [{ id, nom }] };
+    const g = portion * vide.foyer.parts;
+    expect(prisesDuRepas(vide, d, await rejeu())).toEqual([{ ingredient: id, grammes: g }]);
+
+    const evt = (await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT))!;
+    const apres = (await rejeu()).parIngredient.get(id)!;
+    expect(apres.grammes).toBe(total - g);
+    expect(apres.unites).toBe(1);
+
+    await annulerEvenement(base, evt);
+    expect((await rejeu()).parIngredient.get(id)!.grammes).toBe(total);
+  });
+
+  test("jamais plus que ce qui reste en pommes de terre", async () => {
+    await base.evenements.clear();
+    await base.evenements.add(entree([ligne("pomme-de-terre", 1, "sec", 100)]));
+    const d = { denrees: [{ id: "pomme-de-terre", nom: "pommes de terre" }] };
+    expect(prisesDuRepas(vide, d, await rejeu())).toEqual([{ ingredient: "pomme-de-terre", grammes: 100 }]);
+  });
+
+  test.each([
+    ["pomme-de-terre", "pommes de terre"],
+    ["colin-surgele", "colin"],
+  ])("%s non pesé : le premier repas ouvre le lot, le suivant le finit", async (id, nom) => {
+    await base.evenements.clear();
+    await base.evenements.add(entree([{ ingredient: id, unites: 1, zone: null, etat: "sec", parUnite: null }]));
+    const d = { denrees: [{ id, nom }] };
+    expect(prisesDuRepas(vide, d, await rejeu())).toEqual([{ ingredient: id, entame: true }]);
+    await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "diner" }, MAINTENANT);
+    // Le poids que le fond prête au paquet ne compte pas : le lot est ouvert, sans portion.
+    const ouvert = (await rejeu()).parIngredient.get(id)!;
+    expect(ouvert.unites).toBe(1);
+    expect(ouvert.lots.map((l) => l.etat)).toEqual(["entame"]);
+    expect(ouvert.lots[0]!.entame).toBeNull();
+    await mangerSansRecette(base, vide, d, { jour: JOUR, repas: "dejeuner" }, MAINTENANT);
+    expect((await rejeu()).parIngredient.has(id)).toBe(false);
+  });
+
+  test("les pommes de terre ne sont proposées que s'il en reste une portion pour la table", async () => {
+    const idees = async (grammes?: number) => {
+      await base.evenements.clear();
+      await base.evenements.add(entree([
+        ligne("pomme-de-terre", 1, "sec", grammes), ligne("haricots-verts-surgeles", 1, "sec"), ligne("colin-surgele", 1, "sec"),
+      ]));
+      const r = await rejeu();
+      return depannages(vide, new Set(r.parIngredient.keys()), r).flatMap((x) => x.denrees.map((y) => y.id));
+    };
+    expect(await idees(POMME_DE_TERRE_G * vide.foyer.parts - 1)).not.toContain("pomme-de-terre");
+    expect(await idees(POMME_DE_TERRE_G * vide.foyer.parts)).toContain("pomme-de-terre");
+    expect(await idees()).toContain("pomme-de-terre");
+  });
 
   test("un événement d'avant, `{ ingredient }` seul, se rejoue comme avant : une unité", async () => {
     await base.evenements.add({
