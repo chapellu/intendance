@@ -23,6 +23,7 @@ import {
   type ModeRecherche,
 } from "./repertoire.vue";
 import type { Jeu } from "../model/jeu";
+import { outilsQuiManquent } from "../model/acquisitions";
 
 /** Une quarantaine de plats : ce qu'on feuillette avant de se dire qu'il faut chercher. */
 const PAGE = 40;
@@ -55,7 +56,7 @@ export function Repertoire() {
 
   const lexique = useMemo(() => (catalogue ? lexiqueDesIngredients(catalogue.plats) : null), [catalogue]);
   const vue = useMemo(
-    () => (catalogue && lexique ? vueDuRepertoire(catalogue.plats, requete, mode, lexique) : null),
+    () => (catalogue && lexique ? vueDuRepertoire(catalogue.plats, requete, mode, lexique, outilsQuiManquent(catalogue)) : null),
     [catalogue, lexique, requete, mode],
   );
 
@@ -166,6 +167,12 @@ function Ligne({ l, jeu, detail }: { l: LigneRepertoire; jeu: Jeu; detail: boole
             <>
               {" · "}
               <span className="co-muet">{l.sansRecette}</span>
+            </>
+          ) : null}
+          {l.outil ? (
+            <>
+              {" · "}
+              <span className="co-muet">{l.outil}</span>
             </>
           ) : null}
         </div>

@@ -8,7 +8,8 @@ import { creerJeu, type Jeu } from "../model/jeu";
 import type { Catalogue, Noeud } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { creneauDeLecture } from "./repertoire.vue";
-import { creneauDeLaFiche, genreEnClair, phraseCout, phraseOuvre, vueSavoirFaire } from "./savoirFaire.vue";
+import { avecDeclarations } from "../model/acquisitions";
+import { creneauDeLaFiche, genreEnClair, phraseCout, phraseOuverte, phraseOuvre, vueSavoirFaire } from "./savoirFaire.vue";
 
 const noeud = (o: Partial<Noeud> & { id: string }): Noeud => ({
   titre: o.id,
@@ -25,7 +26,15 @@ const noeud = (o: Partial<Noeud> & { id: string }): Noeud => ({
 const plat = (id: string, needs: string[]) => ({ id, titre: `Plat ${id}`, steps: [{ needs }] });
 
 function catalogue(noeuds: Noeud[], plats: ReturnType<typeof plat>[]): Catalogue {
-  return { noeuds, plats, conservation: [], chaines: {}, capacitesNatives: [] } as unknown as Catalogue;
+  return {
+    noeuds,
+    plats,
+    conservation: [],
+    chaines: {},
+    capacitesNatives: [],
+    foyer: { outils: {} },
+    gardeManger: { denrees: [] },
+  } as unknown as Catalogue;
 }
 
 describe("les phrases", () => {
@@ -41,6 +50,14 @@ describe("les phrases", () => {
     expect(phraseOuvre(4, ["sous vide"])).toBe("ouvre 4 recettes, garde sous vide");
     expect(phraseOuvre(0, ["sous vide"])).toBe("garde sous vide");
   });
+  test("ce qui vient de s'ouvrir, en une ligne", () => {
+    const r = (t: string) => ({ titre: t });
+    expect(phraseOuverte([r("A"), r("B"), r("C"), r("D")], [], [])).toBe("4 recettes de plus, dont A, B");
+    expect(phraseOuverte([r("A")], [], [])).toBe("1 recette de plus : A");
+    expect(phraseOuverte([], ["en lacto-fermentation"], [])).toBe("Se garde aussi en lacto-fermentation");
+    expect(phraseOuverte([], [], ["Stériliser"])).toBe("Se déclare maintenant : Stériliser");
+    expect(phraseOuverte([], [], [])).toBe("Rien de plus ne s’ouvre pour l’instant.");
+  });
 });
 
 describe("la vue", () => {
@@ -55,12 +72,20 @@ describe("la vue", () => {
   );
   const vue = vueSavoirFaire(cat);
 
-  test("les acquis sont des titres, sans rien d'autre", () => {
-    expect(vue.acquis).toEqual(["Gaufrier"]);
+  test("les acquis sont des titres, et ce que dit le catalogue ne se rend pas", () => {
+    expect(vue.acquis).toEqual([{ id: "a", titre: "Gaufrier", rendable: false, emporte: [] }]);
   });
 
   test("un nœud qui n'ouvre rien est absent", () => {
     expect(vue.pasEncore.map((l) => l.titre)).toEqual(["Bocaux", "Stériliser"]);
+  });
+
+  test("chaque ligne a son geste ; inactif, il dit pourquoi", () => {
+    expect(vue.pasEncore.map((l) => [l.geste, l.raison])).toEqual([
+      ["On l’a", null],
+      ["On sait faire", "D'abord : Bocaux."],
+    ]);
+    expect(vue.pasEncore[0]!.apresGeste).toBe("1 recette de plus : Plat p1 ; se déclare maintenant : Stériliser");
   });
 
   test("un outil dit son titre, son genre, ce qu'il ouvre et son coût", () => {
@@ -99,14 +124,54 @@ describe("ce qu'on a", () => {
         noeud({ id: "geler", titre: "Congeler en portions", genre: "savoir-faire", acquis: true }),
       ]),
     );
-    expect(vue.acquis).toEqual(["Cocotte 7,5 L", "Congélateur", "Gaufrier", "Congeler en portions"]);
+    expect(vue.acquis.map((a) => a.titre)).toEqual(["Cocotte 7,5 L", "Congélateur", "Gaufrier", "Congeler en portions"]);
   });
 
   test("un équipement qui est un nœud non acquis reste dans « Pas encore »", () => {
     const vue = vueSavoirFaire(avecFoyer([noeud({ id: "gaufrier", titre: "Gaufrier" })]));
-    expect(vue.acquis).toEqual(["Cocotte 7,5 L", "Congélateur"]);
+    expect(vue.acquis.map((a) => a.titre)).toEqual(["Cocotte 7,5 L", "Congélateur"]);
     expect(vue.pasEncore.map((l) => l.titre)).toEqual(["Gaufrier"]);
     expect(vue.pasEncore[0]!.recettes).toEqual([{ id: "p", titre: "Plat p" }]);
+  });
+});
+
+describe("un outil qui n'ouvre rien seul, mais vient d'abord", () => {
+  const cat = catalogue(
+    [
+      noeud({ id: "bocaux", titre: "Bocaux", capacites: [] }),
+      noeud({ id: "lacto", titre: "Lacto-fermenter", genre: "savoir-faire", prerequis: ["bocaux"] }),
+      noeud({ id: "seul", titre: "Inutile", capacites: [] }),
+    ],
+    [plat("p", ["lacto"])],
+  );
+
+  test("il se montre après ce qui ouvre, et se déclare", () => {
+    const vue = vueSavoirFaire(cat);
+    expect(vue.pasEncore.map((l) => [l.titre, l.ouvre, l.raison])).toEqual([
+      ["Lacto-fermenter", "ouvre 1 recette", "D'abord : Bocaux."],
+      ["Bocaux", "sert d’abord à : Lacto-fermenter", null],
+    ]);
+    expect(vue.pasEncore[1]!.apresGeste).toBe("Se déclare maintenant : Lacto-fermenter");
+  });
+
+  test("déclaré, il passe dans « On a » et se rend ; rendre emporte ce qui tient dessus", () => {
+    const apres = vueSavoirFaire(avecDeclarations(cat, [{ noeud: "bocaux", le: "2026-12-28" }, { noeud: "lacto", le: "2026-12-28" }]));
+    expect(apres.pasEncore).toEqual([]);
+    expect(apres.acquis).toEqual([
+      { id: "bocaux", titre: "Bocaux", rendable: true, emporte: ["bocaux", "lacto"] },
+      { id: "lacto", titre: "Lacto-fermenter", rendable: true, emporte: ["lacto"] },
+    ]);
+  });
+});
+
+describe("le foyer réel", () => {
+  const vrai = lireCatalogue(JSON.parse(readFileSync("public/cuisine-data.json", "utf8")) as unknown);
+  test("chaque outil préalable d'une ligne se déclare depuis l'écran", () => {
+    const vue = vueSavoirFaire(vrai);
+    const montres = new Set(vue.pasEncore.map((l) => l.id));
+    for (const n of vrai.noeuds)
+      if (!n.acquis && montres.has(n.id)) for (const p of n.prerequis) expect(montres.has(p) || vrai.noeuds.find((x) => x.id === p)!.acquis).toBe(true);
+    expect(montres.has("bocaux-a-joint")).toBe(true);
   });
 });
 

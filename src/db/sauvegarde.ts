@@ -9,6 +9,10 @@
 // LE MÊME FICHIER SERT À MESURER L'USAGE RÉEL. Le journal date chaque geste :
 // combien par semaine, combien de corrections, combien de jours sans rien.
 //
+// LES ACQUISITIONS DÉCLARÉES (« On l'a », v7) Y SONT COMME LE RESTE : toute
+// table de la base part dans le fichier. Une sauvegarde d'avant la v7 n'en a
+// pas, et la restaurer laisse la table vide — rien de déclaré.
+//
 // Une seule chose n'en sort pas : la clé de l'appareil qui ouvre les
 // références du magasin (`magasin|cle`). C'est un secret par appareil ; elle se
 // recolle sur le nouveau téléphone. Une restauration garde celle qui est là.
@@ -77,6 +81,7 @@ export function resumer(s: Pick<Sauvegarde, "tables">): string[] {
     [n("creneaux"), "plat prévu", "plats prévus"],
     [n("operations"), "opération bancaire", "opérations bancaires"],
     [n("echeances") + n("enveloppes"), "ligne de budget", "lignes de budget"],
+    [n("acquisitions"), "outil ou savoir-faire déclaré", "outils ou savoir-faire déclarés"],
   ];
   return lignes.filter(([k]) => k > 0).map(([k, un, plusieurs]) => `${k} ${k > 1 ? plusieurs : un}`);
 }

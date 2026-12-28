@@ -1,6 +1,7 @@
 // La sauvegarde : toute la base aller-retour, sauf la clé de l'appareil.
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { declarer, lireAcquisitions } from "./acquisitions";
 import { lireAchatsTickets, retenirAchatTicket } from "./achatsTickets";
 import { CLE_CLE } from "./references";
 import { CLE_DERNIERE, demanderLaPersistance, exporterBase, FORMAT, lireSauvegarde, nomDuFichier, restaurer, resumer } from "./sauvegarde";
@@ -55,6 +56,29 @@ describe("restaurer", () => {
     await retenirAchatTicket(a, "2026-12-02", 41.5, 12);
     await restaurer(JSON.parse(JSON.stringify(await exporterBase(a))), b);
     expect(await lireAchatsTickets(b)).toEqual([{ jour: "2026-12-02", montant: 4150, lignes: 12 }]);
+  });
+
+  test("les outils et savoir-faire déclarés passent dans la sauvegarde, date comprise", async () => {
+    await declarer("gaufrier", a, new Date(2026, 11, 20, 18, 0));
+    await declarer("bocaux-a-joint", a, new Date(2026, 11, 21, 9, 0));
+    await declarer("bocaux-a-joint", b, new Date(2020, 0, 1));
+    const s = JSON.parse(JSON.stringify(await exporterBase(a)));
+    expect(resumer(s)).toContain("2 outils ou savoir-faire déclarés");
+    await restaurer(s, b);
+    expect(await lireAcquisitions(b)).toEqual(await lireAcquisitions(a));
+    expect((await lireAcquisitions(b)).map((x) => [x.noeud, x.le])).toEqual([
+      ["bocaux-a-joint", "2026-12-21"],
+      ["gaufrier", "2026-12-20"],
+    ]);
+  });
+
+  test("une sauvegarde d'avant les acquisitions se restaure, et n'en laisse aucune", async () => {
+    await declarer("gaufrier", b);
+    const s = await exporterBase(a);
+    delete s.tables["acquisitions"];
+    s.schema = 6;
+    await restaurer(JSON.parse(JSON.stringify(s)), b);
+    expect(await lireAcquisitions(b)).toEqual([]);
   });
 
   test("l'aller-retour rend la même base, et ÉCRASE ce qui était là", async () => {

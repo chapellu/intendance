@@ -15,6 +15,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { calculer, type Calcul } from "../model/calcul";
+import { avecDeclarations } from "../model/acquisitions";
 import { chargerCatalogue } from "../model/catalogue";
 import { creerJeu, joue, type Choix, type Jeu } from "../model/jeu";
 import type { Catalogue, Plat } from "../model/types";
@@ -38,7 +39,8 @@ import { reporterLesPoses } from "./report";
 import { hydrater, oublier, poser, prevoirGamelle, reglerParts, toutOublier } from "./semaine";
 
 /** Le catalogue, chargé une fois pour la vie de l'onglet. Il ne change pas en
- *  cours de route : c'est un asset, pas une donnée vivante. */
+ *  cours de route : c'est un asset, pas une donnée vivante. Seules les
+ *  acquisitions déclarées s'y ajoutent, et elles suivent la base. */
 export function useCatalogue(): { catalogue: Catalogue | null; erreur: Error | null } {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [erreur, setErreur] = useState<Error | null>(null);
@@ -57,7 +59,17 @@ export function useCatalogue(): { catalogue: Catalogue | null; erreur: Error | n
     };
   }, []);
 
-  return { catalogue, erreur };
+  // CE QUE LE FOYER A DÉCLARÉ S'AJOUTE ICI, UNE FOIS POUR TOUS LES ÉCRANS
+  // (`model/acquisitions.ts`). On attend la table comme on attend le
+  // catalogue : rendre l'export seul un instant ferait clignoter un verrou sur
+  // une recette que le foyer vient d'ouvrir.
+  const declarations = useLiveQuery(() => base.acquisitions.toArray(), []);
+  const vu = useMemo(
+    () => (catalogue && declarations ? avecDeclarations(catalogue, declarations) : null),
+    [catalogue, declarations],
+  );
+
+  return { catalogue: vu, erreur };
 }
 
 /**
