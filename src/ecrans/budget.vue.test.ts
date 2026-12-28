@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { DonneesBudget } from "../db/budget";
-import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesCourses, vueDesProvisions, vueDuMois, vueDuReleve } from "./budget.vue";
+import { dans, dateCourte, MOT_ETAT, nomDuMois, ligneDesCourses, rythmeDuMois, vueDesCourses, vueDesProvisions, vueDuMois, vueDuReleve } from "./budget.vue";
 
 const JOUR = "2026-11-07";
 const vide: DonneesBudget = { echeances: [], enveloppes: [], revenus: [], solde: null, depart: null, lieu: null, projets: [], courant: null };
@@ -123,5 +123,38 @@ describe("les courses d'après les tickets", () => {
     expect(v.depense).toBeNull();
     expect(v.texte).toBe("Aucun ticket n’est encore rentré ce mois-ci.");
     expect(v.texte).not.toContain("0 €");
+  });
+});
+
+describe("le rythme du mois", () => {
+  const alim = [{ categorie: "alimentation" as const, montant: 60_000 }];
+  const achat = (jour: string, montant: number) => ({ jour, montant, lignes: 5 });
+
+  test("ne dit rien jusqu'au 10 du mois, même au-dessus du plafond", () => {
+    expect(rythmeDuMois(90_000, 60_000, "2026-12-10")).toBeNull();
+    expect(rythmeDuMois(90_000, 60_000, "2026-12-03")).toBeNull();
+  });
+  test("ne dit rien quand le rythme tient sous le plafond", () => {
+    expect(rythmeDuMois(21_200, 60_000, "2026-12-15")).toBeNull();
+    expect(rythmeDuMois(60_000, 60_000, "2026-12-31")).toBeNull();
+  });
+  test("projette le mois entier quand le rythme dépasse le plafond", () => {
+    // 400 € au 15 d'un mois de 31 jours → 826,67 €
+    expect(rythmeDuMois(40_000, 60_000, "2026-12-15")).toBe(82_667);
+    // février : 28 jours
+    expect(rythmeDuMois(40_000, 60_000, "2027-02-14")).toBe(80_000);
+  });
+
+  test("la ligne reprend le chiffre des tickets, sans phrase de rythme sous le plafond", () => {
+    expect(ligneDesCourses(alim, [achat("2026-12-02", 21_200)], "2026-12-28")).toBe("Courses de décembre : 212 € sur 600 €");
+  });
+  test("la ligne ajoute une phrase quand le mois dépasse", () => {
+    const l = ligneDesCourses(alim, [achat("2026-12-02", 55_000)], "2026-12-20")!;
+    expect(l).toContain("Courses de décembre : 550 € sur 600 €");
+    expect(l).toContain("à ce rythme, le mois finit vers 853 €");
+  });
+  test("la ligne ne dit rien sans enveloppe alimentation ni ticket du mois", () => {
+    expect(ligneDesCourses([], [achat("2026-12-02", 100)], "2026-12-28")).toBeNull();
+    expect(ligneDesCourses(alim, [achat("2026-11-02", 100)], "2026-12-28")).toBeNull();
   });
 });

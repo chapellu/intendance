@@ -15,6 +15,7 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCourses`).
 
 import { useEffect, useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import {
   annulerRangement,
   base,
@@ -26,6 +27,8 @@ import {
   viderCourses,
 } from "../db";
 import { ajouterALaListe, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { lireAchatsTickets } from "../db/achatsTickets";
+import { useBudget } from "../db/budget";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { useClaude } from "../db/boite";
 import { chemin } from "../nav/routes";
@@ -39,6 +42,7 @@ import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
 import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
 import { listeParIngredient } from "./ticket.vue";
+import { ligneDesCourses } from "./budget.vue";
 import {
   aVerifierParRaison,
   quantiteDeLArticle,
@@ -104,6 +108,10 @@ function Contenu({
   // UN SEUL « ANNULER » POUR L'ÉCRAN : ce qu'on vient d'acheter, de mettre
   // sur la liste ou d'en retirer. Deux toasts se poseraient au même endroit.
   const [dernier, setDernier] = useState<Fait | null>(null);
+  // LE MOIS FACE À L'ENVELOPPE, en une ligne : la décision d'acheter se prend ici.
+  const budget = useBudget();
+  const achats = useLiveQuery(() => lireAchatsTickets(base), []);
+  const ligneDuMois = budget && achats ? ligneDesCourses(budget.enveloppes, achats, jourISO(new Date())) : null;
   const aVerifier = useMemo(() => aVerifierParRaison(calc.aVerifier), [calc.aVerifier]);
   // T179 — LES RÉFÉRENCES DU MAGASIN, quand le téléphone en a une copie. Elles
   // annotent la ligne ; elles ne la font ni n'en retirent aucune.
@@ -218,6 +226,11 @@ function Contenu({
             onAjoute={setDernier}
           />
         </Partage>
+        {ligneDuMois ? (
+          <LienBouton variante="discret" large href={chemin({ ecran: "enveloppes" })}>
+            {ligneDuMois}
+          </LienBouton>
+        ) : null}
         {/* CE QUI RESTE À PRENDRE, sans ce qui est déjà dans le sac : c'est le
             compte qu'on lit en marchant, et celui que « Copier » emporte. */}
         <Note>
