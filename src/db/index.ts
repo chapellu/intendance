@@ -8,4 +8,4 @@ export { ajouterAuStock, annulerAjout, annulerRangement, cleDeLArticle, lireCour
 export { lireStock, amorcer, ajouterLot, corrigerLot, retirerLot, retirerLots, reamorcer, auModele, hydraterStock } from "./stock";
 export { reporterLesPoses } from "./report";
 export type { Report } from "./report";
-export { clePlancher, clePlancherDenree, lireDecisions, lirePlanchersDenrees, poserPlancher, poserPlancherDenree, retirerPlancherDenree, validesParmi } from "./planchers";
+export { accepterMoins, cleMoins, lireMoins, refuserMoins, clePlancher, clePlancherDenree, lireDecisions, lirePlanchersDenrees, poserPlancher, poserPlancherDenree, retirerPlancherDenree, validesParmi } from "./planchers";

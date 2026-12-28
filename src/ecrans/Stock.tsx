@@ -35,6 +35,7 @@ import { ajouterLot, base, jourISO, retirerLot, retirerLots, type LotStock } fro
 import {
   useCatalogue,
   useJournal,
+  useMoins,
   usePlacard,
   usePlanchers,
   usePlanchersDenrees,
@@ -43,6 +44,7 @@ import {
 import { annulerEvenement, corrigerLigne, corrigerPieces, deplacer, preciser, releverZone } from "../db/journal";
 import { CONGELO, phraseDeLimite, ZONES_FROID } from "../model/froid";
 import {
+  refuserMoins,
   poserPlancher,
   poserPlancherDenree,
   poserPlanchersDenrees,
@@ -51,7 +53,9 @@ import {
 import type { Calcul } from "../model/calcul";
 import { nomDuType } from "../model/plancher";
 import { nomDeLaDenree } from "../model/plancherGardeManger";
+import { reponsesDe } from "../model/moinsRacheter";
 import type { Jeu } from "../model/jeu";
+import type { Evenement } from "../model/journal";
 import type { Rejeu } from "../model/journal";
 import type { Espace, Quantite } from "../model/types";
 import { JOURS_VISIBLES } from "../nav/jours";
@@ -389,6 +393,7 @@ function Contenu({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
         <Depliant discret titre="Réglages du stock" detail="Ce que je veux toujours avoir, la place qui reste">
           <div className="st-suite">
             <PlanchersDenrees vue={planchersDenrees} />
+            <EnPrendreMoins jeu={jeu} journal={journal} />
             <Planchers vue={planchers} />
             <Section titre="La place qui reste">
               <div className="co-espaces">
@@ -710,6 +715,33 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
           ))}
         </div>
       ) : null}
+    </Section>
+  );
+}
+
+/**
+ * T230 — LES DENRÉES RACHETÉES « EN MOINS », ET LE GESTE POUR REVENIR AU `jusqua`.
+ * La décision s'est prise au cockpit ; se défait ici, sur la ligne de la
+ * denrée. Rien à montrer, rien à dire : la section n'existe qu'avec un réglage.
+ */
+function EnPrendreMoins({ jeu, journal }: { jeu: Jeu; journal: Evenement[] | undefined }) {
+  const reglages = useMoins();
+  if (!reglages?.actifs.size || !journal) return null;
+  return (
+    <Section titre="Rachetées en moins">
+      {[...reglages.actifs].sort().map((ingredient) => (
+        <div key={ingredient} className="co-lot">
+          <span className="corps">
+            <div className="nom">{nomDeLaDenree(ingredient)}</div>
+            <div className="ou">Les courses visent le minimum.</div>
+          </span>
+          <Bouton
+            onClick={() => void refuserMoins(base, ingredient, reponsesDe(jeu.catalogue, journal, ingredient))}
+          >
+            Racheter comme avant
+          </Bouton>
+        </div>
+      ))}
     </Section>
   );
 }
