@@ -16,6 +16,7 @@ import { pluriel } from "../model/paquet";
 import { enAchats, enUnitesDAchat, piecesDAchat, UNITE_PLANCHER, unitesDAchat, type LignePlancher } from "../model/plancherGardeManger";
 import { panierCarrefour, texteCarrefour } from "../model/panierCarrefour";
 import type { References } from "../model/references";
+import { estRetire, type Retrait } from "../model/retires";
 import { parRayon } from "../model/scoring";
 import type { Catalogue, Provenance } from "../model/types";
 import { fmt } from "../ui/format";
@@ -63,6 +64,8 @@ export interface Rayon {
 
 export interface VueCourses {
   rayons: Rayon[];
+  /** T237 — retirés d'un doigt : hors des rayons et des comptes, à remettre. */
+  retires: Article[];
   /** Tous les articles de la liste, à plat — pour compter. */
   articles: Article[];
   /** Cochés, donc dans le caddie. */
@@ -138,6 +141,8 @@ export function vueDesCourses(
   aLaMain: readonly LigneAAcheter[] = [],
   /** T233 — ce que la semaine demande et que le stock couvre (`Calcul.couverts`). */
   dejaCouverts: ReadonlyMap<string, LignePanier> = new Map(),
+  /** T237 — les articles retirés de la liste, par ingrédient (`lireRetraits`). */
+  retraits: ReadonlyMap<string, Retrait> = new Map(),
 ): VueCourses {
   const parIngredient = new Map(planchers.map((p) => [p.ingredient, p]));
   const dejaDemandes = new Set([...panier.values()].map((l) => l.id));
@@ -239,7 +244,7 @@ export function vueDesCourses(
   const vus = new Set<string>();
   const annotesMain = new Set<string>();
   const annotes = new Set<string>();
-  const rayons = parRayon(catalogue, complet).map(([nom, lignes]) => ({
+  const tous = parRayon(catalogue, complet).map(([nom, lignes]) => ({
     nom,
     articles: lignes.map((ligne) => {
       const cle = cleDeLArticle(ligne);
@@ -268,9 +273,17 @@ export function vueDesCourses(
     }),
   }));
 
+  // Dans le sac ou rangé, il est acheté ; redemandé à la main, il est voulu.
+  const retire = (a: Article): boolean =>
+    !a.coche && !a.rentre && !a.aLaMain && estRetire(retraits.get(a.ligne.id), a.cle, a.ligne);
+  const rayons = tous
+    .map((r) => ({ ...r, articles: r.articles.filter((a) => !retire(a)) }))
+    .filter((r) => r.articles.length > 0);
+
   const articles = rayons.flatMap((r) => r.articles);
   return {
     rayons,
+    retires: tous.flatMap((r) => r.articles.filter(retire)),
     articles,
     coches: articles.filter((a) => a.coche).length,
     rentres: articles.filter((a) => a.rentre).length,

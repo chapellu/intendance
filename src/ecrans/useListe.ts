@@ -6,7 +6,7 @@
 // relais appellent donc ce hook, et rien d'autre ne recalcule la liste.
 
 import { useMemo } from "react";
-import { useAAcheter, useCourses, useJournal, useMoins, usePlacard, usePlanchersDenrees } from "../db/hooks";
+import { useAAcheter, useCourses, useJournal, useMoins, usePlacard, usePlanchersDenrees, useRetraits } from "../db/hooks";
 import { encoreAAcheter, type LigneAAcheter } from "../model/aAcheter";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
@@ -39,6 +39,7 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
   const moins = useMoins();
   const aLaMain = useAAcheter();
   const journal = useJournal();
+  const retraits = useRetraits();
   const ouvertes = useMemo(
     () => (aLaMain && journal && catalogue ? encoreAAcheter(aLaMain, journal, catalogue.rayons.aliases) : null),
     [aLaMain, journal, catalogue],
@@ -51,11 +52,11 @@ export function useListeDeCourses(jeu: Jeu | null, calc: Calcul | null): ListeVi
     [catalogue, placard, planchers, moins],
   );
   const vue = useMemo(() => {
-    if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes) return null;
+    if (!catalogue || !calc || !etats || !sous || !aLaMain || !ouvertes || !retraits) return null;
     const depuis = new Date().setHours(0, 0, 0, 0);
     const visibles = aLaMainVisibles(aLaMain, ouvertes, etats, depuis, catalogue.rayons.aliases);
-    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles, calc.couverts);
-  }, [catalogue, calc, etats, sous, aLaMain, ouvertes]);
+    return vueDesCourses(catalogue, calc.panier, etats, sous, depuis, visibles, calc.couverts, retraits);
+  }, [catalogue, calc, etats, sous, aLaMain, ouvertes, retraits]);
   if (!vue || !aLaMain || !ouvertes) return null;
   return { vue, aLaMain, ouvertes };
 }

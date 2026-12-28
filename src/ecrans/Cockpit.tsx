@@ -15,7 +15,7 @@
 
 import { useMemo, useState } from "react";
 import { base, jourISO, poserCeSoir, retirerLots } from "../db";
-import { useCatalogue, useCourses, useCuisines, useJournal, useMoins, usePlacard, useSemaine } from "../db/hooks";
+import { useCatalogue, useCourses, useCuisines, useJournal, useMoins, usePlacard, useRetraits, useSemaine } from "../db/hooks";
 import { accepterMoins, refuserMoins } from "../db/planchers";
 import { aProposerMoins } from "../model/moinsRacheter";
 import { annulerEvenement, direLeDevenir } from "../db/journal";
@@ -50,6 +50,7 @@ import { Sauvegarde } from "./Sauvegarde";
  */
 export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: LigneDuJour[] }) | null {
   const courses = useCourses();
+  const retraits = useRetraits();
   const geste = gesteDuJour(jeu, calc);
   const jour0 = jeu.jours[0];
   // La clé porte le jour : « sortir la sauce du congélo » est fait pour
@@ -73,8 +74,8 @@ export function useCockpit(jeu: Jeu, calc: Calcul): (VueCockpit & { repas: Ligne
     () => (journal && reglages ? aProposerMoins(jeu.catalogue, journal, reglages.actifs, reglages.refus) : null),
     [jeu.catalogue, journal, reglages],
   );
-  if (!courses || fait === undefined || !soir || !cuisines || !midi || !rejeu || !moins) return null;
-  return { ...vueDuCockpit(jeu, calc, { courses, gesteFait: fait, soir, cuisines, rejeu, moins }), repas: lignesDuJour(jeu, soir, midi) };
+  if (!courses || !retraits || fait === undefined || !soir || !cuisines || !midi || !rejeu || !moins) return null;
+  return { ...vueDuCockpit(jeu, calc, { courses, retraits, gesteFait: fait, soir, cuisines, rejeu, moins }), repas: lignesDuJour(jeu, soir, midi) };
 }
 
 export function Cockpit() {

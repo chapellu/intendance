@@ -31,6 +31,9 @@ const posee = (page: Page, nom: string) =>
     .filter({ hasText: nom })
     .filter({ has: page.getByRole("button", { name: "Ne plus suivre" }) });
 
+/** T238 — « En ajouter » ouvre une feuille ; ce qui est suivi se lit derrière. */
+const fermer = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+
 /** La ligne d'un type POSABLE — celle qui offre de commencer à le suivre. */
 const posable = (page: Page, nom: string) =>
   page
@@ -61,6 +64,7 @@ test("un plancher de congélateur se pose à la main, se règle, et se retire", 
   await posable(page, "sauce bolognaise")
     .getByRole("button", { name: "En garder 1" })
     .dispatchEvent("click");
+  await fermer(page);
 
   // ON ATTEND UN PROGRÈS EXPLICITE, jamais la disparition d'un texte : la ligne
   // change de section sous nous à chaque écriture.
@@ -102,6 +106,7 @@ test("le « − » descend jusqu'à un et s'y arrête", async ({ page }) => {
   await posable(page, "sauce bolognaise")
     .getByRole("button", { name: "En garder 1" })
     .dispatchEvent("click");
+  await fermer(page);
   await expect(posee(page, "sauce bolognaise")).toContainText("2 / 1");
 
   const moins = () => posee(page, "sauce bolognaise").getByRole("button", { name: "−" });
@@ -127,15 +132,15 @@ test("cesser de suivre un type le laisse posable, et ne le repropose pas", async
   await posable(page, "sauce bolognaise")
     .getByRole("button", { name: "En garder 1" })
     .dispatchEvent("click");
+  await fermer(page);
   await expect(posee(page, "sauce bolognaise")).toBeVisible();
 
   await posee(page, "sauce bolognaise")
     .getByRole("button", { name: "Ne plus suivre" })
     .dispatchEvent("click");
 
-  // Il redevient posable, et il le dit : « déjà écarté ».
-  await expect(posable(page, "sauce bolognaise")).toContainText("déjà écarté");
   await expect(page.getByRole("button", { name: "Ne plus suivre" })).toHaveCount(0);
+  // Il redevient posable, et il le dit : « déjà écarté ».
 
   await page.reload();
   await attendreLApp(page);

@@ -36,6 +36,7 @@ import { duree, hhmm } from "../ui/format";
 import { ceQuiAttend, ligneDuCockpit } from "./ceSoir.vue";
 import { detailDuGeste, detailDuGesteSansJours, gesteDuJour, titreDuGeste } from "./aujourdhui.vue";
 import { vueDesCourses } from "./courses.vue";
+import type { Retrait } from "../model/retires";
 import { vueAPrevoir } from "./prevoir.vue";
 import { restesPerimes } from "./stock.vue";
 import { partsPourDemain } from "./repas.vue";
@@ -117,6 +118,8 @@ export interface VueCockpit {
 export interface EtatDuJour {
   /** L'état des courses, tel que la base le porte. */
   courses: Map<string, EtatCourse>;
+  /** T237 — ce qu'on a retiré de la liste ne se compte pas ici non plus. */
+  retraits?: ReadonlyMap<string, Retrait>;
   /** Le geste du jour a été coché. Voir `cleGeste` : la clé porte le jour. */
   gesteFait: boolean;
   /**
@@ -137,7 +140,7 @@ export interface EtatDuJour {
 }
 
 export function vueDuCockpit(jeu: Jeu, calc: Calcul, etat: EtatDuJour): VueCockpit {
-  const courses = vueDesCourses(jeu.catalogue, calc.panier, etat.courses);
+  const courses = vueDesCourses(jeu.catalogue, calc.panier, etat.courses, [], 0, [], new Map(), etat.retraits);
   // SANS LES JOURS, AUCUNE OFFRE N'ATTEND — T110. « À prévoir » est éteint
   // (T88), donc une offre comptée ici est une offre à laquelle on ne peut pas
   // répondre : l'année simulée l'a vue en tête du cockpit 65 jours sur 365,
