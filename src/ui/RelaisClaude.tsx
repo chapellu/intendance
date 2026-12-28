@@ -128,7 +128,7 @@ function EnvoiDeLaListe({ jeu, calc }: { jeu: Jeu; calc: Calcul }) {
       restants.map(({ article: a, rayon }) => ({
         id: a.ligne.id,
         nom: a.ligne.nom,
-        quantite: quantiteDeLArticle(a.ligne),
+        quantite: `${quantiteDeLArticle(a.ligne)}${a.aVerifier ? " (à vérifier : il en reste peut-être)" : ""}`,
         rayon,
       })),
       texteDeLaListe(

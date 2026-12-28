@@ -103,7 +103,7 @@ export interface Jeu {
   stock: LotInitial[];
   /**
    * LES IDS DU GARDE-MANGER QUI ONT ENCORE QUELQUE CHOSE — et pas ceux que le
-   * relevé nommait le jour de l'export.
+   * relevé nommait le jour de l'export. T233 : et tout ce qui est entré depuis.
    *
    * MÊME BASCULE QUE `stock` CI-DESSUS, À UNE NUANCE PRÈS. `creerJeu` l'amorce
    * avec les denrées du catalogue, pour qu'un jeu construit sans base reste
@@ -124,6 +124,12 @@ export interface Jeu {
    * L'APPARTENANCE DIT « IL EN RESTE », ELLE NE DIT PLUS « IL EN A EXISTÉ ».
    */
   gardeManger: string[];
+  /**
+   * T233 — ce que le stock chiffre de chaque denrée, pour que la liste demande
+   * ce qui MANQUE. Absent (jeu sans base) ou `null` : on ne sait pas comparer,
+   * et la présence suffit.
+   */
+  reserve?: ReadonlyMap<string, Mesuree>;
   /** Les plats par identifiant — `catalogue.plats` est une liste, et l'écran
    *  fait des lookups par id à chaque rendu. */
   plats: Record<string, Plat>;
@@ -155,6 +161,12 @@ export interface Jeu {
   parts: number[];
   slot: number;
   repioches: number[];
+}
+
+/** Ce qu'il y a d'une denrée, en grammes et en pièces ; `null` = pas chiffré. */
+export interface Mesuree {
+  grammes: number | null;
+  pieces: number | null;
 }
 
 /**

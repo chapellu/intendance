@@ -26,6 +26,7 @@ import {
   rentrerLesCoches,
   viderCourses,
 } from "../db";
+import { annulerEvenement, observerIngredient } from "../db/journal";
 import { ajouterALaListe, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
 import { lireAchatsTickets } from "../db/achatsTickets";
 import { useBudget } from "../db/budget";
@@ -192,11 +193,22 @@ function Contenu({
   };
 
   const restants = vue.articles.filter((a) => !a.rentre);
-  const aPrendre = restants.filter((a) => !a.coche);
+  const nonPris = restants.filter((a) => !a.coche);
+  const aPrendre = nonPris.filter((a) => !a.aVerifier);
+  // T233 — LES DEUX RÉPONSES SONT DEUX CONSTATS. « J'en ai » compte le minimum au
+  // stock, et la ligne s'en va ; « Il en faut » dit zéro, et elle rejoint son rayon.
+  const repondre = (a: Article, unites: number) => {
+    const evt = observerIngredient(base, a.ligne.id, unites);
+    setDernier({
+      texte: unites ? `${a.ligne.nom} : noté au stock` : `${a.ligne.nom} : à acheter`,
+      annuler: async () => annulerEvenement(base, await evt),
+    });
+  };
   const ranges = vue.articles.filter((a) => a.rentre);
   const filtre = cherche.trim().length > 0;
   const garde = (a: Article) => correspond([a.ligne.nom, nomLisibleDe(a.ligne.id)], cherche);
   const rangesVus = ranges.filter(garde);
+  const aRegarder = restants.filter((a) => a.aVerifier && garde(a));
   const trouves = restants.filter(garde).length;
   const suggestions = restants.map((a) => ({
     id: a.ligne.id,
@@ -256,8 +268,11 @@ function Contenu({
           {restants.length === 0
             ? "Rien à acheter."
             : aPrendre.length === 0
-              ? `Tout est pris · ${vue.coches} dans le sac`
+              ? nonPris.length
+                ? "Rien de sûr à acheter"
+                : `Tout est pris · ${vue.coches} dans le sac`
               : `${pluriel(aPrendre.length, "article")} à acheter${vue.coches ? ` · ${vue.coches} dans le sac` : ""}`}
+          {nonPris.length > aPrendre.length ? ` · ${nonPris.length - aPrendre.length} à vérifier, en bas` : ""}
         </Note>
 
         {restants.length + ranges.length > 0 ? (
@@ -279,7 +294,7 @@ function Contenu({
         ) : null}
 
         {vue.rayons.map((r) => {
-          const arts = r.articles.filter((a) => !a.rentre && garde(a));
+          const arts = r.articles.filter((a) => !a.rentre && !a.aVerifier && garde(a));
           if (!arts.length) return null;
           return (
             <Section key={r.nom} titre={r.nom}>
@@ -300,6 +315,27 @@ function Contenu({
             </Section>
           );
         })}
+
+        {/* T233 — CE QUE L'APP NE SAIT PAS N'EST PAS UN MANQUE. Mêlées aux rayons,
+            ces lignes faisaient acheter ce qu'il y a déjà. */}
+        {aRegarder.length ? (
+          <Section titre="À vérifier avant de partir">
+            <Note>À toujours avoir, mais jamais comptés ou plus revus. En reste-t-il ?</Note>
+            <Pile espace="m">
+              {aRegarder.map((a) => (
+                <div key={a.cle} data-testid="a-verifier">
+                  <Ligne a={a} refs={refs} onClick={() => toucher(a)} />
+                  {a.coche ? null : (
+                    <Partage>
+                      <Bouton variante="secondaire" onClick={() => repondre(a, Math.max(1, Math.ceil(a.plancher!.niveau)))}>J’en ai</Bouton>
+                      <Bouton variante="secondaire" onClick={() => repondre(a, 0)}>Il en faut</Bouton>
+                    </Partage>
+                  )}
+                </div>
+              ))}
+            </Pile>
+          </Section>
+        ) : null}
 
         {rangesVus.length ? (
           <Depliant discret titre={`Déjà rangés (${rangesVus.length})`} force={filtre}>
@@ -338,7 +374,7 @@ function Contenu({
             au magasin ; elle copie la liste sous une forme qu'on colle sans
             retoucher : EAN du relevé, paquets, et ce qui s'achète ailleurs.
             Il reste à vue : c'est le geste des grosses courses. */}
-        <CopierPourCarrefour articles={aPrendre} refs={refs} />
+        <CopierPourCarrefour articles={nonPris} refs={refs} />
 
         {/* T220 — LE RESTE DERRIÈRE UNE SEULE LIGNE. Le ticket, la clé du magasin,
             Claude et la remise à zéro servent une fois par course au plus ;

@@ -15,24 +15,18 @@
 // autre posé y vaut zéro, qu'il soit dans le placard ou non.
 //
 // ────────────────────────────────────────────────────────────────────────────
-// CE FICHIER NE TOUCHE NI À LA LISTE DE COURSES NI À `Jeu.gardeManger`.
-//
-// `Jeu.gardeManger` est une INTERSECTION — le relevé du 26/08 filtré par le
-// rejeu (PR #32, voir `db/gardeManger.ts`) — et elle commande la liste : un id
-// qui y entre sort de « à acheter » pour « vous en avez ». L'élargir aux achats
-// rentrés ferait disparaître une ligne sous le doigt de qui range ses courses,
-// exactement le bug que l'intersection existe pour empêcher.
-//
-// Ici on répond à une AUTRE question, pour le classement seulement : « si je
-// lance ce plat maintenant, qu'est-ce qui me manque ? ». Elle a le droit de
-// lire tout ce que le rejeu sait — la crème rentrée hier, le fond de roulement
-// rentré samedi — parce qu'elle ne retire rien à personne : elle ordonne des
-// cartes.
+// LA LISTE DE COURSES POSE LA MÊME QUESTION, DEPUIS T233. Elle ne lisait que le
+// relevé du 26/08 (l'intersection de #32) : des petits pois ajoutés au
+// congélateur restaient à acheter pendant que « Ce soir » disait « rien à
+// acheter ». `hydraterGardeManger` pose maintenant `estLa` et `reserveDu` sur le
+// jeu, et l'article qu'on vient de ranger reste sous « Déjà rangés » par
+// `Calcul.couverts`.
 
 import { retenir } from "./remplacants";
 import { commeIngredient, facteur } from "./calcul";
 import { familleDe } from "./froid";
 import { contexte, type Classe, type EtatIngredient, type Rejeu } from "./journal";
+import type { Mesuree } from "./jeu";
 import type { Catalogue, Ingredient, Plat } from "./types";
 
 /* ═════════════════════════════════════════════ ce qui est ici, maintenant */
@@ -82,11 +76,6 @@ export function estLa(catalogue: Catalogue, e: EtatIngredient, aujourdhui: strin
  *   — `Jeu.gardeManger` : le relevé, filtré par ce qu'il en reste ;
  *   — le rejeu entier : ce qui est entré depuis (courses rentrées, relevés),
  *     fond de roulement compris.
- *
- * UNE RÉUNION ICI, ET C'EST SANS DANGER POUR LA LISTE : voir l'en-tête. Le jour
- * où l'on voudra que la liste lise la même chose, il faudra trancher la
- * question de #32 (« une ligne qui s'efface sous le doigt »), pas recopier cet
- * ensemble dans `calculer`.
  */
 /**
  * T187 — UN POULET CONGELÉ À LA MAISON N'EST PAS LÀ POUR CE SOIR. Il demande une
@@ -140,12 +129,19 @@ export type Suffit = (plat: Plat, ligne: Ingredient, id: string) => boolean;
  * absorbe l'arrondi d'une balance et d'un relevé.
  */
 export function suffitAuStock(catalogue: Catalogue, rejeu: Rejeu): Suffit {
+  const par = reserveDu(catalogue, rejeu);
+  return (plat, ligne, id) => {
+    const m = par.get(id);
+    const dispo = ligne.unit === "g" ? m?.grammes : ligne.unit === "pièce" ? m?.pieces : null;
+    if (dispo == null) return true;
+    return dispo >= ligne.qty * facteur(plat, catalogue.foyer.parts) * 0.9;
+  };
+}
+
+/** Ce que le rejeu sait chiffrer, par id d'achat — la même mesure pour la carte
+ *  du soir (`suffitAuStock`) et pour la liste de courses (T233). */
+export function reserveDu(catalogue: Catalogue, rejeu: Rejeu): Map<string, Mesuree> {
   const ctx = contexte(catalogue);
-  const par = new Map<string, EtatIngredient[]>();
-  for (const e of rejeu.parIngredient.values()) {
-    const id = ctx.alias(e.ingredient);
-    par.set(id, [...(par.get(id) ?? []), e]);
-  }
   const pieces = (e: EtatIngredient): number | null => {
     let n = 0;
     for (const l of e.lots) {
@@ -155,21 +151,15 @@ export function suffitAuStock(catalogue: Catalogue, rejeu: Rejeu): Suffit {
     }
     return n;
   };
-  return (plat, ligne, id) => {
-    const etats = par.get(id);
-    if (!etats?.length) return true;
-    const besoin = ligne.qty * facteur(plat, catalogue.foyer.parts) * 0.9;
-    if (ligne.unit === "g") {
-      if (etats.some((e) => e.grammes == null)) return true;
-      return etats.reduce((s, e) => s + e.grammes!, 0) >= besoin;
-    }
-    if (ligne.unit === "pièce") {
-      const n = etats.map(pieces);
-      if (n.some((x) => x == null)) return true;
-      return n.reduce((s: number, x) => s + x!, 0) >= besoin;
-    }
-    return true;
-  };
+  const plus = (a: number | null, b: number | null): number | null => (a == null || b == null ? null : a + b);
+  const par = new Map<string, Mesuree>();
+  for (const e of rejeu.parIngredient.values()) {
+    const id = ctx.alias(e.ingredient);
+    const m = { grammes: e.grammes, pieces: pieces(e) };
+    const deja = par.get(id);
+    par.set(id, deja ? { grammes: plus(deja.grammes, m.grammes), pieces: plus(deja.pieces, m.pieces) } : m);
+  }
+  return par;
 }
 
 export interface CeQuiManque {

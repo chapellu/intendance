@@ -431,6 +431,9 @@ export interface EtatIngredient {
    * question.
    */
   rentreEnVie: boolean;
+  /** T233 — à zéro parce que la ration l'a compté mangé : une estimation, que
+   *  la liste ne doit pas donner pour sûre. */
+  finiParRation?: true;
 }
 
 /** Ce qu'un décrément a réellement fait — pour que l'app puisse le DIRE. */
@@ -1185,6 +1188,8 @@ interface Suivi {
   predit: number | null;
   /** Le jour de la dernière entrée par les courses — T111. */
   rentreLe?: string;
+  /** T233 — le dernier lot est parti par une ration estimée, pas sous un œil. */
+  finiParRation?: boolean;
 }
 
 /**
@@ -1410,7 +1415,10 @@ export function rejouer(
         // `hydraterGardeManger` (qui teste `has`) le gardait « ici » : « Ce
         // soir » disait « rien à acheter » sur des lentilles finies. S'il a
         // été vu, il passe dans `vus` (connu, à zéro).
-        if (l.length === 0) lots.delete(id);
+        if (l.length === 0) {
+          lots.delete(id);
+          if (e.routine) suiviDe(id).finiParRation = true;
+        }
       }
       continue;
     }
@@ -1523,6 +1531,7 @@ export function rejouer(
         });
         lots.set(id, l);
         suiviDe(id).rentreLe = e.jour;
+        suiviDe(id).finiParRation = false;
         // UN NOUVEAU LOT, UNE NOUVELLE QUESTION. La réponse d'avant valait pour
         // le lot d'avant ; on la retire ici, dans l'ordre du rejeu, et pas en
         // comparant des jours : répondre puis racheter le même jour, c'est
@@ -1626,6 +1635,7 @@ export function rejouer(
 
       s.vuLe = e.jour;
       s.depuisVu = 0;
+      s.finiParRation = false;
       s.predit = avant;
     }
 
@@ -1671,6 +1681,7 @@ export function rejouer(
       derive,
       ...mesurer(l),
       rentreEnVie,
+      ...(s.finiParRation && !l.length ? { finiParRation: true as const } : {}),
     };
   };
 

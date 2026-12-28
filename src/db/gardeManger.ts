@@ -10,56 +10,35 @@
 // tout T25. On ne recopie donc pas une table dans le jeu, on y repose le
 // résultat d'un rejeu — l'amorce du catalogue plus le journal.
 
+import { estLa, reserveDu } from "../model/ici";
 import type { Rejeu } from "../model/journal";
 import type { Jeu } from "../model/jeu";
+import { jourISO } from "./schema";
 
 /**
- * Retire du garde-manger du jeu les denrées dont il ne reste rien. MUTE `jeu` et
- * le rend, comme `hydraterStock` — le modèle mute son état, et un second style
- * ici ne rendrait pas le premier meilleur.
+ * Pose sur le jeu ce qui est dans la cuisine, et combien. MUTE `jeu` et le rend,
+ * comme `hydraterStock`.
  *
- * ON FILTRE L'AMORCE, ON NE LA REMPLACE PAS, ET C'EST LA DÉCISION CENTRALE DE CE
- * CORRECTIF. Deux questions vivent ici, et les confondre casse quelque chose des
- * deux côtés :
+ * T233 — TOUT LE STOCK, PLUS SEULEMENT LE RELEVÉ. On ne gardait que les denrées
+ * du relevé du 26/08 qui avaient encore un lot, plus celles qu'un œil avait vues
+ * dans une zone : ce qu'on ajoute au congélateur ou qu'on rentre des courses
+ * n'existait pas pour la semaine, et la liste redemandait des petits pois qu'on
+ * a. « Ce soir », qui lit tout le rejeu, disait au même moment « rien à acheter ».
  *
- *   — **ce que le placard EST** : les 45 denrées relevées le 26/08 dans les six
- *     zones. C'est le catalogue qui le dit, et c'est une définition, pas une
- *     mesure. Elle ne bouge qu'au prochain relevé complet.
- *   — **ce qu'il en RESTE** : le rejeu, et lui seul.
+ * CE QUE L'ANCIENNE RÈGLE PROTÉGEAIT TIENT AUTREMENT : la ligne qu'on range ne
+ * s'efface pas sous le doigt, elle passe sous « Déjà rangés » (`Calcul.couverts`,
+ * lu par `vueDesCourses`).
  *
- * Le bug lisait la première pour répondre à la seconde. Prendre `parIngredient`
- * tel quel aurait fait l'erreur symétrique : le journal porte AUSSI ce qui rentre
- * des courses (T27 referme la boucle dans `db/courses.ts`), donc un saumon
- * rangé en rentrant serait devenu une denrée de placard, et sa ligne aurait
- * disparu de la liste sous le doigt de quelqu'un en train de ranger ses courses.
- * Le parcours e2e « cocher un article, le rentrer, et le retrouver rentré » l'a
- * attrapé en une minute — c'est exactement ce qu'il est là pour tenir.
- *
- * D'OÙ L'INTERSECTION, et la propriété qu'elle donne : **ce filtre ne peut
- * qu'AJOUTER des lignes à la liste de courses, jamais en retirer.** Un correctif
- * dont on sait dire le sens est un correctif qu'on peut relire.
- *
- * `parIngredient` SEUL, ET `vus` SURTOUT PAS. Les deux cartes du rejeu disent
- * deux choses : `parIngredient` liste ce qui EST LÀ, `vus` ce dont on a des
- * nouvelles sans qu'il en reste — « j'ai regardé, il n'y a plus de pâtes ».
- * C'est précisément la connaissance qui doit produire une ligne de courses,
- * donc réunir les deux cartes remettrait le bug qu'on vient de retirer.
- *
- * UN REJEU À FROID NE RETIRE RIEN, et c'est ce qui rend ce filtre sûr : mesuré
- * sur le relevé du 26/08, `rejouer(catalogue, [])` rend les 45 ids de l'amorce,
- * ni plus ni moins. Une base vide calcule donc exactement ce qu'elle calculait
- * avant ce correctif.
+ * LE FRAIS COURT A UNE VIE (`estLa`) : une crème de dix jours n'est pas une
+ * raison de ne pas en racheter. Ce qui n'est QUE dans `vus` — « j'ai regardé, il
+ * n'y a plus de pâtes » — n'est pas là, et s'achète.
  */
 export function hydraterGardeManger(jeu: Jeu, rejeu: Rejeu): Jeu {
-  // T139 — L'INTERSECTION RESTE, ET UNE SEULE PORTE S'Y AJOUTE : ce qu'un œil a
-  // constaté DANS une zone du garde-manger sans que le relevé le connaisse
-  // (`rejeu.ajoutes`). Ce n'est pas le saumon d'en haut — une course rentrée
-  // n'est vue dans aucune zone — c'est le sachet de noix qu'on vient de poser
-  // dans la demi-lune et de déclarer. Le catalogue dit toujours ce que le
-  // placard EST ; on y ajoute ce que l'utilisateur dit qu'il est AUSSI.
-  // La propriété d'en haut devient donc : rien ne retire une ligne de courses,
-  // sauf un œil qui a vu la denrée rangée — ce qui est exactement son rôle.
-  const ajoutes = [...rejeu.ajoutes.keys()].filter((id) => !jeu.gardeManger.includes(id));
-  jeu.gardeManger = [...jeu.gardeManger.filter((id) => rejeu.parIngredient.has(id)), ...ajoutes];
+  const aujourdhui = jourISO(jeu.jours[0]!.date);
+  const la = [...rejeu.parIngredient.values()].filter((e) => estLa(jeu.catalogue, e, aujourdhui)).map((e) => e.ingredient);
+  jeu.gardeManger = [
+    ...new Set([...jeu.gardeManger.filter((id) => rejeu.parIngredient.has(id)), ...rejeu.ajoutes.keys(), ...la]),
+  ];
+  jeu.reserve = reserveDu(jeu.catalogue, rejeu);
   return jeu;
 }

@@ -7459,3 +7459,15 @@ Vu au téléphone les 27 et 28/12.
 - [x] Cinq gâteaux sucrés se proposaient au dîner, faute de créneau
 - [ ] Le cockpit et « Repas » ne nomment pas toujours le même déjeuner : deux classements
 - [ ] Ce qui complète un reste ne se décompte pas du stock
+
+## T233 — La liste de courses lit le stock
+
+Vu au téléphone le 28/12 : la liste redemandait ce qu'il y avait déjà.
+
+- [x] La semaine ne voyait que le relevé d'origine : un surgelé ajouté à la main, ou rentré des courses, restait à acheter. « Ce soir », lui, disait « rien à acheter »
+- [x] « Il y en a » n'est pas « il y en a assez » : la liste demande ce qui manque, plat après plat
+- [x] Ranger un article ne l'efface pas : il passe sous « Déjà rangés »
+- [x] « Vous en voulez 24 » à côté de « 36 pots » : le seuil et la cible. La ligne dit « il en reste 4 pots sur 36 »
+- [x] Deux boîtes de 115 g comptaient pour 1,7 boîte de 135 g
+- [x] Un zéro venu de la ration estimée se disait sûr
+- [x] Ce que l'app n'a jamais compté est une question, à part : « J'en ai » ou « Il en faut ». La copie pour le drive le met aussi à part

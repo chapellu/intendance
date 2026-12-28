@@ -212,7 +212,7 @@ describe("T225 — la sorte et l'unité", () => {
     const v = await vue([], [sous({ ingredient: "yaourt-nature", a: 1, niveau: 6, manque: 8 })]);
     const a = v.articles[0]!;
     expect(quantiteDeLArticle(a.ligne)).toBe("32 pots");
-    expect(raisonDeLArticle(a)).toBe("il en reste 4 pots, vous en voulez 24 pots");
+    expect(raisonDeLArticle(a)).toBe("il en reste 4 pots sur 24");
     await rentrer(base, a.cle, true, v.panier);
     const [e] = await lireJournal(base);
     expect(e?.sorte === "entree" && e.lignes[0]).toMatchObject({ unites: 32, ...POT });

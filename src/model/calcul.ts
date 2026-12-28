@@ -301,6 +301,12 @@ export interface BilanEspace {
 
 export interface Calcul {
   panier: Map<string, LignePanier>;
+  /**
+   * T233 — ce que la semaine demande et que le stock couvre, sous la clé que la
+   * ligne aurait eue au panier. La liste y retrouve l'article qu'on vient de
+   * ranger : il a quitté le panier, pas « Déjà rangés ».
+   */
+  couverts: Map<string, LignePanier>;
   /** Ce qu'on a déjà et qu'on vérifie au lieu de l'acheter.
    *
    *  `prov` sépare les deux raisons de ne pas acheter, qui n'appellent pas le
@@ -359,6 +365,20 @@ export function calculer(
   );
 
   const panier = new Map<string, LignePanier>();
+  const couverts = new Map<string, LignePanier>();
+  // T233 — ce qu'il reste du stock chiffré, plat après plat : 300 g de petits
+  // pois ne couvrent pas deux dîners à 200 g.
+  const reserve = new Map([...(jeu.reserve ?? [])].map(([id, m]) => [id, { ...m }]));
+  /** Ce que le stock laisse à acheter de cette ligne, et ce qu'il en donne. */
+  const puiser = (id: string, qty: number, unit: string): number => {
+    const m = reserve.get(id);
+    const quoi = unit === "g" ? "grammes" : unit === "pièce" ? "pieces" : null;
+    const dispo = m && quoi ? m[quoi] : null;
+    // DANS LE DOUTE, ÇA SUFFIT — la règle de `suffitAuStock`, marge comprise.
+    if (!m || !quoi || dispo == null) return 0;
+    m[quoi] = Math.max(0, dispo - qty);
+    return dispo >= qty * 0.9 ? 0 : qty - dispo;
+  };
   const boiteDe = boitesDuCatalogue(catalogue);
   // La valeur porte la PROVENANCE en plus du nom : l'écran doit pouvoir séparer
   // « on en a toujours » de « il t'en reste », qui n'appellent pas le même coup
@@ -447,33 +467,47 @@ export function calculer(
       const ing = r.remplacant ? { ...ligne, id: r.id, nom: r.remplacant.nom, qty: ligne.qty * r.ratio } : ligne;
       const cid = alias(catalogue, ing.id);
       const prov = provenance(catalogue, ing, cid, prises, ici);
-      provenances[prov] = (provenances[prov] ?? 0) + 1;
-      if (catalogue.horsCourses.includes(prov)) return;
+      if (catalogue.horsCourses.includes(prov)) {
+        provenances[prov] = (provenances[prov] ?? 0) + 1;
+        return;
+      }
+      // T145 — UNE UNITÉ PAR DENRÉE : les pommes de terre à la pièce et au kilo
+      // font une seule ligne, en grammes (`enUniteDeCompte`).
+      const u = enUniteDeCompte(cid, ing.qty, ing.unit);
+      // T140 — PLAT PAR PLAT, PAS SUR LA SEMAINE. Deux plats à 200 g de maïs
+      // ouvrent chacun leur boîte de 285 g : la semaine en achète deux, pas
+      // « 400 g ». Additionner d'abord puis arrondir ferait acheter une boîte
+      // et demie.
+      const boite = boiteDe(cid);
+      const enEntier = (q: number): number => boitesDeLaLigne(boite, q, u.unit)?.quantite ?? q;
+      const mettre = (ou: Map<string, LignePanier>, qty: number) => {
+        const cle = `${cid}|${u.unit}`;
+        const slot: LignePanier = ou.get(cle) ?? { nom: ing.nom, qty: 0, n: 0, id: cid, unit: u.unit };
+        slot.qty += qty;
+        if (boite) slot.boite = boite;
+        slot.n += 1;
+        ou.set(cle, slot);
+      };
+      const besoinDeLaLigne = u.qty * echelleLigne;
+      const entier = boitesDeLaLigne(boite, besoinDeLaLigne, u.unit)?.quantite ?? echelle(u.qty, u.unit, echelleLigne);
+      // T233 — « IL Y EN A » N'EST PAS « IL Y EN A ASSEZ » : ce qui manque va au
+      // panier. Ce que la carte a tenu pour là (`deja`) l'était en quantité.
+      const manque =
+        prov === "garde-manger" && !industriels.has(cid) && !deja.includes(cid) ? puiser(cid, besoinDeLaLigne, u.unit) : 0;
+      const dite: Provenance = manque > 0 ? "courses" : prov;
+      provenances[dite] = (provenances[dite] ?? 0) + 1;
       // T143 — UN INDUSTRIEL NE S'ACHÈTE PLUS. La recette le finit s'il est là
       // (« à vérifier »), elle ne le remet jamais au panier.
       if (industriels.has(cid)) {
         if (prov === "garde-manger") aVerifier.set(cid, { nom: ing.nom, prov });
         return;
       }
-      if (prov === "placard" || prov === "garde-manger") {
-        aVerifier.set(cid, { nom: ing.nom, prov });
+      if (dite === "placard" || dite === "garde-manger") {
+        aVerifier.set(cid, { nom: ing.nom, prov: dite });
+        if (dite === "garde-manger") mettre(couverts, entier);
         return;
       }
-      // T145 — UNE UNITÉ PAR DENRÉE : les pommes de terre à la pièce et au kilo
-      // font une seule ligne, en grammes (`enUniteDeCompte`).
-      const u = enUniteDeCompte(cid, ing.qty, ing.unit);
-      const cle = `${cid}|${u.unit}`;
-      const slot: LignePanier = panier.get(cle) ?? { nom: ing.nom, qty: 0, n: 0, id: cid, unit: u.unit };
-      // T140 — PLAT PAR PLAT, PAS SUR LA SEMAINE. Deux plats à 200 g de maïs
-      // ouvrent chacun leur boîte de 285 g : la semaine en achète deux, pas
-      // « 400 g ». Additionner d'abord puis arrondir ferait acheter une boîte
-      // et demie.
-      const boite = boiteDe(cid);
-      const entieres = boitesDeLaLigne(boite, u.qty * echelleLigne, u.unit);
-      slot.qty += entieres ? entieres.quantite : echelle(u.qty, u.unit, echelleLigne);
-      if (boite) slot.boite = boite;
-      slot.n += 1;
-      panier.set(cle, slot);
+      mettre(panier, manque > 0 ? enEntier(echelle(manque, u.unit, 1)) : entier);
     };
 
     for (const ing of lignes) auPanier(ing, f);
@@ -503,7 +537,7 @@ export function calculer(
   });
 
   return {
-    panier, aVerifier, chaine, pleinTarif, manques, partis, provenances, facteurs, depot,
+    panier, couverts, aVerifier, chaine, pleinTarif, manques, partis, provenances, facteurs, depot,
     stockage: bilanStockage(jeu, choix, jetes, facteurs, depot, cuisines),
   };
 }

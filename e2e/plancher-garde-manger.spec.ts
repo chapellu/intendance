@@ -89,7 +89,7 @@ test("un plancher posé au placard part tout seul dans les courses", async ({ pa
   // parle du placard.
   const article = page.locator(".co-art").filter({ hasText: APERO });
   await expect(article).toBeVisible();
-  await expect(article).toContainText("il en reste 1, vous en voulez 2");
+  await expect(article).toContainText("il en reste 1 sur 2");
   await expect(article).toContainText("pour l’apéro");
   await expect(article).toContainText("1 unité");
 
@@ -118,4 +118,29 @@ test("le fond de roulement se prend d'un doigt", async ({ page }) => {
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
   await expect(page.locator(".co-art").filter({ hasText: /lentilles corail/i }).first()).toBeVisible();
+});
+
+// T233 — CE QUE L'APP N'A JAMAIS COMPTÉ EST UNE QUESTION, PAS UN ACHAT.
+test("à vérifier : « J'en ai » retire la ligne, « Il en faut » la met à acheter", async ({ page }) => {
+  await page.goto("/#/cuisine/stock");
+  await attendreLApp(page);
+  await ouvrirReglages(page);
+  await page.getByRole("button", { name: /^Suivre ces \d+ essentiels/ }).dispatchEvent("click");
+  await expect(posee(page, "beurre")).toContainText("/ 2");
+  await page.goto("/#/cuisine/courses");
+  await attendreLApp(page);
+
+  const question = (nom: string) => page.getByTestId("a-verifier").filter({ hasText: nom });
+  await expect(question("miso blanc")).toContainText("jamais compté");
+  await question("miso blanc").scrollIntoViewIfNeeded();
+
+  await question("miso blanc").getByRole("button", { name: "J’en ai" }).click();
+  await expect(page.locator("button.co-art", { hasText: "miso blanc" })).toHaveCount(0);
+
+  await question("cèpes").getByRole("button", { name: "Il en faut" }).click();
+  await expect(question("cèpes")).toHaveCount(0);
+  await expect(page.locator("button.co-art", { hasText: "cèpes" })).toContainText("il n’y en a plus");
+
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await expect(question("cèpes")).toBeVisible();
 });
