@@ -19,13 +19,11 @@
 // PAS DE SEMAINE PLANIFIÉE. Le foyer la refuse (#66) : chaque fonction ici
 // répond à « aujourd'hui » ou à « demain midi », jamais à « mardi prochain ».
 
-import { estLeger } from "./complement";
 import { bandRepas, Depot, horlogesDu, type LotInitial } from "./depot";
 import { HEURE } from "./heures";
-import { estUneRation, joue, lotVise, type Jeu, type LotVise } from "./jeu";
+import { joue, lotVise, type Jeu, type LotVise } from "./jeu";
 import type { Rejeu } from "./journal";
 import { ceQuiManque } from "./ici";
-import { deSaison, saisonDuPlat } from "./saisons";
 import { enUniteDeCompte } from "./unites";
 import { nomDuType } from "./typesLisibles";
 import type { Catalogue, Contenant, Foyer, Plat, Routine } from "./types";
@@ -770,70 +768,6 @@ export function fourneeAProposer(
 
 /** Le déjeuner proposé : une recette faisable, ou le constat qu'aucune ne l'est. */
 export type DejeunerDuStock =
-  | { plat: Plat; manque: number; chioca: boolean }
+  | { plat: Plat; titre: string; manque: number; chioca: boolean }
   /** Rien ne se fait sans deux achats ou plus : on le dit, sans recette. */
   | { plat: null };
-
-/**
- * Le déjeuner, quand le dîner d'hier n'a rien laissé — T144.
- *
- * LE STOCK D'ABORD, COMME « CE SOIR ». T142 ne cherchait que chez Chioca, et
- * l'année simulée n'a jamais pu cuisiner sa ligne : elle demandait toujours
- * « N articles à acheter ». L'ordre est maintenant celui du dîner : zéro
- * article, puis un ; à égalité, la saison (plus d'ingrédients de saison, et
- * jamais un hors saison) ; Marie Chioca (« Même au boulot » d'abord) ne fait
- * que départager. Au-delà d'un achat, rien n'est proposé : un midi à six
- * articles n'est pas un midi de la pause, c'est une course.
- */
-export function dejeunerDuStock(
-  catalogue: Catalogue,
-  ici: ReadonlySet<string>,
-  mois: number,
-  /** Les plats à ne jamais proposer : celui du dîner du jour. */
-  ecartes: ReadonlySet<string> = new Set(),
-  /** Les plats cuisinés ces derniers jours : à manque égal, ils passent après. */
-  recents: ReadonlySet<string> = new Set(),
-): DejeunerDuStock | null {
-  const midi = catalogue.creneaux.repas.dejeuner?.minutes ?? 30;
-  const c = catalogue.plats
-    .filter(
-      (p) =>
-        p.role === "plat" &&
-        p.creneaux.includes("dejeuner") &&
-        p.id !== RESTE_DE_LA_VEILLE &&
-        !ecartes.has(p.id) &&
-        !estUneRation(catalogue, p.id) &&
-        p.accepts.every((a) => !a.requis),
-    )
-    .map((p) => {
-      const m = ceQuiManque(catalogue, p, ici).ingredients;
-      const s = saisonDuPlat(catalogue, p, mois);
-      return {
-        plat: p,
-        recent: recents.has(p.id),
-        // T232 — UNE TOURTE N'EST PAS LE MIDI D'UN LUNDI : ce qui dépasse la
-        // demi-heure, ou ne tient pas au corps, passe après.
-        peine: Number(p.minutes > midi + 5) + Number(estLeger(p)),
-        chioca: /chioca/i.test(p.source?.auteur ?? ""),
-        boulot: /boulot/i.test(p.source?.ouvrage ?? ""),
-        manque: m.length,
-        saison: s.deSaison.length,
-        // Des orties en octobre ne s'achètent pas (T131) : ce midi-là sort.
-        horsSaison: m.some((a) => deSaison(catalogue, a.id, mois) === false),
-      };
-    })
-    .filter((x) => !x.horsSaison)
-    .sort(
-      (a, b) =>
-        a.manque - b.manque ||
-        Number(a.recent) - Number(b.recent) ||
-        a.peine - b.peine ||
-        b.saison - a.saison ||
-        Number(b.chioca) - Number(a.chioca) ||
-        Number(b.boulot) - Number(a.boulot) ||
-        a.plat.titre.localeCompare(b.plat.titre, "fr"),
-    )[0];
-  if (!c) return null;
-  if (c.manque > 1) return { plat: null };
-  return { plat: c.plat, manque: c.manque, chioca: c.chioca };
-}

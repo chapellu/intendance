@@ -13,7 +13,6 @@ import { lireCatalogue } from "./catalogue";
 import { creerJeu, SAUTE } from "./jeu";
 import { contexte, rejouer, type Evenement } from "./journal";
 import {
-  dejeunerDuStock,
   estUneFournee,
   evenementsDesRoutines,
   fourneeAProposer,
@@ -404,28 +403,8 @@ describe("T144 — les boîtes libres ne comptent que les restes vivants en boî
   });
 });
 
-describe("T144 — le midi se classe comme « Ce soir » : le stock d'abord", () => {
-  const tout = new Set(catalogue.plats.flatMap((p) => p.ingredients.map((i) => catalogue.rayons.aliases[i.id] ?? i.id)));
-
-  test("tout est là : un midi sans achat", () => {
-    const d = dejeunerDuStock(catalogue, tout, 10)!;
-    expect(d.plat).not.toBeNull();
-    expect(d).toMatchObject({ manque: 0 });
-  });
-
-  test("un midi faisable passe devant Chioca ; Chioca ne fait que départager", () => {
-    const hors = catalogue.plats.find(
-      (p) => p.role === "plat" && p.creneaux.includes("dejeuner") && !/chioca/i.test(p.source?.auteur ?? "") &&
-        p.accepts.every((a) => !a.requis) && p.id !== RESTE_DE_LA_VEILLE && p.ingredients.some((i) => !i.base && !i.assaisonnement),
-    )!;
-    const ici = new Set(hors.ingredients.map((i) => catalogue.rayons.aliases[i.id] ?? i.id));
-    const d = dejeunerDuStock(catalogue, ici, 10)!;
-    expect(d).toMatchObject({ manque: 0 });
-    expect(d.plat).not.toBeNull();
-  });
-
+describe("T144 — aucun midi faisable", () => {
   test("rien de faisable : la ligne le dit, sans recette à six articles", () => {
-    expect(dejeunerDuStock(catalogue, new Set(), 10)).toEqual({ plat: null });
     const j = jeuDuLundi();
     const soir = { attend: [], dejeuner: { plat: null }, fournee: null } as unknown as PropositionDuSoir;
     const l = lignesDuJour(j, soir).find((x) => x.cle === "dejeuner")!;
@@ -705,7 +684,7 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
   });
 
   test("un midi du stock proposé : « sinon, omelette et tartines », et « pas ce midi »", () => {
-    const d = dejeunerDuStock(catalogue, new Set(catalogue.plats.flatMap((p) => p.ingredients.map((i) => i.id))), 12)!;
+    const d = { plat: plat("dahl-riz-lentilles-corail-carottes"), titre: "Dahl", manque: 0, chioca: true };
     const soir = { attend: [], dejeuner: d, fournee: null } as unknown as PropositionDuSoir;
     const l = midi(decembre(), soir, { parts: null, pasCeMidi: false })!;
     expect(l.texte).toMatch(/^Midi : .* — rien à acheter$/);
@@ -735,47 +714,5 @@ describe("T206 — la ligne « Midi » dit la ration avant de la compter", () =>
 
   test("avant `depuis`, la ligne d'avant : rien ne se compte", () => {
     expect(midi(jeuDuLundi(), rien)!.texte).toBe("Midi : rien ne se fait avec le stock — un reste, ou des tartines");
-  });
-
-  test("la ration ne se propose jamais : ni au midi du stock, ni dans la main", () => {
-    const ici = new Set(plat("midi-omelette-tartines").ingredients.map((i) => i.id));
-    expect(dejeunerDuStock(catalogue, ici, 12)?.plat?.id).not.toBe("midi-omelette-tartines");
-  });
-});
-
-describe("T217 — le midi ne propose pas le plat du dîner", () => {
-  const tout = new Set(catalogue.plats.flatMap((p) => p.ingredients.map((i) => catalogue.rayons.aliases[i.id] ?? i.id)));
-  const tete = dejeunerDuStock(catalogue, tout, 10)!.plat!;
-
-  test("le même plat en tête des deux classements : le midi en propose un autre", () => {
-    const d = dejeunerDuStock(catalogue, tout, 10, new Set([tete.id]))!;
-    expect(d.plat).not.toBeNull();
-    expect(d.plat!.id).not.toBe(tete.id);
-  });
-
-  test("un dîner prévu à la main est écarté, quel qu'il soit", () => {
-    const second = dejeunerDuStock(catalogue, tout, 10, new Set([tete.id]))!.plat!;
-    expect(dejeunerDuStock(catalogue, tout, 10, new Set([second.id]))!.plat!.id).toBe(tete.id);
-    expect(dejeunerDuStock(catalogue, tout, 10, new Set([tete.id, second.id]))!.plat!.id).not.toMatch(
-      new RegExp(`^(${tete.id}|${second.id})$`),
-    );
-  });
-
-  test("un plat récent passe après un plat non récent qui manque d'autant", () => {
-    expect(dejeunerDuStock(catalogue, tout, 10, new Set(), new Set([tete.id]))!.plat!.id).not.toBe(tete.id);
-  });
-
-  test("un plat récent reste proposable s'il n'y a rien d'autre", () => {
-    const autres = new Set(catalogue.plats.map((p) => p.id).filter((id) => id !== tete.id));
-    expect(dejeunerDuStock(catalogue, tout, 10, autres, new Set([tete.id]))!.plat?.id).toBe(tete.id);
-  });
-
-  test("un seul candidat, celui du soir : « rien ne se fait », jamais le plat du soir", () => {
-    const tous = catalogue.plats.map((p) => p.id);
-    expect(dejeunerDuStock(catalogue, tout, 10, new Set(tous))).toBeNull();
-    const sauf = new Set(tous.filter((id) => id !== tete.id));
-    expect(dejeunerDuStock(catalogue, tout, 10, sauf)!.plat?.id).toBe(tete.id);
-    expect(dejeunerDuStock(catalogue, tout, 10, new Set(tous))?.plat ?? null).toBeNull();
-    expect(dejeunerDuStock(catalogue, new Set(), 10, new Set([tete.id]))).toEqual({ plat: null });
   });
 });

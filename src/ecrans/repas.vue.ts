@@ -170,7 +170,7 @@ export function lignesDuJour(jeu: Jeu, soir: PropositionDuSoir | null, midiDuJou
       const d = soir.dejeuner;
       out.push({
         cle: "dejeuner",
-        texte: `Midi : ${d.plat.titre}${d.chioca ? " (Chioca)" : ""} — ${d.manque ? `${d.manque} article à acheter` : "rien à acheter"}`,
+        texte: `Midi : ${d.titre}${d.chioca ? " (Chioca)" : ""} — ${d.manque ? `${d.manque} article${d.manque > 1 ? "s" : ""} à acheter` : "rien à acheter"}`,
         ...(creneau ? { route: { ecran: "cuisiner", creneau, plat: d.plat.id } as Route } : {}),
         // T206 — PAS CUISINÉ, C'EST L'OMELETTE QUI SE COMPTE : la ligne le
         // dit le matin, pas seulement après coup.
