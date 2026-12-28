@@ -7,6 +7,7 @@
 
 import type { ArticleAttendu, LigneDuTicket } from "../db/tickets";
 import type { LigneAAcheter } from "../model/aAcheter";
+import type { AchatsDuProduit } from "../model/rythmeMaison";
 import type { TicketLu } from "../model/ticket";
 import {
   proposer,
@@ -53,15 +54,18 @@ export interface ProduitMaison {
 }
 
 /** Les lignes mises à la main, pas encore satisfaites, qui ne sont pas des
- *  ingrédients du catalogue : la lessive, le papier toilette. Une par id. */
+ *  ingrédients du catalogue : la lessive, le papier toilette. Une par id. Puis
+ *  les produits dont on a déjà retenu un achat, même absents de la liste : le
+ *  nom de la liste passe en premier. */
 export function produitsDeLaMaison(
   ouvertes: readonly Pick<LigneAAcheter, "ingredient" | "nom">[],
   candidats: readonly Candidat[],
   catalogue: Catalogue,
+  connus: readonly Pick<AchatsDuProduit, "ingredient" | "nom">[] = [],
 ): ProduitMaison[] {
   const cuisine = new Set(candidats.map((c) => c.id));
   const vus = new Map<string, ProduitMaison>();
-  for (const l of ouvertes) {
+  for (const l of [...ouvertes, ...connus]) {
     const id = catalogue.rayons.aliases[l.ingredient] ?? l.ingredient;
     if (cuisine.has(l.ingredient) || cuisine.has(id) || vus.has(l.ingredient)) continue;
     vus.set(l.ingredient, { id: l.ingredient, nom: l.nom });
