@@ -33,7 +33,7 @@ test("un relevé PDF s'importe une fois, se classe par motif, et un relevé faux
   const pdf = await pdfDe(page, releve1());
   await deposer(page, pdf);
   await expect(page.getByTestId("releve-resultats")).toContainText("6 opérations ajoutées · totaux vérifiés", { timeout: 60_000 });
-  await expect(page.getByRole("button", { name: /septembre/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /septembre/ })).toBeVisible();
   await expect(page.getByText("À classer · 6")).toBeVisible();
 
   // Le même relevé, une seconde fois : rien ne double.
@@ -50,7 +50,7 @@ test("un relevé PDF s'importe une fois, se classe par motif, et un relevé faux
 
   // Un versement vers un placement : ni dépense, ni virement interne — épargné.
   await page.locator(".bu-ligne").filter({ hasText: "VERS EPARGNE" }).first().dispatchEvent("click");
-  await page.getByRole("dialog").getByRole("button", { name: "Épargne", exact: true }).dispatchEvent("click");
+  await page.getByRole("dialog").getByRole("radio", { name: "Épargne", exact: true }).dispatchEvent("click");
   await page.getByRole("button", { name: "Enregistrer" }).dispatchEvent("click");
   await expect(page.locator("[data-test=epargne]")).toHaveText("987,50 €");
   await expect(page.locator("[data-test=sorties]")).toHaveText("12,30 €");
@@ -91,7 +91,7 @@ test("un relevé PDF s'importe une fois, se classe par motif, et un relevé faux
   // son motif — le paiement du même magasin reste à classer.
   await expect(page.getByText("À classer · 4")).toBeVisible();
   await page.locator(".bu-ligne").filter({ hasText: "CARTE 05/09 MAGASIN TEST" }).first().dispatchEvent("click");
-  await page.getByRole("dialog").getByRole("button", { name: "Seulement cette opération" }).dispatchEvent("click");
+  await page.getByRole("dialog").getByRole("radio", { name: "Seulement cette opération" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Enregistrer" }).dispatchEvent("click");
   await expect(page.getByText("À classer · 3")).toBeVisible();
 

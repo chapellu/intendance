@@ -11,6 +11,7 @@ export { Choix } from "./Choix";
 export { Compteur } from "./Compteur";
 export { Depliant } from "./Depliant";
 export { Feuille } from "./Feuille";
+export { Fichier } from "./Fichier";
 export { Liste } from "./Liste";
 export { Ligne } from "./Ligne";
 export { Barre, Jauge } from "./Mesure";
