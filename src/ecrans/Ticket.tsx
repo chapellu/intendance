@@ -25,6 +25,7 @@ import { lireImage } from "./ocr";
 import { lirePdf } from "./pdf";
 import {
   aRentrer,
+  achatDuTicket,
   choisir,
   choisirMaison,
   euros,
@@ -206,7 +207,7 @@ export function RevueDuTicket({
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(jour);
 
   const toutRentrer = async () => {
-    const r = await rentrerUnTicket(base, jour, aRentrer(rangees), liste);
+    const r = await rentrerUnTicket(base, jour, aRentrer(rangees), liste, new Date(), achatDuTicket(lu, rangees));
     setEtape({ sorte: "fait", ...r, jour });
   };
 

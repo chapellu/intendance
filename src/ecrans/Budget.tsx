@@ -33,7 +33,9 @@ import {
   type Nature,
   type Revenu,
 } from "../model/budget";
-import { jourISO } from "../db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { base, jourISO } from "../db";
+import { lireAchatsTickets } from "../db/achatsTickets";
 import {
   nouvelId,
   poserEcheance,
@@ -50,8 +52,8 @@ import {
 } from "../db/budget";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
-import { Feuille as FeuilleDuKit } from "../ui/kit";
-import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesProvisions, vueDuMois } from "./budget.vue";
+import { Bouton, Feuille as FeuilleDuKit, Note, Pile, Vide } from "../ui/kit";
+import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesCourses, vueDesProvisions, vueDuMois } from "./budget.vue";
 
 const aujourdhui = (): string => jourISO(new Date());
 
@@ -340,6 +342,8 @@ export function BudgetEnveloppes() {
 function EnveloppesEcran({ d }: { d: DonneesBudget }) {
   const [edite, setEdite] = useState<Enveloppe | "nouvelle" | null>(null);
   const total = d.enveloppes.reduce((s, e) => s + e.montant, 0);
+  const achats = useLiveQuery(() => lireAchatsTickets(base), []);
+  const courses = achats ? vueDesCourses(d.enveloppes, achats, jourISO(new Date())) : null;
 
   return (
     <>
@@ -372,11 +376,18 @@ function EnveloppesEcran({ d }: { d: DonneesBudget }) {
         );
       })}
 
-      {!d.enveloppes.length ? <div className="co-vide" style={{ marginTop: "var(--space-3)" }}>Aucune enveloppe pour l’instant.</div> : null}
+      {courses ? (
+        <Section titre="Les courses, d’après les tickets">
+          <Note>{courses.texte}</Note>
+        </Section>
+      ) : null}
 
-      <button className="btn btn-primary btn-block" style={{ marginTop: "var(--space-4)" }} onClick={() => setEdite("nouvelle")}>
-        + Enveloppe
-      </button>
+      <Pile>
+        {!d.enveloppes.length ? <Vide>Aucune enveloppe pour l’instant.</Vide> : null}
+        <Bouton variante="primaire" large onClick={() => setEdite("nouvelle")}>
+          + Enveloppe
+        </Bouton>
+      </Pile>
 
       {edite ? <FeuilleEnveloppe enveloppe={edite === "nouvelle" ? null : edite} onFerme={() => setEdite(null)} /> : null}
     </>
