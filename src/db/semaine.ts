@@ -121,15 +121,19 @@ export async function faireMaison(
   const cle = cleDuCreneau(jeu, i);
   const plat = jeu.choix[i] ?? null;
   if (!cle || !joue(plat)) throw new RangeError(`créneau ${i} sans plat : rien à faire maison`);
-  const existant = await base.creneaux.get(cle);
-  if (!existant) throw new RangeError(`créneau ${i} sans décision`);
-  const ids = new Set(existant.plat === plat ? existant.maison ?? [] : []);
-  if (oui) ids.add(ingredient);
-  else ids.delete(ingredient);
-  const { maison: _avant, ...reste } = existant;
-  void _avant;
-  await base.creneaux.put({ ...reste, ...(ids.size ? { maison: [...ids] } : {}), maj: Date.now() });
-  if (jeu.maison) jeu.maison[i] = ids.size ? { plat, ids: [...ids] } : null;
+  // UNE TRANSACTION, comme `reglerCuisine` : les deux gestes sont sur la même
+  // fiche, et deux doigts coup sur coup s'effaçaient l'un l'autre.
+  const ids = await base.transaction("rw", base.creneaux, async () => {
+    const existant = await base.creneaux.get(cle);
+    if (!existant) throw new RangeError(`créneau ${i} sans décision`);
+    const choisis = new Set(existant.plat === plat ? existant.maison ?? [] : []);
+    if (oui) choisis.add(ingredient);
+    else choisis.delete(ingredient);
+    const { maison: _, ...reste } = existant;
+    await base.creneaux.put({ ...reste, ...(choisis.size ? { maison: [...choisis] } : {}), maj: Date.now() });
+    return [...choisis];
+  });
+  if (jeu.maison) jeu.maison[i] = ids.length ? { plat, ids } : null;
 }
 
 /**
@@ -290,6 +294,7 @@ export async function oublier(base: Base, jeu: Jeu, i: number): Promise<void> {
   jeu.dejaLa[i] = null;
   if (jeu.lots) jeu.lots[i] = null;
   if (jeu.maison) jeu.maison[i] = null;
+  if (jeu.aCuisiner) jeu.aCuisiner[i] = null;
 }
 
 /**
@@ -318,6 +323,7 @@ export async function toutOublier(base: Base, jeu: Jeu): Promise<number> {
   jeu.dejaLa.fill(null);
   jeu.lots?.fill(null);
   jeu.maison?.fill(null);
+  jeu.aCuisiner?.fill(null);
   jeu.parts.fill(jeu.catalogue.foyer.parts);
   return n;
 }

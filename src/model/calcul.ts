@@ -521,6 +521,13 @@ export function calculer(
     // suit son chemin d'avant, au centime près.
     const voulues = new Set(maisonPour(jeu, i, rid));
     const lesMaisons = voulues.size ? maisons(catalogue) : null;
+    // Ce que ces bases emploient, remplaçants compris : le plat n'est plus seul à
+    // y prendre, et ses carottes « déjà là » se recomptent avec celles du bouillon.
+    const partages = new Set(
+      [...voulues].flatMap((id) => lesMaisons?.get(id)?.base.ingredients ?? [])
+        .flatMap((x) => [x.id, ...(x.remplacants ?? []).map((r) => r.id)])
+        .map((id) => alias(catalogue, id)),
+    );
     const faitMaison = (ligne: Ingredient, echelleLigne: number): boolean => {
       const cid = alias(catalogue, ligne.id);
       const m = voulues.has(cid) ? lesMaisons?.get(cid) : undefined;
@@ -593,9 +600,10 @@ export function calculer(
       const besoinDeLaLigne = u.qty * echelleLigne;
       const entier = boitesDeLaLigne(boite, besoinDeLaLigne, u.unit)?.quantite ?? echelle(u.qty, u.unit, echelleLigne);
       // T233 — « IL Y EN A » N'EST PAS « IL Y EN A ASSEZ » : ce qui manque va au
-      // panier. Ce que la carte a tenu pour là (`deja`) l'était en quantité.
-      const manque =
-        prov === "garde-manger" && !industriels.has(cid) && !deja.includes(cid) ? puiser(cid, besoinDeLaLigne, u.unit) : 0;
+      // panier. Ce que la carte a tenu pour là (`deja`) l'était en quantité, pour
+      // le plat seul : ce qu'une base maison y prend aussi se compte.
+      const tenu = deja.includes(cid) && !partages.has(cid);
+      const manque = prov === "garde-manger" && !industriels.has(cid) && !tenu ? puiser(cid, besoinDeLaLigne, u.unit) : 0;
       const dite: Provenance = manque > 0 ? "courses" : prov;
       provenances[dite] = (provenances[dite] ?? 0) + 1;
       // T143 — UN INDUSTRIEL NE S'ACHÈTE PLUS. La recette le finit s'il est là

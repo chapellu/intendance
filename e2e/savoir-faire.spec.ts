@@ -156,7 +156,9 @@ test.describe("le bouillon qu'on sait faire", () => {
         }),
     );
 
-  test("« fait maison » sur la fiche, le velouté terminé : la boîte a donné ses 50 cl", async ({ page }) => {
+  /** Le velouté pour quatre à table, « fait maison », cuisiné jusqu'au bout. `parts` :
+   *  combien on en cuisine, réglé sur la fiche. */
+  const cuisiner = async (page: Page, parts: number | null, cl: number) => {
     test.setTimeout(120_000);
     await page.route("**/cuisine-data.json", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify(ACQUIS) }),
@@ -172,6 +174,12 @@ test.describe("le bouillon qu'on sait faire", () => {
     await dou.getByRole("radio", { name: "fait maison" }).dispatchEvent("click");
     await expect(page.locator(".co-ing")).toContainText("fait maison · du stock");
     await expect(page.locator(".co-ing")).toContainText("Bouillon de légumes maison : 50 cl");
+    if (parts !== null) {
+      await page.getByRole("group", { name: "parts à cuisiner" }).getByRole("textbox").fill(String(parts));
+      await expect(page.locator(".co-ing")).toContainText(`Bouillon de légumes maison : ${cl} cl`);
+      await expect(page.getByText(`On cuisine ${parts} parts.`)).toBeVisible();
+      await expect(page.locator(".co-ing")).toContainText("fait maison · du stock");
+    }
 
     // Un clic par étape, sans réessai, comme `stock-descend.spec.ts`.
     await passerLaMiseEnPlace(page);
@@ -189,6 +197,10 @@ test.describe("le bouillon qu'on sait faire", () => {
     await expect(ranger).toBeVisible({ timeout: 15_000 });
     expect(await bouillon(page)).toEqual([150]);
     await ranger.dispatchEvent("click");
-    await expect.poll(() => bouillon(page), { timeout: 15_000 }).toEqual([100]);
-  });
+    await expect.poll(() => bouillon(page), { timeout: 15_000 }).toEqual([150 - cl]);
+  };
+
+  test("« fait maison » sur la fiche, le velouté terminé : la boîte a donné ses 50 cl", ({ page }) => cuisiner(page, null, 50));
+
+  test("six parts à cuisiner pour quatre à table : la boîte en a donné 75", ({ page }) => cuisiner(page, 6, 75));
 });
