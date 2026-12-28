@@ -282,7 +282,37 @@ export interface EvtDevenir extends Commun {
   devenu: "jete" | "mange";
 }
 
-export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision | EvtDevenir;
+/**
+ * Ce qu'un repas sans recette a pris à une denrée — T229. Sans `grammes` ni
+ * `tout`, UNE UNITÉ (un bocal, une boîte, un sachet, une pièce).
+ */
+export interface PriseSansRecette {
+  ingredient: string;
+  /** Un féculent pesé : la portion du foyer, en grammes. */
+  grammes?: number;
+  /** Un compte non chiffré : le lot part en entier. */
+  tout?: true;
+  /** Un fromage ou un surgelé non pesé : le lot s'ouvre, le repas suivant le finit. */
+  entame?: true;
+}
+
+/**
+ * « On mange ça » — un repas sans recette, T229.
+ *
+ * NI UNE CUISSON, NI UN PLAT. Aucun id de plat n'est inventé : la variété, les
+ * statistiques et les propositions ne le voient pas (`sorte !== "cuisine"`).
+ * Il occupe pourtant son créneau (`dejaCuisine`, `useCuisines`), et le rejeu
+ * en retire les `prises`, écrites au geste — rejouées plus tard, elles ne
+ * dépendent pas de ce que le foyer pèse alors. Le défaire, c'est l'effacer.
+ */
+export interface EvtSansRecette extends Commun {
+  sorte: "sansRecette";
+  repas: RepasId;
+  parts: number;
+  prises: PriseSansRecette[];
+}
+
+export type Evenement = EvtCuisine | EvtObservation | EvtEntree | EvtDeplacement | EvtPrecision | EvtDevenir | EvtSansRecette;
 
 /* ═══════════════════════════════════════════════════════════ l'état dérivé */
 
@@ -350,6 +380,11 @@ export interface LotPlacard {
   /** T224 — l'emballage choisi à la main (« bocal »), `""` quand on compte au
    *  poids. Absent : celui du fond ou du relevé (`motDuPaquet`). */
   mot?: string;
+  /** T229 — `parUnite` vient du fond (`ctx.contenu`), pas de la ligne : le lot
+   *  est rentré sans poids. Le rejeu des recettes s'en sert comme d'un poids ;
+   *  « On mange ça », non — il ne retire pas une portion pesée d'un lot que
+   *  personne n'a pesé. */
+  poidsDuFond?: true;
 }
 
 /** La sorte d'un lot, `""` quand personne ne l'a dite — T224. */
@@ -988,6 +1023,28 @@ export function retirer(
   };
 }
 
+/**
+ * T229 — « ON MANGE ÇA » SUR UN LOT QUE PERSONNE N'A PESÉ : la règle d'une ligne
+ * de cuisson non chiffrée (`retirer(…, null)`), même quand le fond prête un
+ * poids au paquet. Le premier repas ouvre le lot, le suivant le finit ; aucun
+ * gramme n'est inventé. Un reste chiffré par le fond (une recette en a pris)
+ * compte pour le paquet ouvert : c'est lui que le repas finit.
+ */
+function entamerSansPoids(lots: LotPlacard[], ingredient: string): void {
+  const prete = lots.filter((x) => x.poidsDuFond && x.parUnite);
+  const poids = new Map(prete.map((x) => [x, x.parUnite]));
+  for (const x of prete) {
+    if (x.entame != null) {
+      x.unites += 1;
+      x.entame = null;
+      x.etat = "entame";
+    }
+    x.parUnite = null;
+  }
+  retirer(lots, ingredient, null);
+  for (const [x, q] of poids) x.parUnite = q;
+}
+
 /* ═══════════════════════════════════════════════════ les effets d'une cuisson */
 
 /** Ce qu'une ligne de recette réclame du placard, mise à l'échelle. */
@@ -1352,6 +1409,26 @@ export function rejouer(
       continue;
     }
 
+    // T229 — UN REPAS SANS RECETTE retire ses prises, rien d'autre : pas de
+    // croyance à dépenser ailleurs, pas de lot produit.
+    if (e.sorte === "sansRecette") {
+      for (const p of e.prises) {
+        const id = ctx.alias(p.ingredient);
+        const l = lots.get(id);
+        if (!l || l.length === 0) {
+          suiviDe(id).depuisVu += 1;
+          continue;
+        }
+        if (p.tout) lots.delete(id);
+        else if (p.grammes != null) retirer(l, id, p.grammes);
+        else if (p.entame) entamerSansPoids(l, id);
+        else ajusterUnites(l, id, unitesDe(id) - 1, null);
+        suiviDe(id).depuisVu += 1;
+        if (l.length === 0) lots.delete(id);
+      }
+      continue;
+    }
+
     if (e.sorte === "deplacement") {
       // T198 — CONGELER UNE DENRÉE, c'est la mettre dans un sac.
       if (e.vers === "congelo") prendreDesSacs(1);
@@ -1381,8 +1458,9 @@ export function rejouer(
       if (e.devient.unites !== undefined) compter(id, e.jour);
       const { variete, mot, parUnite, unites } = e.devient;
       const nomme = ici.map((x) => {
-        const { variete: _, ...reste } = x;
-        return { ...reste, ...(variete ? { variete } : {}) } as LotPlacard;
+        const { variete: _, poidsDuFond, ...reste } = x;
+        // Un emballage choisi à la main dit son propre contenu : celui du fond ne tient plus.
+        return { ...reste, ...(variete ? { variete } : {}), ...(poidsDuFond && mot === undefined ? { poidsDuFond } : {}) } as LotPlacard;
       });
       const precis =
         mot !== undefined && unites !== undefined
@@ -1427,6 +1505,7 @@ export function rejouer(
           // T224 — sauf quand la main a choisi un autre emballage : un bocal de
           // pâtes ne fait pas un paquet d'un kilo.
           parUnite: ligne.parUnite ?? (ligne.mot === undefined ? ctx.contenu(id) : null),
+          ...(!ligne.parUnite && ligne.mot === undefined && ctx.contenu(id) ? { poidsDuFond: true as const } : {}),
           etat: ligne.etat,
           entame: null,
           court: false,
@@ -1682,6 +1761,7 @@ function ajusterUnites(lots: LotPlacard[], ingredient: string, cible: number, zo
     zone: zone ?? modele?.zone ?? "placard-haut",
     unites: cible - courant,
     parUnite: modele?.parUnite ? { ...modele.parUnite } : null,
+    ...(modele?.poidsDuFond ? { poidsDuFond: true as const } : {}),
     etat: modele?.etat ?? "sec",
     entame: null,
     court: false,

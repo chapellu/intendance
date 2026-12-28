@@ -26,6 +26,9 @@ export interface Candidat {
 export interface Appris {
   cle: string;
   ingredient: string | null;
+  /** Un produit de la maison (lessive) : l'id d'achat de la ligne à la main que
+   *  ce libellé raye. Toujours avec `ingredient: null` — rien ne rentre au stock. */
+  maison?: string;
   /** T226 — la sorte dite pour ce libellé : `""` = aucune, absent = jamais dite. */
   variete?: string;
   /** T226 — combien de pots ou de tranches dans un article, quand le doigt l'a

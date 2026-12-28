@@ -31,6 +31,7 @@ import { Prevoir } from "./ecrans/Prevoir";
 import { Poses } from "./ecrans/Poses";
 import { Repertoire } from "./ecrans/Repertoire";
 import { SavoirFaire } from "./ecrans/SavoirFaire";
+import { Bilan } from "./ecrans/Bilan";
 import { Semaine } from "./ecrans/Semaine";
 import { Stock } from "./ecrans/Stock";
 import { Claude } from "./ecrans/Claude";
@@ -73,7 +74,8 @@ function Monte({ route, jeu, calc }: { route: Route; jeu: Jeu; calc: Calcul }) {
   const cockpit = useCockpit(jeu, calc);
   // « Ce qu'on sait faire » ne compte rien, pas même ce qui attend ailleurs :
   // l'écran promet de n'afficher ni compteur ni badge, la barre du bas comprise.
-  const sansPastille = route.ecran === "savoir-faire";
+  // « Le mois » fait la même promesse : des phrases, ni score ni badge.
+  const sansPastille = route.ecran === "savoir-faire" || route.ecran === "bilan";
   const pastilles: Pastilles = sansPastille
     ? { cuisine: 0, cockpit: 0 }
     : {
@@ -112,6 +114,7 @@ function rendre(route: Route, jeu: Jeu) {
   switch (route.ecran) {
     case "cockpit": return <Cockpit />;
     case "jardin": return <Jardin />;
+    case "bilan": return <Bilan />;
     case "budget": return <BudgetMois />;
     case "provisions": return <BudgetProvisions />;
     case "enveloppes": return <BudgetEnveloppes />;

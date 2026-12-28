@@ -14,6 +14,7 @@ import { useBudget } from "../db/budget";
 import { classer, classerOperation, importerReleve, oublierLesReleves, useReleves, type DonneesReleves } from "../db/releves";
 import { Corps } from "../ui/Coquille";
 import { ChoixCategorie, ChoixNature, Feuille, Ligne, Section } from "./Budget";
+import { Barre, Bouton, Choix, Depliant, Fichier, Jauge, Note, Pile, Vide, Zone } from "../ui/kit";
 import { dateCourte, nomDuMois } from "./budget.vue";
 import { lirePdf } from "./pdf";
 
@@ -93,25 +94,21 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
   return (
     <>
       <div className="co-kicker">Le mois réel</div>
-      <label className={`btn btn-primary btn-block tk-scanner bu-import${enCours ? " occupe" : ""}`}>
-        {enCours ? "Lecture…" : "Importer des relevés (PDF)"}
-        <input
-          type="file"
-          accept="application/pdf,.pdf"
-          multiple
-          data-testid="releve-pdf"
-          disabled={enCours}
-          onChange={(e) => {
-            const f = [...(e.currentTarget.files ?? [])];
-            e.currentTarget.value = "";
-            if (f.length) void importer(f);
-          }}
-        />
-      </label>
-      <p className="co-note">
+      <Fichier
+        variante="primaire"
+        accepte="application/pdf,.pdf"
+        plusieurs
+        repere="releve-pdf"
+        occupe={enCours}
+        libelleOccupe="Lecture…"
+        onChoisis={(f) => void importer(f)}
+      >
+        Importer des relevés (PDF)
+      </Fichier>
+      <Note>
         Le relevé est lu sur ce téléphone et n’est pas gardé : seules les opérations restent, rien n’est envoyé. Un
         relevé dont les totaux ne tombent pas juste est refusé plutôt qu’importé faux.
-      </p>
+      </Note>
       {resultats.length ? (
         <ul className="bu-resultats" data-testid="releve-resultats">
           {resultats.map((r, i) => (
@@ -123,52 +120,52 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
       ) : null}
 
       {!m ? (
-        <div className="co-vide" style={{ marginTop: "var(--space-3)" }}>
+        <Vide>
           Aucun relevé importé. Télécharge le relevé du mois depuis l’appli ou le site de ta banque, puis choisis le
           fichier ici.
-        </div>
+        </Vide>
       ) : (
         <>
-          <div className="co-pilules bu-mois" style={{ margin: "var(--space-4) 0 var(--space-2)" }}>
-            {mois.slice(0, 12).map((x) => (
-              <button key={x} className={`co-pilule${x === m.mois ? " actif" : ""}`} onClick={() => setChoisi(x)}>
-                {nomDuMois(x, jour)}
-              </button>
-            ))}
-          </div>
+          <Choix nom="Mois" valeur={m.mois} choix={mois.slice(0, 12).map((x) => ({ valeur: x, nom: nomDuMois(x, jour) }))} onChange={setChoisi} />
 
           {/* DEUX PAR DEUX : ce qui entre et ce qui sort, puis ce qu'on a mis de
               côté et ce qui reste sur les comptes. L'épargne a sa case parce que
               c'est le chiffre que tout le budget sert à faire grossir. */}
           <div className="bu-chiffres deux">
-            <button className="bu-chiffre ouvrable" onClick={() => setVue({ vue: { sorte: "revenu" }, retour: false })}>
-              <span className="k">Entrées</span>
-              <span className="n" data-test="entrees">{euros(m.entrees)}</span>
-            </button>
-            <button className="bu-chiffre ouvrable" onClick={() => setVue({ vue: "depenses", retour: false })}>
-              <span className="k">Dépenses</span>
-              <span className="n" data-test="sorties">{euros(m.sorties)}</span>
-            </button>
-            <button className="bu-chiffre fort ouvrable" onClick={() => setVue({ vue: { sorte: "epargne" }, retour: false })}>
-              <span className="k">Épargné</span>
-              <span className="n" data-test="epargne">{euros(m.epargne)}</span>
-              {type.capacite > 0 ? <span className="q">le mois type en permet {euros(type.capacite)}</span> : null}
-            </button>
+            <Zone onClick={() => setVue({ vue: { sorte: "revenu" }, retour: false })}>
+              <div className="bu-chiffre ouvrable">
+                <span className="k">Entrées</span>
+                <span className="n" data-test="entrees">{euros(m.entrees)}</span>
+              </div>
+            </Zone>
+            <Zone onClick={() => setVue({ vue: "depenses", retour: false })}>
+              <div className="bu-chiffre ouvrable">
+                <span className="k">Dépenses</span>
+                <span className="n" data-test="sorties">{euros(m.sorties)}</span>
+              </div>
+            </Zone>
+            <Zone onClick={() => setVue({ vue: { sorte: "epargne" }, retour: false })}>
+              <div className="bu-chiffre fort ouvrable">
+                <span className="k">Épargné</span>
+                <span className="n" data-test="epargne">{euros(m.epargne)}</span>
+                {type.capacite > 0 ? <span className="q">le mois type en permet {euros(type.capacite)}</span> : null}
+              </div>
+            </Zone>
             <div className={`bu-chiffre${m.entrees - m.sorties - m.epargne < 0 ? " negatif" : ""}`}>
               <span className="k">Reste sur les comptes</span>
               <span className="n">{euros(m.entrees - m.sorties - m.epargne)}</span>
             </div>
           </div>
-          <p className="co-note">
+          <Note>
             {m.aClasser.length
               ? `${m.aClasser.length} opération${m.aClasser.length > 1 ? "s" : ""} à classer (${euros(m.montantAClasser)}) : tant qu’elles ne le sont pas, ces totaux sont incomplets.`
               : "Tout est classé."}
             {m.internes ? ` ${euros(m.internes)} de virements entre tes comptes, comptés ni en entrée ni en dépense.` : ""}
-          </p>
+          </Note>
           {m.internes ? (
-            <button className="btn btn-ghost" onClick={() => setVue({ vue: { sorte: "interne" }, retour: false })}>
+            <Bouton variante="discret" onClick={() => setVue({ vue: { sorte: "interne" }, retour: false })}>
               Voir les virements entre comptes
-            </button>
+            </Bouton>
           ) : null}
 
           {m.aClasser.length ? (
@@ -188,11 +185,8 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
           <Section titre="Par catégorie · réel / prévu">
             {m.categories.length ? (
               m.categories.map((c) => (
-                <button
-                  key={c.categorie}
-                  className={`bu-reel${c.prevu > 0 && c.reel > c.prevu ? " depasse" : ""}`}
-                  onClick={() => setVue({ vue: { sorte: "depense", categorie: c.categorie }, retour: false })}
-                >
+                <Zone key={c.categorie} onClick={() => setVue({ vue: { sorte: "depense", categorie: c.categorie }, retour: false })}>
+                  <div className={`bu-reel${c.prevu > 0 && c.reel > c.prevu ? " depasse" : ""}`}>
                   <div className="tete">
                     <span className="nom">
                       {NOM_CATEGORIE[c.categorie]}
@@ -202,26 +196,24 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
                       {euros(c.reel)} <span className="prevu">/ {euros(c.prevu)}</span>
                     </span>
                   </div>
-                  <div className="jauge" aria-hidden="true">
-                    <span style={{ width: `${c.prevu > 0 ? Math.min(100, (c.reel * 100) / c.prevu) : c.reel > 0 ? 100 : 0}%` }} />
+                  <Jauge pct={c.prevu > 0 ? (c.reel * 100) / c.prevu : c.reel > 0 ? 100 : 0} />
                   </div>
-                </button>
+                </Zone>
               ))
             ) : (
-              <div className="co-vide">Classe quelques opérations pour voir le réel en face du budget.</div>
+              <Vide>Classe quelques opérations pour voir le réel en face du budget.</Vide>
             )}
           </Section>
-          <p className="co-note">
+          <Note>
             Le prévu lisse les provisions au mois : une facture trimestrielle dépasse son mois, puis laisse les deux
             suivants sous le prévu.
-          </p>
+          </Note>
 
           <Repartition m={m} />
 
           <MoisParMois d={d} eff={eff} type={type} jour={jour} actuel={m.mois} onChoisir={setChoisi} />
 
-          <details className="bu-toutes">
-            <summary>Toutes les opérations du mois · {m.operations.length}</summary>
+          <Depliant titre={`Toutes les opérations du mois · ${m.operations.length}`} discret>
             {m.operations.map((o) => (
               <Ligne
                 key={o.cle}
@@ -231,7 +223,7 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
                 onClick={() => setAClasser(o)}
               />
             ))}
-          </details>
+          </Depliant>
         </>
       )}
 
@@ -240,9 +232,9 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
           {d.comptes.map((c) => (
             <Ligne key={c.id} nom={c.nom} sous={`relevés jusqu’au ${dateCourte(c.jusquau, jour)}`} montant="" />
           ))}
-          <button className="btn btn-ghost btn-block" style={{ marginTop: "var(--space-2)" }} onClick={() => setOubli(true)}>
+          <Bouton variante="discret" large onClick={() => setOubli(true)}>
             Tout oublier des relevés
-          </button>
+          </Bouton>
         </Section>
       ) : null}
 
@@ -269,16 +261,13 @@ function Contenu({ d, type }: { d: DonneesReleves; type: ReturnType<typeof moisT
       ) : null}
       {oubli ? (
         <Feuille titre="Tout oublier ?" onFerme={() => setOubli(false)}>
-          <p className="co-note">
+          <Note>
             Les opérations importées, les comptes et les règles de classement seront effacés de ce téléphone. Le budget
             écrit (échéances, enveloppes, revenus) ne bouge pas.
-          </p>
-          <button
-            className="btn btn-primary btn-block aj-go"
-            onClick={() => void oublierLesReleves().then(() => setOubli(false))}
-          >
+          </Note>
+          <Bouton variante="primaire" large onClick={() => void oublierLesReleves().then(() => setOubli(false))}>
             Effacer
-          </button>
+          </Bouton>
         </Feuille>
       ) : null}
     </>
@@ -367,9 +356,9 @@ function FeuilleComposition({
   return (
     <Feuille titre={TITRE_VUE(vue)} onFerme={onFerme}>
       {onRetour ? (
-        <button className="btn btn-ghost bu-retour" onClick={onRetour}>
+        <Bouton variante="discret" onClick={onRetour}>
           ← Toutes les dépenses
-        </button>
+        </Bouton>
       ) : null}
       <div className="bu-capacite petit">
         <div className="n" data-test="composition-total">{euros(c.total)}</div>
@@ -397,7 +386,7 @@ function FeuilleComposition({
           ))}
         </div>
       ) : (
-        <div className="co-vide">Rien ce mois-ci.</div>
+        <Vide>Rien ce mois-ci.</Vide>
       )}
     </Feuille>
   );
@@ -418,9 +407,7 @@ function Repartition({ m }: { m: MoisReel }) {
   return (
     <Section titre="Par nature · part des dépenses">
       {reel ? (
-        <div className="bu-barre" aria-hidden="true">
-          {m.natures.map((n, i) => (reel[i] ? <span key={n.nature} className={n.nature} style={{ width: `${reel[i]}%` }} /> : null))}
-        </div>
+        <Barre parts={m.natures.map((n, i) => ({ ton: n.nature, pct: reel[i] ?? 0 })).filter((p) => p.pct > 0)} />
       ) : null}
       {m.natures.map((n, i) => (
         <div key={n.nature} className={`bu-poste ${n.nature}`} data-test={`nature-${n.nature}`}>
@@ -496,11 +483,11 @@ function motDuClassement(c: Classement | undefined, source?: Source): string {
 }
 
 type Sorte = Classement["sorte"];
-const SORTES: { sorte: Sorte; nom: string; dit: string }[] = [
-  { sorte: "depense", nom: "Dépense", dit: "de l’argent qui part pour de bon" },
-  { sorte: "revenu", nom: "Revenu", dit: "salaire, allocations, remboursements de frais" },
-  { sorte: "epargne", nom: "Épargne", dit: "un versement vers un livret, une assurance-vie, un PEA" },
-  { sorte: "interne", nom: "Entre mes comptes", dit: "d’un compte courant à l’autre : ni gagné, ni dépensé" },
+const SORTES: { valeur: Sorte; nom: string; dit: string }[] = [
+  { valeur: "depense", nom: "Dépense", dit: "de l’argent qui part pour de bon" },
+  { valeur: "revenu", nom: "Revenu", dit: "salaire, allocations, remboursements de frais" },
+  { valeur: "epargne", nom: "Épargne", dit: "un versement vers un livret, une assurance-vie, un PEA" },
+  { valeur: "interne", nom: "Entre mes comptes", dit: "d’un compte courant à l’autre : ni gagné, ni dépensé" },
 ];
 
 function FeuilleClassement({
@@ -551,10 +538,10 @@ function FeuilleClassement({
 
   return (
     <Feuille titre={op.libelle} onFerme={onFerme}>
-      <p className="co-note">
+      <Note>
         {signe(op.montant)} le {dateCourte(op.jour, op.jour)}
         {op.detail.length ? ` · ${op.detail.join(" · ")}` : ""}
-      </p>
+      </Note>
       {autreJambe && source === "paire" ? (
         <p className="co-note bu-repere" data-test="paire">
           Repéré comme un virement entre tes comptes : il répond à {signe(autreJambe.montant)} le{" "}
@@ -564,20 +551,8 @@ function FeuilleClassement({
       ) : null}
       <div className="bu-champ">
         <span>C’est</span>
-        <div className="aj-puces">
-          {SORTES.map((s) => (
-            <button
-              key={s.sorte}
-              type="button"
-              className={`aj-puce${s.sorte === sorte ? " bu-choisie" : ""}`}
-              aria-pressed={s.sorte === sorte}
-              onClick={() => setSorte(s.sorte)}
-            >
-              {s.nom}
-            </button>
-          ))}
-        </div>
-        <em className="dit">{SORTES.find((s) => s.sorte === sorte)!.dit}</em>
+        <Choix nom="C’est" valeur={sorte} choix={SORTES} onChange={setSorte} />
+        <em className="dit">{SORTES.find((s) => s.valeur === sorte)!.dit}</em>
       </div>
       {sorte === "depense" ? (
         <>
@@ -599,30 +574,31 @@ function FeuilleClassement({
       ) : null}
       <div className="bu-champ">
         <span>Pour</span>
-        <div className="aj-puces">
-          <button type="button" className={`aj-puce${!seule ? " bu-choisie" : ""}`} aria-pressed={!seule} onClick={() => setSeule(false)}>
-            {combien > 1 ? `Les ${combien} « ${op.motif} »` : `Tout « ${op.motif} »`}
-          </button>
-          <button type="button" className={`aj-puce${seule ? " bu-choisie" : ""}`} aria-pressed={seule} onClick={() => setSeule(true)}>
-            Seulement cette opération
-          </button>
-        </div>
+        <Choix
+          nom="Pour"
+          valeur={seule ? "seule" : "tout"}
+          choix={[
+            { valeur: "tout", nom: combien > 1 ? `Les ${combien} « ${op.motif} »` : `Tout « ${op.motif} »` },
+            { valeur: "seule", nom: "Seulement cette opération" },
+          ]}
+          onChange={(v) => setSeule(v === "seule")}
+        />
         <em className="dit">
           {seule
             ? "Les autres opérations de ce motif gardent leur classement."
             : "Une règle : elle vaut aussi pour les prochains relevés — sauf pour un virement repéré entre tes comptes."}
         </em>
       </div>
-      <div className="bu-boutons">
-        <button className="btn btn-primary btn-block aj-go" onClick={() => void valider()}>
+      <Pile espace="s">
+        <Bouton variante="primaire" large onClick={() => void valider()}>
           Enregistrer
-        </button>
+        </Bouton>
         {retirer ? (
-          <button className="btn btn-ghost btn-block" onClick={() => void retirer.faire().then(onFerme)}>
+          <Bouton variante="discret" large onClick={() => void retirer.faire().then(onFerme)}>
             {retirer.mot}
-          </button>
+          </Bouton>
         ) : null}
-      </div>
+      </Pile>
     </Feuille>
   );
 }

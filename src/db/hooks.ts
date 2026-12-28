@@ -24,7 +24,9 @@ import type { PlancherDenree } from "../model/plancherGardeManger";
 import { passeDuJour } from "../model/questions";
 import type { Savoir } from "../model/scoring";
 import type { LigneAAcheter } from "../model/aAcheter";
+import type { AchatsDuProduit } from "../model/rythmeMaison";
 import { lireAAcheter } from "./aAcheter";
+import { lireAchatsMaison } from "./achatsMaison";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
 import { lireJournal } from "./journal";
@@ -327,6 +329,11 @@ export function useAAcheter(): LigneAAcheter[] | undefined {
 }
 
 /** Le stock réel, vivant. */
+/** Les produits de la maison dont un achat a été retenu, liste ou pas. */
+export function useAchatsMaison(): AchatsDuProduit[] | undefined {
+  return useLiveQuery(() => lireAchatsMaison(base), []);
+}
+
 export function useStock(): LotStock[] | undefined {
   return useLiveQuery(() => base.stock.toArray(), []);
 }
@@ -344,7 +351,10 @@ export function useCuisines(debut: string, fin: string): ReadonlySet<string> | u
     const evts = await base.evenements.where("jour").between(debut, fin, true, true).toArray();
     return new Set(
       // T206 — la ration du midi sans reste ne marque pas le créneau cuisiné.
-      evts.filter((e) => e.sorte === "cuisine" && !e.horsCreneau && !e.routine).map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
+      // T229 — un repas sans recette occupe le créneau comme une cuisson.
+      evts
+        .filter((e) => (e.sorte === "cuisine" && !e.horsCreneau && !e.routine) || e.sorte === "sansRecette")
+        .map((e) => `${e.jour}|${(e as { repas: string }).repas}`),
     );
   }, [debut, fin]);
 }

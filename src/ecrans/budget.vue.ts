@@ -9,12 +9,14 @@ import {
   NATURES,
   pourcentages,
   provisions,
+  type Enveloppe,
   type EtatProvision,
   type MoisAVenir,
   type MoisType,
   type Nature,
   type Provisions,
 } from "../model/budget";
+import type { AchatTicket } from "../db/achatsTickets";
 import type { DonneesBudget, Releve } from "../db/budget";
 
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -203,4 +205,73 @@ export function vueDesProvisions(d: DonneesBudget, aujourdhui: string): VueProvi
   else phrase = `Il manque ${euros(-prov.ecart)} sur le livret pour suivre le rythme — le virement du mois le rattrape.`;
 
   return { prov, lieu, disponible, releve, calendrier: cal, plusLourd, phrase };
+}
+
+/* ══════════════════════════════════════════════ LES COURSES, D'APRÈS LES TICKETS */
+
+export interface VueCourses {
+  /** Ce que les tickets du mois ont pris, en centimes — `null` sans ticket. */
+  depense: number | null;
+  texte: string;
+}
+
+/**
+ * Ce que les tickets du mois civil de `aujourdhui` disent des courses, face au
+ * total des plafonds « alimentation ». `null` sans enveloppe alimentation.
+ * C'est un MINIMUM : ce qui n'a pas été rentré n'y est pas, et la phrase le dit.
+ */
+export function vueDesCourses(
+  enveloppes: readonly Pick<Enveloppe, "categorie" | "montant">[],
+  achats: readonly AchatTicket[],
+  aujourdhui: string,
+): VueCourses | null {
+  const alim = enveloppes.filter((e) => e.categorie === "alimentation");
+  if (!alim.length) return null;
+  const mois = aujourdhui.slice(0, 7);
+  const duMois = achats.filter((a) => a.jour.slice(0, 7) === mois);
+  if (!duMois.length) return { depense: null, texte: "Aucun ticket n’est encore rentré ce mois-ci." };
+  const depense = duMois.reduce((s, a) => s + a.montant, 0);
+  const plafond = alim.reduce((s, e) => s + e.montant, 0);
+  const n = duMois.length;
+  return {
+    depense,
+    texte: `${euros(depense)} sur ${euros(plafond)} ce mois-ci, d’après ${n} ticket${n > 1 ? "s" : ""} — au moins : ce qui n’est pas rentré n’y figure pas.`,
+  };
+}
+
+/* ══════════════════════════════════════════════ LE RYTHME DU MOIS, SUR L'ÉCRAN COURSES */
+
+/** Avant ce jour du mois, trois tickets font un « rythme » qui ne dit rien. */
+export const JOUR_DU_RYTHME = 10;
+
+/**
+ * Où finit le mois à ce rythme, en centimes — ou `null` quand il n'y a rien à
+ * en dire : on n'est pas encore passé le 10, ou le rythme tient sous le plafond.
+ * Montant × jours du mois ÷ jour du mois.
+ */
+export function rythmeDuMois(depense: number, plafond: number, aujourdhui: string): number | null {
+  const [a, m, j] = aujourdhui.split("-").map(Number);
+  if (j! <= JOUR_DU_RYTHME) return null;
+  const joursDuMois = new Date(a!, m!, 0).getDate();
+  const fin = Math.round((depense * joursDuMois) / j!);
+  return fin > plafond ? fin : null;
+}
+
+/**
+ * La ligne de l'écran Courses : « Courses de décembre : 212 € sur 600 € », plus
+ * une phrase quand le rythme dépasse le plafond. `null` sans enveloppe
+ * alimentation ou sans ticket du mois — l'écran ne montre alors rien.
+ */
+export function ligneDesCourses(
+  enveloppes: readonly Pick<Enveloppe, "categorie" | "montant">[],
+  achats: readonly AchatTicket[],
+  aujourdhui: string,
+): string | null {
+  const v = vueDesCourses(enveloppes, achats, aujourdhui);
+  if (!v || v.depense === null) return null;
+  const plafond = enveloppes.filter((e) => e.categorie === "alimentation").reduce((s, e) => s + e.montant, 0);
+  const mois = MOIS_LONGS[Number(aujourdhui.slice(5, 7)) - 1];
+  const base = `Courses de ${mois} : ${euros(v.depense)} sur ${euros(plafond)}`;
+  const fin = rythmeDuMois(v.depense, plafond, aujourdhui);
+  return fin === null ? base : `${base} — à ce rythme, le mois finit vers ${euros(Math.round(fin / 100) * 100)}.`;
 }

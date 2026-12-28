@@ -8,8 +8,11 @@
 // La photo, elle, n'arrive jamais ici : elle ne quitte pas l'écran.
 
 import type { Base } from "./schema";
-import { journaliserEntree } from "./journal";
-import { memeSorte } from "../model/aAcheter";
+import { cleAAcheter, lireAAcheter } from "./aAcheter";
+import { lireAchatsMaison, retenirAchatMaison } from "./achatsMaison";
+import { retenirAchatTicket } from "./achatsTickets";
+import { journaliserEntree, lireJournal } from "./journal";
+import { encoreAAcheter, memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
 import type { Appris } from "../model/ticketCorrespondance";
 
@@ -42,6 +45,8 @@ export interface LigneDuTicket {
   variete?: string;
   mot?: string;
   pieces?: number;
+  /** Produit de la maison : l'id de la ligne à la main que ce ticket raye. */
+  maison?: string;
 }
 
 /**
@@ -58,15 +63,18 @@ export async function rentrerUnTicket(
   /** Les articles de la liste en cours, par ingrédient. */
   liste: ReadonlyMap<string, readonly ArticleAttendu[]> = new Map(),
   aujourdhui = new Date(),
+  /** Ce que le ticket a coûté en tout (euros) et son nombre de lignes. */
+  cout?: { montant: number; lignes: number },
 ): Promise<{ rentrees: number; cochees: number }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Error(`ticket sans date : « ${jour} »`);
   const achat = new Date(`${jour}T12:00:00`);
   const pourLaCuisine = lignes.filter((l): l is LigneDuTicket & { ingredient: string } => !!l.ingredient);
 
-  return base.transaction("rw", base.libelles, base.evenements, base.courses, async () => {
+  return base.transaction("rw", base.libelles, base.evenements, base.courses, base.reglages, async () => {
     await apprendre(base, lignes.map((l) => ({
       cle: l.cle,
       ingredient: l.ingredient,
+      ...(l.maison && !l.ingredient ? { maison: l.maison } : {}),
       ...(l.variete !== undefined ? { variete: l.variete } : {}),
       ...(l.pieces ? { pieces: l.pieces } : {}),
     })));
@@ -89,12 +97,35 @@ export async function rentrerUnTicket(
         aujourdhui,
       );
     }
+    // LE TICKET SE RETIENT EN ENTIER, cuisine ou non : c'est ce qui se compare à l'enveloppe.
+    if (cout) await retenirAchatTicket(base, jour, cout.montant, cout.lignes);
     // LA LISTE SE COCHE TOUTE SEULE : l'article est acheté ET rangé. Pas de
     // seconde entrée au stock — elle vient d'être faite, avec le vrai poids.
     const maj = Date.now();
     const cles = [...new Set(pourLaCuisine.flatMap((l) => (liste.get(l.ingredient) ?? []).filter((a) => memeSorte(a.variete, l.variete)).map((a) => a.cle)))];
     await base.courses.bulkPut(cles.map((cle) => ({ cle, coche: false, rentre: true, maj })));
-    return { rentrees: pourLaCuisine.length, cochees: cles.length };
+
+    // UN PRODUIT DE LA MAISON SE RAYE, IL NE RENTRE PAS : pas d'entrée au journal
+    // (le placard, les planchers et « Ce soir » ne le voient pas), la ligne à la
+    // main est marquée satisfaite. Sans ligne sur la liste, rien ne s'écrit.
+    const maisons = new Set(lignes.flatMap((l) => (!l.ingredient && l.maison ? [l.maison] : [])));
+    const voulues = maisons.size ? (await lireAAcheter(base)).filter((l) => maisons.has(l.ingredient)) : [];
+    const ouvertes = maisons.size ? encoreAAcheter(voulues, await lireJournal(base)) : [];
+    // ET LA DATE SE RETIENT, liste ou pas : c'est elle qui donne le rythme. Le
+    // jour du ticket, pas celui de la saisie.
+    // Le nom : celui de la liste, sinon celui déjà retenu, sinon l'id dit à voix haute.
+    const connus = maisons.size ? await lireAchatsMaison(base) : [];
+    for (const id of maisons)
+      await retenirAchatMaison(
+        base,
+        id,
+        voulues.find((l) => l.ingredient === id)?.nom ?? connus.find((a) => a.ingredient === id)?.nom ?? id.replace(/-/g, " "),
+        jour,
+        maj,
+      );
+    for (const l of ouvertes)
+      await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
+    return { rentrees: pourLaCuisine.length, cochees: cles.length + ouvertes.length };
   });
 }
 

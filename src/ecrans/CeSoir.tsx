@@ -13,7 +13,7 @@
 import { useMemo, useState } from "react";
 import { base, jourISO, poserCeMidi, poserCeSoir } from "../db";
 import { useCatalogue, useJournal, useSavoir, useSemaine } from "../db/hooks";
-import { jeNenAiPlus } from "../db/journal";
+import { annulerEvenement, jeNenAiPlus, mangerSansRecette } from "../db/journal";
 import { useSortisLaVeille } from "../db/reglages";
 import type { Depannage } from "../model/depannage";
 import type { Article } from "../model/ici";
@@ -26,7 +26,7 @@ import type { Savoir } from "../model/scoring";
 import { chemin, type CleCreneau } from "../nav/routes";
 import { aller } from "../nav/useRoute";
 import { Corps } from "../ui/Coquille";
-import { Bouton, Depliant, LienBouton, Note, Pile, Section, Titre, Vide } from "../ui/kit";
+import { Annulable, Bouton, Depliant, LienBouton, Note, Pile, Rangee, Section, Titre, Vide, type Fait } from "../ui/kit";
 import { duree } from "../ui/format";
 import { LIBELLE_LANCER } from "../ui/phrases";
 import {
@@ -71,6 +71,10 @@ export interface CeSoirVivant {
   pose: string | null;
   /** Le dîner de ce soir a déjà été cuisiné. */
   cuisine: boolean;
+  /** T229 — l'événement « On mange ça » de ce repas, s'il y en a un. */
+  sansRecette: number | null;
+  /** T229 — « On mange ça » : écrit le repas sans recette. `null` : déjà fait. */
+  mangerCa: (d: Depannage) => Promise<number | null>;
   /** Pose le plat sur ce soir, PUIS ouvre sa mise en place. */
   lancer: (plat: string) => Promise<void>;
 }
@@ -106,8 +110,9 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
   const { catalogue } = useCatalogue();
   const { jeu, cuisines } = useSemaine(catalogue);
   const proposition = useProposition(actif ? jeu : null, repas);
+  const evts = useJournal();
 
-  if (!jeu || !proposition || !cuisines || proposition.soir < 0) return null;
+  if (!jeu || !proposition || !cuisines || !evts || proposition.soir < 0) return null;
   const jour0 = jeu.jours[0]!;
   const iso = jourISO(jour0.date);
   const creneau: CleCreneau = { jour: iso, repas };
@@ -131,6 +136,10 @@ function useRepas(repas: RepasVise, actif = true): CeSoirVivant | null {
     creneau,
     pose: joue(choix) && choix !== RESTE_DE_LA_VEILLE ? choix : null,
     cuisine: cuisines.has(`${creneau.jour}|${creneau.repas}`),
+    sansRecette:
+      evts.find((e) => e.sorte === "sansRecette" && e.jour === creneau.jour && e.repas === repas)?.id ?? null,
+    // L'HORLOGE AU DOIGT, comme `lancer` : « aujourd'hui » n'est pas celui du cache.
+    mangerCa: (d: Depannage) => mangerSansRecette(base, jeu.catalogue, d, { jour: jourISO(new Date()), repas }, new Date()),
     lancer: async (plat: string) => {
       // CE QUE LA CARTE DISAIT LÀ PART AVEC LE PLAT : la liste de courses ne
       // demandera que ce qu'elle disait manquer (`DecisionCreneau.ici`).
@@ -220,7 +229,7 @@ export function CeSoir() {
  * proposer), posé (on le lance, ou on change), libre (la proposition).
  */
 export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; second?: boolean }) {
-  const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert } = vivant;
+  const { jeu, proposition, creneau, pose, cuisine, lancer, repas, couvert, sansRecette, mangerCa } = vivant;
   const auMidi = repas === "dejeuner";
   const niveau = second ? 2 : 1;
   const [autreChose, setAutreChose] = useState(false);
@@ -228,10 +237,24 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
   // bouton d'une autre carte pendant que la première s'écrit, et poserait un
   // autre plat par-dessus.
   const [enCours, setEnCours] = useState(false);
+  const [fait, setFait] = useState<Fait | null>(null);
   const jouer = (id: string) => {
     if (enCours) return;
     setEnCours(true);
     void lancer(id).finally(() => setEnCours(false));
+  };
+
+  // T229 — « ON MANGE ÇA » SE DÉFAIT ICI : l'annonce, puis ce bouton, tant que
+  // le créneau est fait sans recette.
+  const annonce = <Annulable fait={fait} onFini={() => setFait(null)} />;
+  const mange = (d: Depannage) => {
+    if (enCours) return;
+    setEnCours(true);
+    void mangerCa(d)
+      .then((id) => {
+        if (id != null) setFait({ texte: "Noté : on mange ça", annuler: () => annulerEvenement(base, id) });
+      })
+      .finally(() => setEnCours(false));
   };
 
   if (cuisine)
@@ -239,6 +262,12 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
       <Pile espace="s">
         <Titre niveau={niveau}>{auMidi ? "Ce midi" : "Ce soir"}</Titre>
         <Note>{auMidi ? "Le déjeuner est fait." : "Le dîner de ce soir est fait."} Rien à lancer.</Note>
+        {sansRecette != null ? (
+          <Bouton variante="discret" onClick={() => void annulerEvenement(base, sansRecette)}>
+            Annuler « On mange ça »
+          </Bouton>
+        ) : null}
+        {annonce}
       </Pile>
     );
 
@@ -277,7 +306,7 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
       {depannages.length ? (
         <Section titre={cartes.length ? "Ou sans recette" : "Sans recette, rien à acheter"}>
           {depannages.map((d) => (
-            <CarteSansRecette key={d.denrees.map((x) => x.id).join("|")} d={d} creneau={creneau} />
+            <CarteSansRecette key={d.denrees.map((x) => x.id).join("|")} d={d} creneau={creneau} mange={mange} enCours={enCours} />
           ))}
         </Section>
       ) : null}
@@ -297,6 +326,7 @@ export function BlocDuSoir({ vivant, second = false }: { vivant: CeSoirVivant; s
 
   return (
     <section aria-label={auMidi ? "ce midi" : "ce soir"}>
+      {annonce}
       <Pile>
         <Titre niveau={niveau}>
           {auMidi ? "Ce midi" : "Ce soir"}, {aTable(repas)}
@@ -401,13 +431,28 @@ function CarteSoir({
  * nommé. Le même « il en manque ? » que les autres cartes, qui dit aussi ce
  * qu'on vient de finir.
  */
-function CarteSansRecette({ d, creneau }: { d: Depannage; creneau: CleCreneau }) {
+function CarteSansRecette({
+  d,
+  creneau,
+  mange,
+  enCours,
+}: {
+  d: Depannage;
+  creneau: CleCreneau;
+  mange: (d: Depannage) => void;
+  enCours: boolean;
+}) {
   return (
     <div className="co-soir sans-recette">
       <div className="tete">
         <span className="nom">{titreDepannage(d)}</span>
       </div>
       <LigneAchats classe="zero" texte="Rien à acheter" compteSur={d.denrees} creneau={creneau} />
+      <div className="pied">
+        <Bouton variante="primaire" large inactif={enCours} onClick={() => mange(d)}>
+          On mange ça
+        </Bouton>
+      </div>
     </div>
   );
 }
@@ -434,24 +479,26 @@ function LigneAchats({
       <div className={`achats ${classe}`}>
         {texte}
         {compteSur.length ? (
-          <button className="co-verifier" aria-expanded={verifier} onClick={() => setVerifier(!verifier)}>
+          <Bouton variante="discret" ouvert={verifier} onClick={() => setVerifier(!verifier)}>
             {verifier ? "fermer" : "il en manque ?"}
-          </button>
+          </Bouton>
         ) : null}
       </div>
       {verifier && compteSur.length ? (
         <div className="co-pese" role="group" aria-label="Ce qui n’est plus là">
           <span className="k">Elle compte sur ceci — touche ce qui n’est plus là&nbsp;:</span>
-          {compteSur.map((a) => (
-            <button
-              key={a.id}
-              className="co-avec-puce"
-              aria-label={`${nomCourt(a.nom)} : je n’en ai plus`}
-              onClick={() => void jeNenAiPlus(base, a.id, `${creneau.jour}|${creneau.repas}`)}
-            >
-              {nomCourt(a.nom)}
-            </button>
-          ))}
+          <Rangee>
+            {compteSur.map((a) => (
+              <Bouton
+                key={a.id}
+                variante="discret"
+                nom={`${nomCourt(a.nom)} : je n’en ai plus`}
+                onClick={() => void jeNenAiPlus(base, a.id, `${creneau.jour}|${creneau.repas}`)}
+              >
+                {nomCourt(a.nom)}
+              </Bouton>
+            ))}
+          </Rangee>
         </div>
       ) : null}
     </>

@@ -19,6 +19,11 @@ export const POIDS_PIECE: Readonly<Record<string, number>> = {
   // moyenne ; la poire, à l'avenant.
   pommes: 150,
   poires: 150,
+  // T231 — les fruits d'été, achetés au poids et comptés à la pièce par les
+  // desserts. Un melon fait à peu près un kilo.
+  peches: 150,
+  abricots: 50,
+  melon: 1000,
   // T156 — LA CAROTTE ET L'OIGNON, MÊME PIÈGE. T154 a mis la carotte au
   // demi-kilo pesé ; les recettes la comptent à la pièce (« 3 carottes »),
   // donc `retirer` passait au mode non chiffré : un demi-kilo servait deux

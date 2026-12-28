@@ -109,3 +109,57 @@ test("une facture drive en PDF arrive à la revue, puis rentre au stock", async 
   await expect(page.getByTestId("ticket-rangee").filter({ hasText: "Beurre Gastronomique" })).toContainText("reconnu");
   await expect(page.getByTestId("ticket-rangee").filter({ hasText: "Liquide vaisselle" })).toContainText("reconnu · pas pour la cuisine");
 });
+
+/** Met un produit inconnu du catalogue sur la liste, à la main. */
+async function mettreALaMain(page: Page, nom: string) {
+  await page.getByRole("button", { name: "+ À acheter" }).click();
+  const feuille = page.getByRole("dialog", { name: "Ajouter à la liste" });
+  await feuille.getByLabel("Quoi ?").fill(nom);
+  await feuille.getByRole("button", { name: /Nouveau produit/ }).click();
+  await feuille.getByRole("button", { name: "Mettre 1 sur la liste" }).click();
+  await expect(page.locator("button.co-art", { hasText: nom })).toBeVisible();
+}
+
+test("la ligne DROGUERIE raye le produit de la maison mis à la main, et s'en souvient", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/#/cuisine/courses");
+  await attendreLApp(page);
+  await mettreALaMain(page, "produit vaisselle");
+  const pdf = await pdfDeLaFacture(page);
+  await deposer(page, pdf);
+
+  // « pas pour la cuisine » propose, d'un doigt, la ligne à la main.
+  const vaisselle = page.getByTestId("ticket-rangee").filter({ hasText: "Liquide vaisselle" });
+  await expect(vaisselle.getByRole("button", { name: "pas pour la cuisine" })).toHaveAttribute("aria-pressed", "true");
+  const maison = vaisselle.getByRole("radiogroup", { name: "Produit de la maison" });
+  await maison.getByRole("radio", { name: "produit vaisselle" }).dispatchEvent("click");
+  await expect(maison.getByRole("radio", { name: "produit vaisselle" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("ticket-rentrer")).toContainText("+ 1 de la maison");
+  await page.getByTestId("ticket-rentrer").dispatchEvent("click");
+  await expect(page.getByTestId("ticket-fait")).toContainText("1 article de la liste coché");
+
+  // Rayée, rechargement compris.
+  await page.getByRole("button", { name: "Retour à la liste" }).dispatchEvent("click");
+  await page.reload();
+  await attendreLApp(page);
+  await expect(page.locator("button.co-art:not(.rentre)", { hasText: "produit vaisselle" })).toHaveCount(0);
+
+  // Sans ligne sur la liste : reconnu, mais rien ne s'ajoute nulle part.
+  await deposer(page, pdf);
+  await expect(page.getByTestId("ticket-rangee").filter({ hasText: "Liquide vaisselle" })).toContainText("(maison)");
+  await page.getByTestId("ticket-rentrer").dispatchEvent("click");
+  await expect(page.getByTestId("ticket-fait")).not.toContainText("de la liste coché");
+  await page.getByRole("button", { name: "Retour à la liste" }).dispatchEvent("click");
+  await expect(page.locator("button.co-art:not(.rentre)", { hasText: "produit vaisselle" })).toHaveCount(0);
+
+  // De nouveau sur la liste : le ticket suivant la raye d'office.
+  await mettreALaMain(page, "produit vaisselle");
+  await deposer(page, pdf);
+  await expect(page.getByTestId("ticket-rangee").filter({ hasText: "Liquide vaisselle" })).toContainText("reconnu · produit vaisselle (maison)");
+  await page.getByTestId("ticket-rentrer").dispatchEvent("click");
+  await expect(page.getByTestId("ticket-fait")).toContainText("1 article de la liste coché");
+  await page.getByRole("button", { name: "Retour à la liste" }).dispatchEvent("click");
+  await page.reload();
+  await attendreLApp(page);
+  await expect(page.locator("button.co-art:not(.rentre)", { hasText: "produit vaisselle" })).toHaveCount(0);
+});

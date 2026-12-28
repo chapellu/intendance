@@ -29,6 +29,7 @@ import { jourISO } from "../db";
 import { nouvelId, poserDetail, useBudget } from "../db/budget";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
+import { Barre, Bouton, Champ as ChampDuKit, Choix, LienBouton, Liste } from "../ui/kit";
 import { Boutons, Champ, ChampMontant, Feuille, Ligne, Section } from "./Budget";
 import { FeuilleProjet } from "./Epargne";
 import { moisEtAnnee } from "./epargne.vue";
@@ -40,9 +41,9 @@ export function BudgetProjet({ id }: { id: string }) {
   const projet = d.projets.find((p) => p.id === id);
   return (
     <Corps plat>
-      <a className="btn btn-ghost bu-retour" href={chemin({ ecran: "epargne" })}>
+      <LienBouton variante="discret" href={chemin({ ecran: "epargne" })}>
         ‹ Épargne
-      </a>
+      </LienBouton>
       {projet ? (
         <ProjetEcran projet={projet} tous={d.projets} />
       ) : (
@@ -67,9 +68,9 @@ function ProjetEcran({ projet, tous }: { projet: Projet; tous: readonly Projet[]
     <>
       <div className="bu-section-tete">
         <div className="bu-titre-projet">{projet.nom}</div>
-        <button className="btn btn-ghost" onClick={() => setFiche(true)}>
+        <Bouton variante="discret" onClick={() => setFiche(true)}>
           Modifier
-        </button>
+        </Bouton>
       </div>
 
       <div className="bu-chiffres">
@@ -95,10 +96,12 @@ function ProjetEcran({ projet, tous }: { projet: Projet; tous: readonly Projet[]
           fait de devis. La barre se remplit à mesure que les devis arrivent. */}
       {v.certitude ? (
         <div className="bu-certitude" data-test="certitude">
-          <div className="barre" aria-hidden="true">
-            <span className="paye" style={{ width: `${v.certitude.paye}%` }} />
-            <span className="devis" style={{ width: `${v.certitude.devis}%` }} />
-          </div>
+          <Barre
+            parts={[
+              { ton: "paye", pct: v.certitude.paye },
+              { ton: "devis", pct: v.certitude.devis },
+            ]}
+          />
           <div className="legende">
             {v.certitude.paye ? `${v.certitude.paye} % payé · ` : ""}
             {v.certitude.devis ? `${v.certitude.devis} % sur devis · ` : ""}
@@ -132,9 +135,9 @@ function ProjetEcran({ projet, tous }: { projet: Projet; tous: readonly Projet[]
             autre poste.
           </div>
         )}
-        <button className="btn btn-ghost btn-block" onClick={() => setListe(true)}>
+        <Bouton variante="discret" large onClick={() => setListe(true)}>
           Coller une liste de postes
-        </button>
+        </Bouton>
       </Section>
 
       <Section titre="Financement" action="+ Financement" onAction={() => setFinancement("nouveau")}>
@@ -196,24 +199,6 @@ const CALCULS: { sorte: SorteCalcul; nom: string }[] = [
   { sorte: "part", nom: "Part d’un poste" },
 ];
 
-function Puces<T extends string>({ choix, valeur, onChange }: { choix: { v: T; nom: string }[]; valeur: T; onChange: (v: T) => void }) {
-  return (
-    <div className="aj-puces">
-      {choix.map((c) => (
-        <button
-          key={c.v}
-          type="button"
-          className={`aj-puce${c.v === valeur ? " bu-choisie" : ""}`}
-          aria-pressed={c.v === valeur}
-          onClick={() => onChange(c.v)}
-        >
-          {c.nom}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function FeuillePoste({
   poste,
   detail,
@@ -267,25 +252,20 @@ function FeuillePoste({
   return (
     <Feuille titre={poste ? "Corriger le poste" : "Nouveau poste"} onFerme={onFerme}>
       <Champ nom="Nom">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : sol, électroménager, frais" />
+        <ChampDuKit nom="Nom" invite="Ex. : sol, électroménager, frais" valeur={nom} onChange={setNom} />
       </Champ>
       <Champ nom="Groupe">
-        <input value={groupe} onChange={(e) => setGroupe(e.target.value)} list="bu-groupes" placeholder="Ex. : travaux, équipement" />
-        <datalist id="bu-groupes">
-          {groupes.map((g) => (
-            <option key={g} value={g} />
-          ))}
-        </datalist>
+        <ChampDuKit nom="Groupe" invite="Ex. : travaux, équipement" suggestions={groupes} valeur={groupe} onChange={setGroupe} />
       </Champ>
       <div className="bu-champ">
         <span>Le montant</span>
-        <Puces choix={CALCULS.filter((c) => c.sorte !== "part" || autres.length).map((c) => ({ v: c.sorte, nom: c.nom }))} valeur={sorte} onChange={setSorte} />
+        <Choix nom="Le montant" choix={CALCULS.filter((c) => c.sorte !== "part" || autres.length).map((c) => ({ valeur: c.sorte, nom: c.nom }))} valeur={sorte} onChange={setSorte} />
       </div>
       {sorte === "montant" ? <ChampMontant nom="Montant" valeur={montant} onChange={setMontant} /> : null}
       {sorte === "quantite" ? (
         <>
           <Champ nom="Quantité">
-            <input inputMode="decimal" value={quantite} onChange={(e) => setQuantite(e.target.value)} placeholder="Ex. : 40" />
+            <ChampDuKit nom="Quantité" decimal invite="Ex. : 40" valeur={quantite} invalide={quantite !== "" && lireNombre(quantite) === null} onChange={setQuantite} />
           </Champ>
           <ChampMontant nom="Prix unitaire" valeur={prix} onChange={setPrix} />
         </>
@@ -293,26 +273,20 @@ function FeuillePoste({
       {sorte === "part" ? (
         <>
           <Champ nom="Pourcentage">
-            <input inputMode="decimal" value={taux} onChange={(e) => setTaux(e.target.value)} placeholder="Ex. : 7,5" />
+            <ChampDuKit nom="Pourcentage" decimal invite="Ex. : 7,5" valeur={taux} invalide={taux !== "" && lireNombre(taux) === null} onChange={setTaux} />
           </Champ>
           <Champ nom="Du poste">
-            <select value={de} onChange={(e) => setDe(e.target.value)}>
-              {autres.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nom}
-                </option>
-              ))}
-            </select>
+            <Liste nom="Du poste" valeur={de} choix={autres.map((p) => ({ valeur: p.id, nom: p.nom }))} onChange={setDe} />
           </Champ>
         </>
       ) : null}
       {apercu !== null && sorte !== "montant" ? <p className="co-note">Soit {euros(apercu)}.</p> : null}
       <Champ nom="Payé en (facultatif)">
-        <input type="month" value={quand} onChange={(e) => setQuand(e.target.value)} aria-label="Payé en" />
+        <ChampDuKit nom="Payé en" mois valeur={quand} onChange={setQuand} />
       </Champ>
       <div className="bu-champ">
         <span>Certitude</span>
-        <Puces choix={CERTITUDES.map((c) => ({ v: c, nom: NOM_CERTITUDE[c] }))} valeur={certitude} onChange={setCertitude} />
+        <Choix nom="Certitude" choix={CERTITUDES.map((c) => ({ valeur: c, nom: NOM_CERTITUDE[c] }))} valeur={certitude} onChange={setCertitude} />
       </div>
       {dependants.length ? (
         <p className="co-note">
@@ -356,10 +330,10 @@ function FeuilleFinancement({
     <Feuille titre={financement ? "Corriger le financement" : "Nouveau financement"} onFerme={onFerme}>
       <div className="bu-champ">
         <span>Sorte</span>
-        <Puces choix={SORTES_FINANCEMENT.map((s) => ({ v: s, nom: NOM_FINANCEMENT[s] }))} valeur={sorte} onChange={setSorte} />
+        <Choix nom="Sorte" choix={SORTES_FINANCEMENT.map((s) => ({ valeur: s, nom: NOM_FINANCEMENT[s] }))} valeur={sorte} onChange={setSorte} />
       </div>
       <Champ nom="Nom (facultatif)">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder={NOM_FINANCEMENT[sorte]} />
+        <ChampDuKit nom="Nom (facultatif)" invite={NOM_FINANCEMENT[sorte]} valeur={nom} onChange={setNom} />
       </Champ>
       <ChampMontant nom="Montant" valeur={montant} onChange={setMontant} />
       <Boutons
@@ -393,11 +367,12 @@ function FeuilleListe({ detail, onEcrire, onFerme }: { detail: Detail; onEcrire:
         (3 000), une quantité par un prix (40 × 60) ou la part d’un autre poste de la liste (10 % de Sol).
       </p>
       <Champ nom="Liste">
-        <textarea
-          rows={8}
-          value={texte}
-          onChange={(e) => setTexte(e.target.value)}
-          placeholder={"Travaux / Sol : 40 × 60\nÉquipement / Électroménager : 3 000\nMarge / Imprévus : 10 % de Sol"}
+        <ChampDuKit
+          nom="Liste"
+          lignes={8}
+          invite={"Travaux / Sol : 40 × 60\nÉquipement / Électroménager : 3 000\nMarge / Imprévus : 10 % de Sol"}
+          valeur={texte}
+          onChange={setTexte}
         />
       </Champ>
       {texte.trim() ? (
@@ -415,13 +390,14 @@ function FeuilleListe({ detail, onEcrire, onFerme }: { detail: Detail; onEcrire:
           ))}
         </ul>
       ) : null}
-      <button
-        className="btn btn-primary btn-block aj-go"
-        disabled={!lu.postes.length}
+      <Bouton
+        variante="primaire"
+        large
+        inactif={!lu.postes.length}
         onClick={() => void onEcrire({ ...detail, postes: [...detail.postes, ...lu.postes] }).then(onFerme)}
       >
         Ajouter {lu.postes.length || ""} poste{lu.postes.length > 1 ? "s" : ""}
-      </button>
+      </Bouton>
     </Feuille>
   );
 }

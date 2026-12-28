@@ -55192,18 +55192,18 @@
      "central": false
     },
     {
-     "id": "pommes",
-     "ref": "pommes",
-     "nom": "pomme",
-     "qty": 1,
-     "unit": "pièce",
+     "id": "fraises",
+     "ref": "fraises",
+     "nom": "fraises",
+     "qty": 150,
+     "unit": "g",
      "base": false,
      "assaisonnement": false,
      "central": false,
      "remplacants": [
       {
-       "id": "poires",
-       "nom": "poire",
+       "id": "abricots",
+       "nom": "abricots",
        "ratio": 1.0
       },
       {
@@ -55212,9 +55212,19 @@
        "ratio": 1.0
       },
       {
-       "id": "abricots",
-       "nom": "abricots",
-       "ratio": 2.0
+       "id": "melon",
+       "nom": "melon",
+       "ratio": 1.0
+      },
+      {
+       "id": "pommes",
+       "nom": "pomme",
+       "ratio": 1.0
+      },
+      {
+       "id": "poires",
+       "nom": "poire",
+       "ratio": 1.0
       }
      ]
     }
@@ -55231,7 +55241,7 @@
      "surveille": true,
      "astuce": null,
      "uses": [
-      "pommes",
+      "fraises",
       "yaourt-nature"
      ],
      "enParallele": null,
@@ -134241,7 +134251,24 @@
     "banane",
     "poires",
     "abricots",
-    "peches"
+    "peches",
+    "melon"
+   ]
+  },
+  {
+   "id": "fruit-fragile",
+   "label": "fruits fragiles",
+   "fond": false,
+   "entameSeFinit": false,
+   "espace": "frigo",
+   "rangement": "au frigo, dans sa barquette, sans la laver",
+   "methode": null,
+   "fenetreJours": 3,
+   "fenetre": "3 jours",
+   "source": "ordre de grandeur, non sourcé — deux à trois jours au frais pour des fraises mûres.",
+   "conseil": "Les laver juste avant de les manger. Trop mûres, elles finissent en coulis ou au congélateur, équeutées.",
+   "ids": [
+    "fraises"
    ]
   },
   {
@@ -134438,6 +134465,13 @@
     "unite": "500 g en vrac"
    },
    {
+    "ingredient": "fraises",
+    "minimum": 1,
+    "jusqua": null,
+    "hebdo": true,
+    "unite": "500 g en vrac"
+   },
+   {
     "ingredient": "abricots",
     "minimum": 1,
     "jusqua": null,
@@ -134446,6 +134480,13 @@
    },
    {
     "ingredient": "peches",
+    "minimum": 1,
+    "jusqua": null,
+    "hebdo": true,
+    "unite": "500 g en vrac"
+   },
+   {
+    "ingredient": "melon",
     "minimum": 1,
     "jusqua": null,
     "hebdo": true,
@@ -134517,7 +134558,7 @@
    {
     "ingredient": "pomme-de-terre",
     "minimum": 2,
-    "jusqua": 5,
+    "jusqua": 3,
     "hebdo": false,
     "unite": "500 g en vrac"
    },
@@ -134608,7 +134649,7 @@
    {
     "ingredient": "carottes",
     "minimum": 2,
-    "jusqua": 5,
+    "jusqua": 3,
     "hebdo": false,
     "unite": "500 g en vrac"
    },
@@ -135316,7 +135357,9 @@
     12,
     1,
     2,
-    3
+    3,
+    4,
+    5
    ],
    "raisins": [
     9,
