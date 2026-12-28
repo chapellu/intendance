@@ -59,6 +59,8 @@ export type Contenu =
       repas?: Repas;
       jour: string;
       remplacements?: Remplacement[];
+      /** Hors catalogue : les denrées que le foyer a nommées. Exclusif avec `recette`. */
+      avec?: string[];
       reste?: Reste;
       note?: string;
     }

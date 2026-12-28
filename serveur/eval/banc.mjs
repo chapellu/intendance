@@ -298,6 +298,10 @@ function jugerUn(a, du, verifier) {
       `remplacement par « ${r.par} » absent`,
     );
   }
+  for (const nom of a.avec ?? []) {
+    verifier(du.some((p) => (p.avec ?? []).some((x) => contient(x, nom))), `denrée « ${nom} » absente de « avec »`);
+  }
+  if (a.sansAvec) verifier(du.every((p) => !p.avec?.length), `« avec » porté par une recette : ${du.flatMap((p) => p.avec ?? []).join(", ")}`);
   const articles = du.flatMap((p) => p.articles ?? []);
   for (const x of a.articles ?? []) {
     const trouve = articles.find((y) => contient(`${y.nom} ${y.ingredient ?? ""}`, x.nom));

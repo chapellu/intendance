@@ -19,6 +19,7 @@ import type { Catalogue } from "../model/types";
 import {
   chercherAuStock,
   cuisineAEnvoyer,
+  denreesDites,
   denreesDuPlatDit,
   denreesDuStock,
   lignesDArticles,
@@ -373,6 +374,13 @@ describe("un repas dit, hors catalogue", () => {
     expect(denreesDuPlatDit(stock(), "gratin dauphinois")).toEqual([]);
     expect(chercherAuStock(stock(), "oeuf").map((d) => d.id)).toEqual(["oeufs"]);
     expect(chercherAuStock(stock(), "")).toEqual([]);
+  });
+
+  test("les denrées dites : trouvées comme les remplacements, les inconnues dites à part", () => {
+    const { trouvees, absentes } = denreesDites(catalogue, stock(), ["œufs", "pates", "caviar", "Pesto"]);
+    expect(trouvees.map((d) => d.id).sort()).toEqual(["oeufs", "pates", "pesto"]);
+    expect(absentes).toEqual(["caviar"]);
+    expect(denreesDites(catalogue, stock(), [])).toEqual({ trouvees: [], absentes: [] });
   });
 
   test("le repas : celui qui est dit, sinon l'heure ; les parts dites, sinon celles du foyer", () => {

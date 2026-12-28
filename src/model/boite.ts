@@ -47,6 +47,8 @@ export type ContenuPropose =
       repas?: Repas;
       jour: string;
       remplacements?: { de: string; par: string }[];
+      /** Hors catalogue : les denrées que le foyer a nommées. Exclusif avec `recette`. */
+      avec?: string[];
       reste?: RestePropose;
       note?: string;
     }
@@ -181,6 +183,9 @@ export function lireProposition(v: unknown): Proposition | null {
             .filter((r): r is { de: string; par: string } => !!r)
             .slice(0, 20)
         : undefined;
+      const avec = Array.isArray(p["avec"])
+        ? p["avec"].map((x) => txt(x, 120)).filter((x): x is string => !!x).slice(0, 20)
+        : undefined;
       return {
         ...tete,
         ...sans({
@@ -191,6 +196,7 @@ export function lireProposition(v: unknown): Proposition | null {
           parts: partsValides(p["parts"]),
           repas,
           remplacements: remp?.length ? remp : undefined,
+          avec: avec?.length ? avec : undefined,
           reste: reste === "frigo" || reste === "congelo" || reste === "rien" ? (reste as RestePropose) : undefined,
           note: txt(p["note"], 200),
         }),

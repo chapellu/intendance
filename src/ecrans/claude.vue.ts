@@ -492,6 +492,29 @@ export function denreesDuPlatDit(stock: readonly DenreeDuStock[], plat: string):
   return stock.filter((d) => mots.some((m) => correspond(d.cherche, m)));
 }
 
+/**
+ * Les denrées que le foyer a nommées (`avec`), rapprochées du stock comme les remplacements :
+ * id (alias compris), nom, nom court, nom lisible, ou une sorte (« pâtes spaghetti »).
+ * Ce qui n'est pas au stock est rendu à part : dit sur la carte, jamais décompté.
+ */
+export function denreesDites(
+  catalogue: Catalogue,
+  stock: readonly DenreeDuStock[],
+  avec: readonly string[],
+): { trouvees: DenreeDuStock[]; absentes: string[] } {
+  const alias = (id: string): string => catalogue.rayons.aliases[id] ?? id;
+  const est = (dit: string, d: DenreeDuStock): boolean =>
+    alias(dit) === d.id || d.cherche.some((c) => memeNom(dit, c) || memeNom(dit, nomCourt(c))) || memeNom(dit, nomLisible(catalogue, d.id));
+  const trouvees = new Map<string, DenreeDuStock>();
+  const absentes: string[] = [];
+  for (const dit of avec) {
+    const d = stock.find((x) => est(dit, x));
+    if (d) trouvees.set(d.id, d);
+    else absentes.push(dit);
+  }
+  return { trouvees: [...trouvees.values()], absentes };
+}
+
 /** Ce que la frappe trouve au stock. */
 export const chercherAuStock = (stock: readonly DenreeDuStock[], q: string): DenreeDuStock[] =>
   motsDe(q).length ? stock.filter((d) => correspond(d.cherche, q)) : [];

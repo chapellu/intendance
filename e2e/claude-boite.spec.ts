@@ -286,6 +286,63 @@ test("un repas hors catalogue se note en touchant ce qui a servi, et se défait"
   await expect.poll(() => [reste("ratatouille-boite"), reste("thon-boite")]).toEqual([r0, t0]);
 });
 
+test("un repas hors catalogue dit avec ses denrées arrive coché, et celle qui manque est dite", async ({ page }) => {
+  const tete = { par: "Claude", creeeLe: Date.now(), statut: "en-attente" };
+  const jour = new Date();
+  const iso = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, "0")}-${String(jour.getDate()).padStart(2, "0")}`;
+  const propositions = [
+    { ...tete, id: "p-libre", type: "cuisson", plat: "ratatouille au thon", avec: ["thon en boîte", "caviar"], jour: iso, repas: "diner", dit: "on a fait une ratatouille au thon" },
+  ];
+  type Cuisine = { stock: { id: string; reste: string }[]; menu: { jour: string; repas: string; etat: string }[] };
+  const cuisines: Cuisine[] = [];
+  const accuses: string[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", async (r: Route) => {
+    const req = r.request();
+    const chemin = new URL(req.url()).pathname;
+    if (chemin === "/api/boite/cuisine") {
+      cuisines.push(req.postDataJSON());
+      return r.fulfill({ json: { ok: true } });
+    }
+    const m = /^\/api\/boite\/propositions\/(.+)$/.exec(chemin);
+    if (m) {
+      accuses.push(m[1]!);
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({ json: { maintenant: Date.now(), propositions: propositions.filter((p) => !accuses.includes(p.id)) } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+
+  const carte = page.getByTestId("claude-carte");
+  await expect(carte).toContainText("Qu’est-ce qui a servi ?");
+  await expect(carte).not.toContainText("rien ne sort du stock");
+  // Dites par le foyer : cochées d'office ; l'inconnue est dite, sans rien sortir.
+  const thon = carte.getByRole("button", { name: "thon en boîte" });
+  await expect(thon).toHaveAttribute("aria-pressed", "true");
+  await expect(carte).toContainText("Pas au stock : caviar.");
+  await expect(carte.getByRole("button", { name: "ratatouille en boîte" })).toHaveCount(0);
+  await expect(carte).toContainText("thon en boîte sortent du stock");
+
+  const avant = () => cuisines.at(-1)?.stock;
+  await expect.poll(avant).toBeTruthy();
+  const thons = () => avant()!.filter((x) => x.id === "thon-boite").map((x) => x.reste);
+  const t0 = thons();
+
+  // Un doigt pour décocher.
+  await thon.click();
+  await expect(thon).toHaveAttribute("aria-pressed", "false");
+  await expect(carte).toContainText("Rien ne sortira du stock");
+  await thon.click();
+  await carte.getByRole("button", { name: "Noter le repas" }).click();
+  await expect(page.getByTestId("claude-carte")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("1 thon en boîte");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(thons).not.toEqual(t0);
+});
+
 test("un envoi raté repart la minute d'après, sans qu'on touche à rien", async ({ page }) => {
   let essais = 0;
   await page.clock.install();

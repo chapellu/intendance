@@ -30,6 +30,7 @@ import { Bouton, Choix, LienBouton, Note, Pile, Puce, Recherche, Rangee, type Fa
 import { nomLisible } from "../ui/noms";
 import {
   chercherAuStock,
+  denreesDites,
   denreesDuPlatDit,
   denreesDuStock,
   lignesDArticles,
@@ -325,14 +326,17 @@ function Cuisson({ p, plan, c, g }: { p: De<"cuisson">; plan: PlanDeCuisson; c: 
 /**
  * Un plat qui n'est pas une recette de l'app : on touche ce qui a servi, et le
  * repas se note comme « On mange ça » — il occupe son créneau et décompte le
- * stock. Les mots du plat proposent des denrées, sans les cocher.
+ * stock. Ce que le foyer a nommé (`avec`) arrive coché, à décocher d'un doigt ; sinon les
+ * mots du plat proposent des denrées, sans les cocher.
  */
 function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g: Geste; maintenant: Date }) {
   const { catalogue } = c.jeu;
-  const [choisies, setChoisies] = useState<ReadonlySet<string>>(new Set());
-  const [q, setQ] = useState("");
   const quand = repasHorsCatalogue(p, { catalogue, evts: c.evts, maintenant });
   const stock = denreesDuStock(catalogue, c.evts, c.rejeu, c.aujourdhui);
+  // Ce que le foyer a nommé arrive coché ; sans `avec`, les mots du plat proposent seulement.
+  const dites = denreesDites(catalogue, stock, p.avec ?? []);
+  const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set(dites.trouvees.map((d) => d.id)));
+  const [q, setQ] = useState("");
   if (quand.deja)
     return (
       <>
@@ -340,7 +344,7 @@ function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g
         <Gestes p={p} g={g} />
       </>
     );
-  const proposees = denreesDuPlatDit(stock, p.plat);
+  const proposees = p.avec?.length ? dites.trouvees : denreesDuPlatDit(stock, p.plat);
   const trouvees = chercherAuStock(stock, q);
   const vues = new Map<string, DenreeDuStock>();
   for (const d of [...proposees, ...stock.filter((d) => choisies.has(d.id)), ...trouvees]) vues.set(d.id, d);
@@ -354,6 +358,7 @@ function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g
   return (
     <>
       <Note>Qu’est-ce qui a servi ?</Note>
+      {dites.absentes.length ? <Note>Pas au stock : {dites.absentes.join(", ")}.</Note> : null}
       {vues.size ? (
         <Rangee>
           {[...vues.values()].map((d) => (

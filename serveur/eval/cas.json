@@ -528,6 +528,33 @@
       }
     },
     {
+      "id": "cuisson-libre-denrees",
+      "phrase": "Ce soir on a mangé du riz avec deux œufs au plat",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": null,
+        "repas": "diner",
+        "jour": 0,
+        "avec": [
+          "riz",
+          "oeuf"
+        ]
+      }
+    },
+    {
+      "id": "cuisson-catalogue-sans-avec",
+      "phrase": "Ce soir j'ai fait l'omelette aux courgettes",
+      "cuisine": "simple",
+      "attendu": {
+        "type": "cuisson",
+        "recette": "omelette-courgettes",
+        "repas": "diner",
+        "jour": 0,
+        "sansAvec": true
+      }
+    },
+    {
       "id": "reste-fini",
       "phrase": "On a fini le chili d'hier",
       "cuisine": "simple",

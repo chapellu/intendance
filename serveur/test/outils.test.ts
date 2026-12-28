@@ -264,6 +264,21 @@ describe("les outils", () => {
       expect(m.boite.lu.propositions).toMatchObject([{ type: "restes-finis", restes: [{ ref: "lot-7", nom: "soupe de courge" }] }]);
     });
 
+    it("proposer_cuisson garde les denrées dites, et refuse « avec » à côté d'une recette", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_cuisson", { plat: "riz aux œufs", avec: ["riz", "œufs"] });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toContain("denrées dites : riz, œufs");
+      expect(m.boite.lu.propositions[0]).toMatchObject({ type: "cuisson", avec: ["riz", "œufs"] });
+      expect(m.boite.lu.propositions[0]).not.toHaveProperty("recette");
+      const les2 = await appeler(c, "proposer_cuisson", { plat: "lasagnes", recette: "lasagnes", avec: ["riz"] });
+      expect(les2.erreur).toBe(true);
+      expect(les2.texte).toContain("« recette » et « avec »");
+      expect(m.boite.lu.propositions).toHaveLength(1);
+      const trop = await appeler(c, "proposer_cuisson", { plat: "x", avec: Array.from({ length: BORNES.articles + 1 }, (_, i) => `d${i}`) });
+      expect(trop.erreur).toBe(true);
+    });
+
     it("proposer_cuisson garde ce qui a été dit du reste", async () => {
       const { c, m } = await avecCuisine();
       const r = await appeler(c, "proposer_cuisson", { plat: "lasagnes", recette: "lasagnes", reste: "congelo" });
