@@ -2,7 +2,8 @@
 
 import { beforeEach, describe, expect, test } from "vitest";
 import { ajouterALaListe, lireAAcheter } from "./aAcheter";
-import { lireAchatsMaison } from "./achatsMaison";
+import { lireAchatsTickets } from "./achatsTickets";
+import { lireAchatsMaison, retenirAchatMaison } from "./achatsMaison";
 import { lireJournal } from "./journal";
 import { encoreAAcheter } from "../model/aAcheter";
 import { rythmeEnJours } from "../model/rythmeMaison";
@@ -117,6 +118,19 @@ describe("rentrerUnTicket — la mémoire des produits de la maison", () => {
     expect(await lireAchatsMaison(base)).toEqual([{ ingredient: "lessive", nom: "Lessive", jours: ["2026-10-03", "2026-11-14"] }]);
     expect(await lireJournal(base)).toEqual([]);
   });
+  test("un produit connu mais absent de la liste retient le jour, garde son nom, et ne crée rien", async () => {
+    await ajouterALaListe(base, { ingredient: "lessive", nom: "Lessive", unites: 1 });
+    await rentrerUnTicket(base, "2026-10-03", [lessive("a")], new Map(), AUJOURDHUI);
+    await base.reglages.clear();
+    await retenirAchatMaison(base, "lessive", "Lessive", "2026-10-03");
+    await rentrerUnTicket(base, "2026-11-14", [lessive("b")], new Map(), AUJOURDHUI);
+    expect(await lireAchatsMaison(base)).toEqual([{ ingredient: "lessive", nom: "Lessive", jours: ["2026-10-03", "2026-11-14"] }]);
+    expect(await lireAAcheter(base)).toEqual([]);
+    expect(await lireJournal(base)).toEqual([]);
+    // Jamais vu, jamais listé : l'id dit à voix haute.
+    await rentrerUnTicket(base, "2026-11-14", [{ ...lessive("c"), maison: "papier-toilette" }], new Map(), AUJOURDHUI);
+    expect((await lireAchatsMaison(base)).find((a) => a.ingredient === "papier-toilette")?.nom).toBe("papier toilette");
+  });
   test("une rangée « pas pour la cuisine » ne retient rien", async () => {
     await rentrerUnTicket(base, "2026-10-03", [{ cle: "b", ingredient: null, unites: 1, parUnite: null, prixTTC: 1 }], new Map(), AUJOURDHUI);
     expect(await lireAchatsMaison(base)).toEqual([]);
@@ -137,5 +151,30 @@ describe("rentrerUnTicket — la mémoire des produits de la maison", () => {
     const [achats] = await lireAchatsMaison(base);
     expect(achats?.jours).toHaveLength(18);
     expect(rythmeEnJours(achats!.jours)).toBe(30);
+  });
+});
+
+describe("l'achat du ticket", () => {
+  const ligne = { cle: "k|X|RIZ", ingredient: "riz", unites: 1, parUnite: null, prixTTC: 2 };
+  const rentrer = (montant: number, jour = "2026-10-19") =>
+    rentrerUnTicket(base, jour, [ligne], new Map(), AUJOURDHUI, { montant, lignes: 7 });
+
+  test("garde le jour, le montant payé en centimes et le nombre de lignes", async () => {
+    await rentrer(41.52);
+    expect(await lireAchatsTickets(base)).toEqual([{ jour: "2026-10-19", montant: 4152, lignes: 7 }]);
+  });
+
+  test("le même ticket rentré deux fois ne compte qu'une fois ; un autre montant ou jour, si", async () => {
+    await rentrer(41.52);
+    await rentrer(41.52);
+    expect(await lireAchatsTickets(base)).toHaveLength(1);
+    await rentrer(10, "2026-10-19");
+    await rentrer(41.52, "2026-10-18");
+    expect(await lireAchatsTickets(base)).toHaveLength(3);
+  });
+
+  test("sans achat donné, rien n'est retenu", async () => {
+    await rentrerUnTicket(base, "2026-10-19", [ligne], new Map(), AUJOURDHUI);
+    expect(await lireAchatsTickets(base)).toEqual([]);
   });
 });

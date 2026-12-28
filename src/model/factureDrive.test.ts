@@ -181,6 +181,23 @@ describe("la table apprise retient l'EAN, pas le libellé", () => {
     expect(aRentrer([vaisselle])[0]).not.toHaveProperty("maison");
   });
 
+  test("les produits connus s'ajoutent à la liste, sans doublon, le nom de la liste d'abord", () => {
+    const maison = produitsDeLaMaison(
+      [{ ingredient: "lessive", nom: "Lessive" }],
+      candidats,
+      catalogue,
+      [
+        { ingredient: "lessive", nom: "lessive liquide" },
+        { ingredient: "papier-toilette", nom: "Papier toilette" },
+        { ingredient: "beurre", nom: "beurre" },
+      ],
+    );
+    expect(maison).toEqual([{ id: "lessive", nom: "Lessive" }, { id: "papier-toilette", nom: "Papier toilette" }]);
+    // Sans ligne ouverte, les produits connus suffisent à ouvrir le choix.
+    expect(produitsDeLaMaison([], candidats, catalogue, [{ ingredient: "lessive", nom: "lessive" }])).toHaveLength(1);
+    expect(produitsDeLaMaison([], candidats, catalogue)).toEqual([]);
+  });
+
   test("un libellé appris comme produit de la maison est reconnu d'office", () => {
     const l = lu.lignes.find((x) => x.libelle.startsWith("Liquide vaisselle"))!;
     const cle = cleDeLaLigne("carrefour-drive", l);

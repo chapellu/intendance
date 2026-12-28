@@ -158,7 +158,7 @@ test("l'épargne : ce qui dort, une réserve d'abord, puis une somme chaque mois
   await page.getByRole("button", { name: "+ Projet" }).click();
   const feuille = page.getByRole("dialog");
   await feuille.getByPlaceholder(/précaution/).fill("Projet A");
-  await feuille.getByRole("button", { name: "Chaque mois", exact: true }).click();
+  await feuille.getByRole("radio", { name: "Chaque mois", exact: true }).click();
   await feuille.getByLabel("Chaque mois", { exact: true }).fill("200");
   await enregistrer(page);
   await expect(aFaire).toContainText(/200\s€ vers « Projet A »/);
@@ -176,7 +176,7 @@ test("un projet détaillé en postes : une liste collée, un prêt déduit, la c
   await page.getByRole("button", { name: "+ Projet" }).click();
   const feuille = page.getByRole("dialog");
   await feuille.getByPlaceholder(/précaution/).fill("Projet A");
-  await feuille.getByRole("button", { name: "Dès que possible", exact: true }).click();
+  await feuille.getByRole("radio", { name: "Dès que possible", exact: true }).click();
   await feuille.getByLabel("Montant à réunir").fill("1000");
   await enregistrer(page);
 
@@ -217,4 +217,37 @@ test("un projet détaillé en postes : une liste collée, un prêt déduit, la c
   await expect(carte).toContainText(/4\s300\s€, dès que possible/);
   await carte.click();
   await expect(page).toHaveURL(/#\/budget\/epargne\/[\w-]+$/);
+});
+
+test("sur 375 px, chaque zone du budget se touche du pouce et rien ne déborde", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/#/budget");
+  await attendreLApp(page);
+  await page.getByRole("button", { name: "+ Revenu" }).click();
+  await page.getByPlaceholder(/Salaire/).fill("Revenu A");
+  await page.getByPlaceholder("0").fill("3000");
+  await enregistrer(page);
+  await page.getByRole("link", { name: "Provisions" }).click();
+  await page.getByRole("button", { name: "+ Échéance" }).click();
+  await page.getByPlaceholder(/Eau, taxe/).fill("Provision annuelle");
+  await page.getByPlaceholder("0").fill("1200");
+  await page.locator("input[type=date]").fill("2027-10-15");
+  await enregistrer(page);
+
+  const verifie = async () => {
+    const trop = await page.evaluate(() => {
+      const touches = [...document.querySelectorAll<HTMLElement>(".co-corps button, .co-corps a, .co-corps select, .co-corps input")];
+      return {
+        petits: touches.filter((e) => e.getBoundingClientRect().height < 43.5 && e.getBoundingClientRect().height > 0).map((e) => e.textContent?.trim().slice(0, 30)),
+        deborde: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    expect(trop.petits).toEqual([]);
+    expect(trop.deborde).toBe(false);
+  };
+  await verifie();
+  await page.getByRole("link", { name: "Enveloppes" }).click();
+  await verifie();
+  await page.getByRole("link", { name: "Le mois" }).click();
+  await verifie();
 });

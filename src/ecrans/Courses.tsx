@@ -15,6 +15,7 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCourses`).
 
 import { useEffect, useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import {
   annulerRangement,
   base,
@@ -26,19 +27,24 @@ import {
   viderCourses,
 } from "../db";
 import { ajouterALaListe, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { lireAchatsTickets } from "../db/achatsTickets";
+import { useBudget } from "../db/budget";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { useClaude } from "../db/boite";
 import { chemin } from "../nav/routes";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { useListeDeCourses } from "./useListe";
 import { useProposeesMaison } from "./useMaison";
-import type { Proposition } from "../model/rythmeMaison";
+import { ajouteJours, dureeDite, joursDeReport, type Proposition } from "../model/rythmeMaison";
+import { annulerReport, reporterMaison } from "../db/reportsMaison";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
 import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
-import { listeParIngredient } from "./ticket.vue";
+import { listeParIngredient, produitsDeLaMaison } from "./ticket.vue";
+import { candidatsDu } from "../model/ticketCorrespondance";
+import { ligneDesCourses } from "./budget.vue";
 import {
   aVerifierParRaison,
   quantiteDeLArticle,
@@ -104,6 +110,10 @@ function Contenu({
   // UN SEUL « ANNULER » POUR L'ÉCRAN : ce qu'on vient d'acheter, de mettre
   // sur la liste ou d'en retirer. Deux toasts se poseraient au même endroit.
   const [dernier, setDernier] = useState<Fait | null>(null);
+  // LE MOIS FACE À L'ENVELOPPE, en une ligne : la décision d'acheter se prend ici.
+  const budget = useBudget();
+  const achats = useLiveQuery(() => lireAchatsTickets(base), []);
+  const ligneDuMois = budget && achats ? ligneDesCourses(budget.enveloppes, achats, jourISO(new Date())) : null;
   const aVerifier = useMemo(() => aVerifierParRaison(calc.aVerifier), [calc.aVerifier]);
   // T179 — LES RÉFÉRENCES DU MAGASIN, quand le téléphone en a une copie. Elles
   // annotent la ligne ; elles ne la font ni n'en retirent aucune.
@@ -141,8 +151,16 @@ function Contenu({
 
   // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
   // un pouce de trop faisait entrer tout le sac au stock, ou oubliait la liste.
+  // UN PRODUIT DE LA MAISON SE RANGE COMME AVEC UN TICKET : rayé, retenu, jamais
+  // au stock. La règle est celle de `produitsDeLaMaison`.
+  const maisonDuSac = useMemo(() => {
+    const ids = new Set(produitsDeLaMaison(ouvertes, candidatsDu(jeu.catalogue), jeu.catalogue).map((p) => p.id));
+    return new Map(
+      vue.articles.flatMap((a) => (a.aLaMain && a.ligne.n === 0 && ids.has(a.aLaMain.ingredient) ? [[a.cle, a.aLaMain] as const] : [])),
+    );
+  }, [vue, ouvertes, jeu.catalogue]);
   const ranger = async () => {
-    const fait = await rentrerLesCoches(base, vue.panier);
+    const fait = await rentrerLesCoches(base, vue.panier, maisonDuSac);
     const n = fait.avant.length;
     setDernier({
       texte: `${pluriel(n, "article")} rangé${n > 1 ? "s" : ""} au stock`,
@@ -162,6 +180,15 @@ function Contenu({
     const quoi = { ingredient: p.ingredient, nom: p.nom, unites: 1 };
     const avant = ajouterALaListe(base, quoi);
     setDernier({ texte: `${p.nom} sur la liste`, annuler: async () => remettreALaListe(base, quoi, await avant) });
+  };
+
+  // « IL EN RESTE » : le rythme s'est trompé ; la rangée se tait un temps, la liste
+  // et la mémoire des achats n'y changent rien.
+  const reporter = (p: Proposition) => {
+    const jours = joursDeReport(p.rythme);
+    const report = { ingredient: p.ingredient, jusquau: ajouteJours(jourISO(new Date()), jours), dernier: p.dernier };
+    void reporterMaison(base, report);
+    setDernier({ texte: `${p.nom} : pas avant ${dureeDite(jours)}`, annuler: () => annulerReport(base, p.ingredient) });
   };
 
   const restants = vue.articles.filter((a) => !a.rentre);
@@ -218,6 +245,11 @@ function Contenu({
             onAjoute={setDernier}
           />
         </Partage>
+        {ligneDuMois ? (
+          <LienBouton variante="discret" large href={chemin({ ecran: "enveloppes" })}>
+            {ligneDuMois}
+          </LienBouton>
+        ) : null}
         {/* CE QUI RESTE À PRENDRE, sans ce qui est déjà dans le sac : c'est le
             compte qu'on lit en marchant, et celui que « Copier » emporte. */}
         <Note>
@@ -283,6 +315,7 @@ function Contenu({
               <div key={p.ingredient} data-testid="pour-la-maison">
                 <Note>{p.texte}</Note>
                 <Bouton variante="secondaire" onClick={() => remettre(p)}>Sur la liste</Bouton>
+                <Bouton variante="secondaire" onClick={() => reporter(p)}>Il en reste</Bouton>
               </div>
             ))}
           </Section>

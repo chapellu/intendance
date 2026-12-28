@@ -24,17 +24,18 @@ recipe:
 
   ingredients:
     - {id: yaourt-nature, name: yaourts nature, qty: 2, unit: pot}
-    # LE FRUIT DE SAISON, PAS « UNE POMME » TOUTE L'ANNÉE. La pomme n'est plus au
-    # fond d'avril à août (`fond.yaml`, saisons) : l'année simulée des cinq repas
-    # comptait 110 goûters sans fruit, tous entre avril et août.
-    - {id: pommes, name: pomme, qty: 1, unit: pièce, subs: [{id: poires, name: poire, ratio: 1.0}, {id: peches, name: pêche, ratio: 1.0}, {id: abricots, name: abricots, ratio: 2.0}]}
+    # LE FRUIT DE SAISON, PAS « UNE POMME » TOUTE L'ANNÉE.
+    # T231 — LE PLUS FRAGILE D'ABORD : la fraise passe en trois jours, la pomme
+    # attend. Avec la pomme en tête, les fraises de mai restaient au stock de
+    # l'app, qui n'en rachetait plus. 150 g de fruit, quel qu'il soit.
+    - {id: fraises, name: fraises, qty: 150, unit: g, subs: [{id: abricots, name: abricots, ratio: 1.0}, {id: peches, name: pêche, ratio: 1.0}, {id: melon, name: melon, ratio: 1.0}, {id: pommes, name: pomme, ratio: 1.0}, {id: poires, name: poire, ratio: 1.0}]}
     # T197 — leur lait n'est pas suivi : le foyer le gère lui-même.
 
   steps:
     - id: servir
       action: "Couper le fruit en quartiers, sortir les yaourts et la part de la fournée"
       needs: []
-      uses: [pommes, yaourt-nature]
+      uses: [fraises, yaourt-nature]
       time_min: 5
 
   plan_b: []

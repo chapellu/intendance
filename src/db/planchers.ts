@@ -166,3 +166,54 @@ export async function poserPlanchersDenrees(
  *  reposer un jour où l'on aurait changé d'avis. */
 export const retirerPlancherDenree = (base: Base, ingredient: string): Promise<void> =>
   base.reglages.delete(clePlancherDenree(ingredient));
+
+/* ═══════════════════════════════════════ « en prendre moins » — T230 */
+
+// UN RÉGLAGE DU FOYER PAR DENRÉE, DANS `reglages`, ET LE CATALOGUE NE BOUGE PAS.
+// `moins|<ingrédient>` vaut soit `{ actif: true }` (on vise le minimum), soit
+// `{ actif: false, vu: n }` : le refus, qui retient combien de réponses « jetés,
+// ou mangés ? » la denrée avait reçues. La proposition ne revient qu'après une
+// réponse de plus (`model/moinsRacheter`) — un refus effacé la ferait revenir à
+// chaque ouverture du cockpit, exactement comme pour les planchers du congélateur.
+export const cleMoins = (ingredient: string): string => `moins|${ingredient}`;
+
+const PREFIXE_MOINS = "moins|";
+
+export interface ReglagesMoins {
+  /** Les denrées rachetées jusqu'au minimum. */
+  actifs: Set<string>;
+  /** Les refus : ingrédient → nombre de réponses au moment du refus. */
+  refus: Map<string, number>;
+}
+
+export async function lireMoins(base: Base): Promise<ReglagesMoins> {
+  const lignes = await base.reglages.where("cle").startsWith(PREFIXE_MOINS).toArray();
+  const actifs = new Set<string>();
+  const refus = new Map<string, number>();
+  for (const l of lignes) {
+    const v = l.valeur as { actif?: boolean; vu?: number } | null;
+    const id = l.cle.slice(PREFIXE_MOINS.length);
+    if (v?.actif) actifs.add(id);
+    else if (typeof v?.vu === "number") refus.set(id, v.vu);
+  }
+  return { actifs, refus };
+}
+
+/** Écrire, et rendre de quoi défaire : la ligne d'avant revient telle quelle
+ *  (un refus qu'on écrase en acceptant doit survivre à l'annulation). */
+async function ecrireMoins(base: Base, ingredient: string, valeur: unknown): Promise<() => Promise<void>> {
+  const cle = cleMoins(ingredient);
+  const avant = await base.reglages.get(cle);
+  await base.reglages.put({ cle, valeur, maj: Date.now() });
+  return () => (avant ? base.reglages.put(avant).then(() => undefined) : base.reglages.delete(cle));
+}
+
+/** « En prendre moins » : la cible du rachat passe au minimum. */
+export const accepterMoins = (base: Base, ingredient: string): Promise<() => Promise<void>> =>
+  ecrireMoins(base, ingredient, { actif: true });
+
+/** « Non, garder » : `reponses` = ce que la denrée avait reçu quand on a dit non.
+ *  RETIRER LE RÉGLAGE S'ÉCRIT PAREIL : la quantité revient au `jusqua`, et la
+ *  proposition ne rejaillit pas sur la série qu'on vient de défaire. */
+export const refuserMoins = (base: Base, ingredient: string, reponses: number): Promise<() => Promise<void>> =>
+  ecrireMoins(base, ingredient, { actif: false, vu: reponses });

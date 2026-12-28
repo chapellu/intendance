@@ -9,7 +9,8 @@
 
 import type { Base } from "./schema";
 import { cleAAcheter, lireAAcheter } from "./aAcheter";
-import { retenirAchatMaison } from "./achatsMaison";
+import { lireAchatsMaison, retenirAchatMaison } from "./achatsMaison";
+import { retenirAchatTicket } from "./achatsTickets";
 import { journaliserEntree, lireJournal } from "./journal";
 import { encoreAAcheter, memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
@@ -62,6 +63,8 @@ export async function rentrerUnTicket(
   /** Les articles de la liste en cours, par ingrédient. */
   liste: ReadonlyMap<string, readonly ArticleAttendu[]> = new Map(),
   aujourdhui = new Date(),
+  /** Ce que le ticket a coûté en tout (euros) et son nombre de lignes. */
+  cout?: { montant: number; lignes: number },
 ): Promise<{ rentrees: number; cochees: number }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) throw new Error(`ticket sans date : « ${jour} »`);
   const achat = new Date(`${jour}T12:00:00`);
@@ -94,6 +97,8 @@ export async function rentrerUnTicket(
         aujourdhui,
       );
     }
+    // LE TICKET SE RETIENT EN ENTIER, cuisine ou non : c'est ce qui se compare à l'enveloppe.
+    if (cout) await retenirAchatTicket(base, jour, cout.montant, cout.lignes);
     // LA LISTE SE COCHE TOUTE SEULE : l'article est acheté ET rangé. Pas de
     // seconde entrée au stock — elle vient d'être faite, avec le vrai poids.
     const maj = Date.now();
@@ -108,8 +113,16 @@ export async function rentrerUnTicket(
     const ouvertes = maisons.size ? encoreAAcheter(voulues, await lireJournal(base)) : [];
     // ET LA DATE SE RETIENT, liste ou pas : c'est elle qui donne le rythme. Le
     // jour du ticket, pas celui de la saisie.
+    // Le nom : celui de la liste, sinon celui déjà retenu, sinon l'id dit à voix haute.
+    const connus = maisons.size ? await lireAchatsMaison(base) : [];
     for (const id of maisons)
-      await retenirAchatMaison(base, id, voulues.find((l) => l.ingredient === id)?.nom ?? id.replace(/-/g, " "), jour, maj);
+      await retenirAchatMaison(
+        base,
+        id,
+        voulues.find((l) => l.ingredient === id)?.nom ?? connus.find((a) => a.ingredient === id)?.nom ?? id.replace(/-/g, " "),
+        jour,
+        maj,
+      );
     for (const l of ouvertes)
       await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
     return { rentrees: pourLaCuisine.length, cochees: cles.length + ouvertes.length };

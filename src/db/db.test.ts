@@ -5,6 +5,9 @@ import { creerJeu, SAUTE, type Jeu } from "../model/jeu";
 import type { Catalogue } from "../model/types";
 import { Base, VERSION, cleCreneau, jourISO, schemaDeclare } from "./schema";
 import type { LignePanier } from "../model/calcul";
+import { ajouterALaListe, lireAAcheter, redemander } from "./aAcheter";
+import { lireAchatsMaison, retenirAchatMaison } from "./achatsMaison";
+import { encoreAAcheter } from "../model/aAcheter";
 import { annulerRangement, cocher, lireCourses, remettreCourses, rentrer, rentrerLesCoches, viderCourses } from "./courses";
 import { hydrater, lireSemaine, oublier, poser, reglerParts } from "./semaine";
 import { ajouterLot, amorcer, auModele, corrigerLot, hydraterStock, lireStock, reamorcer, retirerLot } from "./stock";
@@ -234,6 +237,65 @@ describe("les courses : cocher n'est pas rentrer", () => {
     expect(await base.evenements.count()).toBe(0);
     const e = (await lireCourses(base)).get("a|g");
     expect([e?.coche, e?.rentre]).toEqual([true, false]);
+  });
+
+  describe("ranger un produit de la maison", () => {
+    const lessive = { ingredient: "lessive", nom: "lessive", unites: 1, ajouteLe: 1000 };
+    const pates = { id: "a", nom: "a", qty: 200, unit: "g", n: 1 } as unknown as LignePanier;
+    const jourDuGeste = () => jourISO(new Date());
+
+    test("un ingrédient et une lessive : seul l'ingrédient entre au journal, la lessive est rayée et retenue", async () => {
+      await ajouterALaListe(base, lessive, 1000);
+      await cocher(base, "a|g", true);
+      await cocher(base, "lessive|u", true);
+      const fait = await rentrerLesCoches(base, new Map([["a|g", pates]]), new Map([["lessive|u", lessive]]));
+      expect(fait.avant).toHaveLength(2);
+      const journal = await lireJournal(base);
+      expect(journal.flatMap((e) => (e.sorte === "entree" ? e.lignes.map((l) => l.ingredient) : []))).toEqual(["a"]);
+      expect(await lireAchatsMaison(base)).toEqual([{ ingredient: "lessive", nom: "lessive", jours: [jourDuGeste()] }]);
+      expect(encoreAAcheter(await lireAAcheter(base), journal)).toEqual([]);
+      expect((await lireCourses(base)).get("lessive|u")?.rentre).toBe(true);
+    });
+
+    test("seule, elle n'écrit rien au journal", async () => {
+      await ajouterALaListe(base, lessive, 1000);
+      await cocher(base, "lessive|u", true);
+      const fait = await rentrerLesCoches(base, new Map(), new Map([["lessive|u", lessive]]));
+      expect(fait.evenement).toBeNull();
+      expect(await base.evenements.count()).toBe(0);
+    });
+
+    test("annuler remet la ligne à acheter et retire le jour ajouté", async () => {
+      await ajouterALaListe(base, lessive, 1000);
+      await cocher(base, "a|g", true);
+      await cocher(base, "lessive|u", true);
+      const fait = await rentrerLesCoches(base, new Map([["a|g", pates]]), new Map([["lessive|u", lessive]]));
+      await annulerRangement(base, fait);
+      expect(await base.evenements.count()).toBe(0);
+      expect(encoreAAcheter(await lireAAcheter(base), await lireJournal(base)).map((l) => l.ingredient)).toEqual(["lessive"]);
+      expect(await lireAchatsMaison(base)).toEqual([]);
+      expect((await lireCourses(base)).get("lessive|u")).toMatchObject({ coche: true, rentre: false });
+    });
+
+    test("un jour déjà connu par un ticket n'est pas compté deux fois, et survit à l'annulation", async () => {
+      await ajouterALaListe(base, lessive, 1000);
+      await retenirAchatMaison(base, "lessive", "lessive", jourDuGeste());
+      await cocher(base, "lessive|u", true);
+      const fait = await rentrerLesCoches(base, new Map(), new Map([["lessive|u", lessive]]));
+      expect((await lireAchatsMaison(base))[0]?.jours).toEqual([jourDuGeste()]);
+      await annulerRangement(base, fait);
+      expect((await lireAchatsMaison(base))[0]?.jours).toEqual([jourDuGeste()]);
+    });
+
+    test("la redemander après rangement la remet à acheter sans effacer le jour", async () => {
+      await ajouterALaListe(base, lessive, 1000);
+      await cocher(base, "lessive|u", true);
+      await rentrerLesCoches(base, new Map(), new Map([["lessive|u", lessive]]));
+      const [rangee] = await lireAAcheter(base);
+      await redemander(base, "lessive|u", rangee!);
+      expect(encoreAAcheter(await lireAAcheter(base), await lireJournal(base)).map((l) => l.ingredient)).toEqual(["lessive"]);
+      expect((await lireAchatsMaison(base))[0]?.jours).toEqual([jourDuGeste()]);
+    });
   });
 
   test("la remise à zéro se défait aussi, sans écraser ce qu'on a touché depuis", async () => {

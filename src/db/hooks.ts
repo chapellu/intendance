@@ -24,11 +24,13 @@ import type { PlancherDenree } from "../model/plancherGardeManger";
 import { passeDuJour } from "../model/questions";
 import type { Savoir } from "../model/scoring";
 import type { LigneAAcheter } from "../model/aAcheter";
+import type { AchatsDuProduit } from "../model/rythmeMaison";
 import { lireAAcheter } from "./aAcheter";
+import { lireAchatsMaison } from "./achatsMaison";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
 import { lireJournal } from "./journal";
-import { lireDecisions, lirePlanchersDenrees, validesParmi } from "./planchers";
+import { lireDecisions, lireMoins, lirePlanchersDenrees, validesParmi, type ReglagesMoins } from "./planchers";
 import { base, jourISO, type EtatCourse, type LotStock } from "./schema";
 import { amorcer, hydraterStock } from "./stock";
 import { routinesDuJour } from "./routines";
@@ -327,6 +329,11 @@ export function useAAcheter(): LigneAAcheter[] | undefined {
 }
 
 /** Le stock réel, vivant. */
+/** Les produits de la maison dont un achat a été retenu, liste ou pas. */
+export function useAchatsMaison(): AchatsDuProduit[] | undefined {
+  return useLiveQuery(() => lireAchatsMaison(base), []);
+}
+
 export function useStock(): LotStock[] | undefined {
   return useLiveQuery(() => base.stock.toArray(), []);
 }
@@ -430,6 +437,11 @@ export function usePlanchers(): Map<string, number | null> | undefined {
  * ligne qui apparaît une frame après les autres. Les brancher dans `useSavoir`
  * aurait rendu la proposition bloquante sur une donnée qu'elle n'utilise pas.
  */
+/** T230 — « en prendre moins » : les denrées réglées, et les refus. */
+export function useMoins(): ReglagesMoins | undefined {
+  return useLiveQuery(() => lireMoins(base), []);
+}
+
 export function usePlanchersDenrees(): PlancherDenree[] | undefined {
   return useLiveQuery(() => lirePlanchersDenrees(base), []);
 }

@@ -1068,10 +1068,10 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .tk-scanner input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .tk-revue { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
 .tk-progres { height: 8px; border-radius: 999px; background: var(--color-divider); overflow: hidden; }
-.tk-progres > div { height: 100%; background: var(--color-accent); transition: width .2s; }
+.tk-progres .jauge { height: 100%; }
+.tk-progres .jauge span { display: block; height: 100%; background: var(--color-accent); transition: width .2s; }
 .tk-alerte { background: var(--color-accent-2-200); color: var(--color-accent-2-900); border-radius: 14px; padding: var(--space-3); font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: var(--space-2); }
 .tk-alerte .tk-scanner { margin: 0; }
-.tk-ligne-date input { font: inherit; padding: 4px 6px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .tk-ecart { color: var(--color-accent-2-900); font-weight: 600; }
 .tk-rangee { border: 1px solid var(--color-divider); border-radius: 14px; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: 6px; }
 .tk-rangee.ignoree { opacity: .5; }
@@ -1080,10 +1080,8 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .tk-prix { font-variant-numeric: tabular-nums; font-size: 13px; flex: none; }
 .tk-choix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tk-autre { display: grid; gap: 6px; }
-.tk-autre input { font: inherit; font-size: 16px; padding: 4px 8px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .tk-pied { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .tk-qte { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
-.tk-qte input { width: 4.2em; font: inherit; padding: 3px 4px; border: 1px solid var(--color-divider); border-radius: 8px; background: var(--color-bg); color: var(--color-text); }
 .tk-ignorer { font-size: 12.5px; padding: 2px 8px; }
 
 /* — Stock : le plan de la cuisine (T141) —
@@ -1276,6 +1274,9 @@ button.p.acheter { font: inherit; font-size: 11px; border: none; cursor: pointer
 .bu-barre .essentiel, .bu-poste.essentiel .tete .nom::before { background: var(--color-neutral-500); }
 .bu-barre .plaisir, .bu-poste.plaisir .tete .nom::before { background: var(--color-accent-400); }
 .bu-barre .epargne { background: var(--color-accent-2-500); }
+/* La certitude d'un total : ce qui est payé, puis ce qui est sur devis. */
+.bu-barre .paye { background: var(--color-accent-2-700); }
+.bu-barre .devis { background: var(--color-accent-2-400); }
 
 .bu-section { margin-top: var(--space-6); }
 .bu-section-tete {
@@ -1312,7 +1313,6 @@ button.bu-ligne { cursor: pointer; }
   padding: var(--space-2); border-radius: var(--radius-md); border: 0;
   background: var(--color-surface); color: var(--color-text); font: inherit;
 }
-button.bu-chiffre { cursor: pointer; outline: 1px dashed var(--color-neutral-500); outline-offset: -4px; }
 .bu-chiffre .k { font-size: 10.5px; font-weight: 700; line-height: 1.2; color: var(--color-neutral-700); }
 .bu-chiffre .n { font-family: var(--font-heading); font-size: 19px; line-height: 1.15; }
 .bu-chiffre .q { font-size: 10.5px; line-height: 1.25; color: var(--color-neutral-700); }
@@ -1445,22 +1445,14 @@ button.bu-reel {
 .bu-mode { margin-top: var(--space-4); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--color-accent-2-100); color: var(--color-accent-2-900); }
 .bu-mode ol { margin: var(--space-2) 0 var(--space-3); padding-left: 1.2em; font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; }
 /* Un projet détaillé : retour, titre, certitude, groupes de postes. */
-.bu-retour { display: inline-block; padding-inline: 0; margin-bottom: var(--space-1); }
 .bu-titre-projet { font-family: var(--font-heading); font-size: 24px; line-height: 1.1; }
 .bu-certitude { margin: var(--space-2) 0; }
-.bu-certitude .barre { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--color-neutral-300); }
-.bu-certitude .paye { background: var(--color-accent-2-700); }
-.bu-certitude .devis { background: var(--color-accent-2-400); }
 .bu-certitude .legende { font-size: 12px; color: var(--color-neutral-700); margin-top: 4px; }
 .bu-groupe + .bu-groupe { margin-top: var(--space-3); }
 .bu-groupe-tete {
   display: flex; justify-content: space-between; gap: var(--space-2);
   font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
   color: var(--color-neutral-700); padding: 0 var(--space-1) 2px;
-}
-.bu-feuille textarea {
-  font: inherit; font-size: 14px; font-weight: 400; padding: 10px 12px; border-radius: var(--radius-md);
-  border: 1px solid var(--color-neutral-300); background: var(--color-bg); color: var(--color-text); resize: vertical;
 }
 
 /* Deux segments bout à bout — fait, puis à faire : c'est la jauge qui arrondit. */

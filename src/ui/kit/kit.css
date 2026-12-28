@@ -38,6 +38,22 @@
 .k-partage { display: flex; gap: var(--space-2); }
 .k-partage > * { flex: 1; min-width: 0; }
 
+.k-ligne { min-height: 44px; }
+.k-fichier { position: relative; overflow: hidden; }
+/* Le champ couvre tout le bouton, bordure comprise : c'est lui qui reçoit le
+   toucher, sur 44 px. */
+.k-fichier input { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
+.k-fichier.occupe { opacity: .7; }
+.k-zone {
+  display: block; width: 100%; min-height: 44px; padding: 0; margin: 0; border: 0;
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.k-liste { width: 100%; flex: none; }
+.k-champ-court { flex: none; width: 5em; padding-inline: var(--space-2); }
+/* La recherche est un geste comme un autre : 44 px de haut. */
+.co-chercher input { min-height: 44px; }
+.k-champ-lignes { width: 100%; resize: vertical; line-height: 1.4; }
+
 .k-pied { padding: var(--space-2) var(--space-4) var(--space-4); }
 
 .k-champ {

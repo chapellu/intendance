@@ -11,13 +11,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { base } from "../db";
+import { useAchatsMaison } from "../db/hooks";
 import { lireAppris, rentrerUnTicket, type ArticleAttendu } from "../db/tickets";
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
 import { candidatsDu, type Candidat } from "../model/ticketCorrespondance";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { lireJournal } from "../db/journal";
-import { Bouton, Choix, Depliant, Note, Puce, Recherche, Rangee as RangeeDeGestes } from "../ui/kit";
+import { Bouton, Champ, Choix, Depliant, Fichier, Jauge, Note, Puce, Recherche, Rangee as RangeeDeGestes } from "../ui/kit";
 import { QuelleSorte } from "../ui/SorteEtUnite";
 import { accorder, chercherIngredient, sortesDe } from "./stock.vue";
 import type { Catalogue } from "../model/types";
@@ -25,6 +26,7 @@ import { lireImage } from "./ocr";
 import { lirePdf } from "./pdf";
 import {
   aRentrer,
+  achatDuTicket,
   choisir,
   choisirMaison,
   euros,
@@ -40,41 +42,18 @@ import {
 
 export function BoutonScanner({ onImage }: { onImage: (f: File) => void }) {
   return (
-    <label className="btn btn-secondary btn-block tk-scanner">
+    <Fichier accepte="image/*" capture="environment" repere="ticket-photo" onChoisis={([f]) => f && onImage(f)}>
       Scanner un ticket
-      <input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        data-testid="ticket-photo"
-        onChange={(e) => {
-          const f = e.currentTarget.files?.[0];
-          // Vider le champ : la même photo reprise doit pouvoir repartir, et
-          // le navigateur ne garde pas de référence au fichier.
-          e.currentTarget.value = "";
-          if (f) onImage(f);
-        }}
-      />
-    </label>
+    </Fichier>
   );
 }
 
 /** T160 — la facture PDF du drive : pas d'appareil photo, un fichier. */
 export function BoutonFacture({ onFichier }: { onFichier: (f: File) => void }) {
   return (
-    <label className="btn btn-secondary btn-block tk-scanner">
+    <Fichier accepte="application/pdf,.pdf" repere="facture-pdf" onChoisis={([f]) => f && onFichier(f)}>
       Rentrer une facture drive (PDF)
-      <input
-        type="file"
-        accept="application/pdf,.pdf"
-        data-testid="facture-pdf"
-        onChange={(e) => {
-          const f = e.currentTarget.files?.[0];
-          e.currentTarget.value = "";
-          if (f) onFichier(f);
-        }}
-      />
-    </label>
+    </Fichier>
   );
 }
 
@@ -106,7 +85,8 @@ export function RevueDuTicket({
   const [rangees, setRangees] = useState<Rangee[]>([]);
   const [jour, setJour] = useState("");
   const candidats = useMemo(() => candidatsDu(catalogue), [catalogue]);
-  const maison = useMemo(() => produitsDeLaMaison(aLaMain, candidats, catalogue), [aLaMain, candidats, catalogue]);
+  const achats = useAchatsMaison();
+  const maison = useMemo(() => produitsDeLaMaison(aLaMain, candidats, catalogue, achats), [aLaMain, candidats, catalogue, achats]);
   const pdf = estUnPdf(image);
   // T226 — les sortes déjà dites au stock passent devant celles du catalogue.
   // Le journal se lit une fois : la revue ne doit pas bouger sous le doigt.
@@ -170,7 +150,7 @@ export function RevueDuTicket({
       <div className="tk-revue">
         <div className="co-kicker">{pdf ? "Lecture de la facture" : "Lecture du ticket"}, sur le téléphone</div>
         <div className="tk-progres" role="progressbar" aria-valuenow={Math.round(etape.progres * 100)}>
-          <div style={{ width: `${Math.round(etape.progres * 100)}%` }} />
+          <Jauge pct={Math.round(etape.progres * 100)} />
         </div>
         <div className="co-note">{pdf ? "Le document ne quitte pas l’appareil et n’est pas gardé." : "La photo ne quitte pas l’appareil et n’est pas gardée."}</div>
       </div>
@@ -206,7 +186,7 @@ export function RevueDuTicket({
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(jour);
 
   const toutRentrer = async () => {
-    const r = await rentrerUnTicket(base, jour, aRentrer(rangees), liste);
+    const r = await rentrerUnTicket(base, jour, aRentrer(rangees), liste, new Date(), achatDuTicket(lu, rangees));
     setEtape({ sorte: "fait", ...r, jour });
   };
 
@@ -227,10 +207,7 @@ export function RevueDuTicket({
             <div className="co-note">Le code-barres suggère le {new Date(`${lu.dateSuggeree}T12:00:00`).toLocaleDateString("fr-FR")} — vérifiez.</div>
           ) : null}
           <div className="tk-ligne-date">
-            <label>
-              Date d’achat{" "}
-              <input type="date" value={jour} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setJour(e.currentTarget.value)} data-testid="ticket-date" />
-            </label>
+            <Champ nom="Date d’achat" date valeur={jour} max={new Date().toISOString().slice(0, 10)} onChange={setJour} repere="ticket-date" />
           </div>
           {pdf ? null : <BoutonScanner onImage={onReprendre} />}
         </div>
@@ -284,14 +261,14 @@ export function RevueDuTicket({
           <div className="tk-pied">
             {typeof r.ingredient === "string" ? (
               <span className="tk-qte">
-                <input type="number" min={1} inputMode="numeric" aria-label="Unités" value={r.unites} onChange={(e) => maj(r.rang, (x) => ({ ...x, unites: Math.max(1, Number(e.currentTarget.value) || 1) }))} />
+                <Champ nom="Unités" decimal court valeur={String(r.unites)} onChange={(v) => maj(r.rang, (x) => ({ ...x, unites: Math.max(1, Number(v) || 1) }))} />
                 {r.mot ? (
                   accorder(r.mot, r.unites)
                 ) : r.parUnite ? (
                   <>
                     ×
-                    <input type="number" min={1} inputMode="numeric" aria-label="Poids par unité" value={r.parUnite.amount} onChange={(e) => {
-                      const amount = Math.max(1, Number(e.currentTarget.value) || 1);
+                    <Champ nom="Poids par unité" decimal court valeur={String(r.parUnite.amount)} onChange={(v) => {
+                      const amount = Math.max(1, Number(v) || 1);
                       maj(r.rang, (x) => ({ ...x, parUnite: x.parUnite ? { ...x.parUnite, amount } : null }));
                     }} />
                     {r.parUnite.unit}

@@ -523,7 +523,7 @@ export const chercherAuStock = (stock: readonly DenreeDuStock[], q: string): Den
 export function phraseDesPrises(prises: readonly PriseSansRecette[], nom: (id: string) => string): string {
   if (!prises.length) return "rien du stock";
   return prises
-    .map((x) => (x.grammes != null ? `${Math.round(x.grammes)} g de ${nom(x.ingredient)}` : x.tout ? `tout ${nom(x.ingredient)}` : `1 ${nom(x.ingredient)}`))
+    .map((x) => (x.grammes != null ? `${Math.round(x.grammes)} g de ${nom(x.ingredient)}` : x.tout ? `tout ${nom(x.ingredient)}` : x.entame ? `${nom(x.ingredient)} entamé` : `1 ${nom(x.ingredient)}`))
     .join(", ");
 }
 

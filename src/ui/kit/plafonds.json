@@ -8,22 +8,12 @@
     "style": 14,
     "btn": 3
   },
-  "src/ecrans/Budget.tsx": {
-    "brut": 22,
-    "style": 7,
-    "btn": 5
-  },
   "src/ecrans/Courses.tsx": {
     "brut": 2,
     "style": 1
   },
   "src/ecrans/Cuisiner.tsx": {
     "brut": 11
-  },
-  "src/ecrans/Epargne.tsx": {
-    "brut": 8,
-    "style": 4,
-    "btn": 2
   },
   "src/ecrans/Fil.tsx": {
     "brut": 3,
@@ -44,21 +34,6 @@
     "style": 4,
     "btn": 2
   },
-  "src/ecrans/Projet.tsx": {
-    "brut": 12,
-    "style": 2,
-    "btn": 4
-  },
-  "src/ecrans/Releves.tsx": {
-    "brut": 16,
-    "style": 5,
-    "btn": 7
-  },
-  "src/ecrans/Sauvegarde.tsx": {
-    "brut": 5,
-    "style": 6,
-    "btn": 4
-  },
   "src/ecrans/Semaine.tsx": {
     "brut": 2,
     "style": 4,
@@ -69,13 +44,8 @@
     "style": 6,
     "btn": 1
   },
-  "src/ecrans/Ticket.tsx": {
-    "brut": 5,
-    "style": 1,
-    "btn": 2
-  },
   "src/styles/organic.css": {
-    "corps": 193
+    "corps": 191
   },
   "src/ui/AVenir.tsx": {
     "style": 1
