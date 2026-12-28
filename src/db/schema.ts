@@ -119,6 +119,12 @@ export interface DecisionCreneau {
    * indexé, donc sans migration, comme `ici`.
    */
   lot?: LotVise;
+  /**
+   * T235 — combien de parts en CUISINER, réglé sur la fiche. `parts` dit combien
+   * on est à table ; ceci, la taille de la casserole. Suit le plat, tombe avec
+   * lui. Absent : la taille habituelle. Non indexé, donc sans migration.
+   */
+  cuisine?: number;
   maj: number;
 }
 

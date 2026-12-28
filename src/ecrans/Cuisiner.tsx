@@ -14,7 +14,8 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCuisine`).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { cleDuCreneau, indexDuCreneau } from "../db";
+import { cleCreneau, cleDuCreneau, indexDuCreneau } from "../db";
+import { reglerCuisine } from "../db/semaine";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
@@ -40,7 +41,7 @@ import { duree, fmt, hhmm, mmss } from "../ui/format";
 import { Icone, iconeEspace } from "../ui/icones";
 import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
-import { Bouton, Choix, Note, Pied, Pile, Section } from "../ui/kit";
+import { Bouton, Choix, Compteur, Note, Pied, Pile, Rangee, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
 import {
   aArmer,
@@ -162,6 +163,13 @@ function Fiche({
   // T167 — la farine qu'on prend, par `ref` de ligne, quand la recette en
   // accepte plusieurs. Vide : chaque ligne prend ce qui est en stock.
   const [choix, setChoix] = useState<Record<string, string>>({});
+  // T235 — les parts qu'on cuisine, sur une fiche lue. Le plat prévu, lui, les
+  // garde au créneau : la liste de courses les lit aussi.
+  const [lues, setLues] = useState<number | null>(null);
+  const regler = (n: number | null) => {
+    if (lecture) setLues(n);
+    else void reglerCuisine(base, cleCreneau(creneau.jour, creneau.repas), n);
+  };
   const choisir = (ref: string, id: string) => setChoix((c) => ({ ...c, [ref]: id }));
   const cle = cleEtape(creneau.jour, creneau.repas, p.id);
   const range = useNombre(cle);
@@ -177,7 +185,7 @@ function Fiche({
   const clesM = steps.map((s) => cleMinuteur(creneau.jour, creneau.repas, p.id, s.id));
   const etape = Math.min(range, Math.max(0, steps.length - 1));
 
-  const { parts, midi, f } = mesureDeLaFiche(jeu, calc, i, p, lecture);
+  const { parts, midi, f, cuisinees } = mesureDeLaFiche(jeu, calc, i, p, lecture, lues);
   const pSoir = platDuSoir(p, midi);
 
   /**
@@ -222,6 +230,7 @@ function Fiche({
       repas: creneau.repas,
       plat: pSoir,
       parts,
+      cuisinees,
       midi,
       rangement,
       sortie: marque,
@@ -328,6 +337,8 @@ function Fiche({
         jeu={jeu}
         choix={choix}
         choisir={choisir}
+        regle={cuisinees !== null}
+        regler={i >= 0 || lecture ? regler : undefined}
         geste={
           <Bouton large onClick={commencer}>
             {etape > 0 ? `Reprendre à l’étape ${etape + 1}` : "Cuisiner ce plat"}
@@ -363,6 +374,8 @@ function Fiche({
         jeu={jeu}
         choix={choix}
         choisir={choisir}
+        regle={cuisinees !== null}
+        regler={i >= 0 || lecture ? regler : undefined}
         geste={
           steps.length ? (
             <Bouton variante="primaire" large onClick={() => void poserReglage(cleP, true)}>
@@ -462,6 +475,8 @@ function Preparer({
   jeu,
   choix,
   choisir,
+  regle,
+  regler,
   geste,
 }: {
   /** « Revenir » quand on est allé voir ; « Sortir » quand on cuisine. */
@@ -475,6 +490,9 @@ function Preparer({
   jeu: Jeu;
   choix: Readonly<Record<string, string>>;
   choisir: (ref: string, id: string) => void;
+  /** T235 — un doigt a changé la quantité, et le geste qui la change. */
+  regle: boolean;
+  regler: ((parts: number | null) => void) | undefined;
   geste: ReactNode;
 }) {
   const m = miseEnPlace(p, parts, f, jeu.catalogue.foyer);
@@ -493,7 +511,7 @@ function Preparer({
           <span>{muet.long}</span>
         </div>
       ) : null}
-      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir}>
+      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} regle={regle} regler={regler}>
         {m.rien ? null : (
           <div className="co-mep">
             <Section titre="Pour ranger à la fin">
@@ -836,11 +854,17 @@ function Ingredients({
   tient,
   choix = {},
   choisir,
+  regle = false,
+  regler,
   children,
 }: {
   /** T167 — la farine prise, par `ref`, et le geste qui la change. */
   choix?: Readonly<Record<string, string>>;
   choisir?: (ref: string, id: string) => void;
+  /** T235 — la quantité se règle avant de cuisiner ; en cours de route, elle est
+   *  dans la casserole. */
+  regle?: boolean;
+  regler?: ((parts: number | null) => void) | undefined;
   /** Le créneau de la fiche : la provenance lit ce que la carte de 15 h y
    *  disait là (`Jeu.dejaLa`), comme la liste de courses. */
   i: number;
@@ -875,12 +899,27 @@ function Ingredients({
   const table = aTable(jeu, p, parts, i, enStock);
   return (
     <div className="co-corps">
+      {regler ? (
+        <Section titre="Combien de parts ?">
+          <Rangee>
+            <Compteur
+              nom="parts à cuisiner"
+              valeur={produit}
+              min={p.lotEntier ? p.portions : 1}
+              max={99}
+              pas={p.lotEntier ? p.portions : 1}
+              onChange={regler}
+            />
+            {regle ? <Bouton variante="discret" onClick={() => regler(null)}>Comme d’habitude</Bouton> : null}
+          </Rangee>
+        </Section>
+      ) : null}
       <div className="co-encart">
         <Icone nom="info" />
         <span>
           {produit > parts + 0.05 ? (
             <>
-              <b>Recette entière : {fmt(produit)} parts.</b> {phraseDesParts(parts, midi, garde)}{" "}
+              <b>{regle ? "On cuisine" : "Recette entière :"} {fmt(produit)} parts.</b> {phraseDesParts(parts, midi, garde)}{" "}
             </>
           ) : (
             <>

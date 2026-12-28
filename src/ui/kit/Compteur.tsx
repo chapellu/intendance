@@ -8,6 +8,7 @@ export function Compteur({
   valeur,
   min = 0,
   max = Infinity,
+  pas = 1,
   grand = false,
   onChange,
 }: {
@@ -16,6 +17,8 @@ export function Compteur({
   valeur: number;
   min?: number;
   max?: number;
+  /** Un poulet se cuisine entier : de quatre parts en quatre. */
+  pas?: number;
   /** Le compte est LA question de la feuille. */
   grand?: boolean;
   onChange: (n: number) => void;
@@ -26,13 +29,13 @@ export function Compteur({
   const borner = (n: number) => Math.min(max, Math.max(min, n));
   return (
     <span className={`k-compteur${grand ? " k-compteur-grand" : ""}`} role="group" aria-label={nom}>
-      <Bouton onClick={() => onChange(borner(valeur - 1))}>−</Bouton>
+      <Bouton onClick={() => onChange(borner(Math.ceil(valeur / pas - 1e-9) * pas - pas))}>−</Bouton>
       <input
         {...(grand ? { className: "aj-n" } : {})}
         inputMode="numeric"
         autoComplete="off"
         aria-label={`${nom}, à taper`}
-        value={brouillon ?? String(valeur)}
+        value={brouillon ?? String(valeur).replace(".", ",")}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => {
           const t = e.target.value.replace(/\D/g, "").slice(0, 3);
@@ -41,7 +44,7 @@ export function Compteur({
         }}
         onBlur={() => setBrouillon(null)}
       />
-      <Bouton onClick={() => onChange(borner(valeur + 1))}>+</Bouton>
+      <Bouton onClick={() => onChange(borner(Math.floor(valeur / pas + 1e-9) * pas + pas))}>+</Bouton>
     </span>
   );
 }

@@ -8,7 +8,7 @@
 
 import { POIDS_PIECE } from "../model/unites";
 import { retenir } from "../model/remplacants";
-import { commeIngredient, echelleTexte, facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
+import { commeIngredient, echelleTexte, facteurAffiche, facteurRegle, quantiteACuire, type Calcul } from "../model/calcul";
 import { dejaLaPour, ROLES, type Choix, type Jeu } from "../model/jeu";
 import type { Catalogue, Espace, Etape, Foyer, Ingredient, Outil, Plat } from "../model/types";
 import { fmt } from "../ui/format";
@@ -557,20 +557,35 @@ export function pourLire(platUrl: string | undefined, pose: Choix): boolean {
  * reste à son plat.
  */
 export function mesureDeLaFiche(
-  jeu: Pick<Jeu, "parts" | "midi" | "catalogue">,
+  jeu: Pick<Jeu, "parts" | "midi" | "catalogue" | "aCuisiner">,
   calc: Pick<Calcul, "facteurs">,
   i: number,
   p: Plat,
   lecture: boolean,
-): { parts: number; midi: number; f: number } {
-  const midi = (i >= 0 ? jeu.midi?.[i] : null) ?? 0;
+  /** T235 — les parts à cuisiner réglées sur une fiche qu'on lit seulement. */
+  lues: number | null = null,
+): { parts: number; midi: number; f: number; cuisinees: number | null } {
+  const deCote = lecture ? 0 : ((i >= 0 ? jeu.midi?.[i] : null) ?? 0);
+  const midiDuPlan = (i >= 0 ? jeu.midi?.[i] : null) ?? 0;
   const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
-  if (lecture) {
-    const table = parts - midi;
-    return { parts: table, midi: 0, f: facteurAffiche(p, table) };
+  const table = parts - midiDuPlan;
+  const regle = i >= 0 ? jeu.aCuisiner?.[i] : null;
+  const cuisinees = lecture ? lues : regle && regle.plat === p.id ? regle.parts : null;
+  if (cuisinees) {
+    const f = facteurRegle(p, table, cuisinees);
+    const total = f * p.portions;
+    // CE QUI NE SE GARDE PAS SE MANGE : huit parts d'un plat sans reste, c'est
+    // huit à table. Et on ne mange pas plus qu'on ne cuisine.
+    const aTable = seGarde(p) ? Math.min(table, total) : Math.max(0, total - deCote) || total;
+    const midi = Math.min(deCote, Math.max(0, total - aTable));
+    return { parts: aTable + midi, midi, f, cuisinees: total };
   }
-  return { parts, midi, f: (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts) };
+  if (lecture) return { parts: table, midi: 0, f: facteurAffiche(p, table), cuisinees: null };
+  return { parts, midi: deCote, f: (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts), cuisinees: null };
 }
+
+/** Le reste de ce plat a-t-il une place prévue ? La règle de `facteur`. */
+const seGarde = (p: Plat): boolean => p.emits.some((e) => e.congelo || e.kind === "reste-plat");
 
 /** « 2,5 à table, 3 pour demain midi ; le reste se garde. » */
 export function phraseDesParts(parts: number, midi: number, garde: boolean): string {

@@ -645,7 +645,10 @@ export function planDeCuisson(
   const { remplacements, ignores } = lireRemplacements(catalogue, plat, p.remplacements ?? []);
 
   const pour = (ou: OuVaLeReste): Cuisson => {
-    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements, foyer: catalogue.foyer };
+    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements,
+      // T235 — la taille réglée sur la fiche, quand Claude n'a pas dit la sienne.
+      ...(!p.parts && surSonCreneau && jeu.aCuisiner?.[i]?.plat === plat.id ? { cuisinees: jeu.aCuisiner[i]!.parts } : {}),
+      foyer: catalogue.foyer };
     if (v.rien) return { ...commun, rangement: null };
     if (ou === "propose")
       return {
