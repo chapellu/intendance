@@ -15,7 +15,7 @@ import { cleDuCreneau, indexDuCreneau } from "../db/semaine";
 import { cleCreneau, jourISO, type LotStock } from "../db/schema";
 import type { ArticleResolu } from "../db/boite";
 import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type Proposition, type Repas } from "../model/boite";
-import { facteurAffiche, type Calcul } from "../model/calcul";
+import { facteurAffiche, prisesMaison, type Calcul } from "../model/calcul";
 import { ceQuiEstIci, estLa, suffitAuStock } from "../model/ici";
 import { estUneRation, faitUnRepas, joue, lotVise, SAUTE, type Jeu } from "../model/jeu";
 import { contexte, SACS, sacsEnReserve, varieteDe, type Evenement, type EvtCuisine, type LigneEntree, type PriseSansRecette, type Rejeu } from "../model/journal";
@@ -556,7 +556,9 @@ export function planDeCuisson(
   const { remplacements, ignores } = lireRemplacements(catalogue, plat, p.remplacements ?? []);
 
   const pour = (ou: OuVaLeReste): Cuisson => {
-    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements, foyer: catalogue.foyer };
+    // Dit de loin, c'est le même repas : ses lignes faites maison prennent leur boîte.
+    const maison = surSonCreneau ? prisesMaison(jeu, i, plat) : null;
+    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements, maison, foyer: catalogue.foyer };
     if (v.rien) return { ...commun, rangement: null };
     if (ou === "propose")
       return {

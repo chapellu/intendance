@@ -13,7 +13,7 @@
 
 import { retenir } from "./remplacants";
 import { enUniteDeCompte } from "./unites";
-import { bandRepas, Depot, horlogesDu, qteDe, type LigneDepot, type Prise } from "./depot";
+import { bandRepas, Depot, horlogesDu, qteDe, type Horloges, type LigneDepot, type Prise } from "./depot";
 import { dateDe, dejaLaPour, joue, lotsReserves, lotVise, maisonPour, type Jeu } from "./jeu";
 import { enBase, maisons } from "./noeuds";
 import { boitesDeLaLigne, boitesDuCatalogue, phraseBoites, type Boite } from "./paquet";
@@ -314,6 +314,41 @@ export interface LigneMaison {
   depuis: "stock" | "a-preparer";
 }
 
+/** Ce qu'une ligne faite maison prend à sa base, pour UNE fois la recette. */
+export interface BesoinMaison {
+  /** L'id d'achat remplacé, alias résolu. */
+  ingredient: string;
+  /** Le type de la base : ce que porte la boîte. */
+  type: string;
+  qty: Quantite;
+}
+
+/** Ce que la cuisson retire des boîtes maison, et sur quelles horloges : une
+ *  boîte du frigo que la projection refuse, la cuisson ne la prend pas non plus. */
+export interface PrisesMaison {
+  besoins: readonly BesoinMaison[];
+  horloges: Horloges;
+}
+
+/**
+ * Le repas du créneau `i`, cuisiné : ce que ses lignes « fait maison » prennent,
+ * ou `null` quand il n'en a aucune. La même lecture que `calculer` — un savoir-
+ * faire acquis, une unité qui se convertit —, sans laquelle le choix dort.
+ */
+export function prisesMaison(jeu: Jeu, i: number, plat: Plat): PrisesMaison | null {
+  const { catalogue } = jeu;
+  const voulues = new Set(maisonPour(jeu, i, plat.id));
+  if (!voulues.size) return null;
+  const lesMaisons = maisons(catalogue);
+  const besoins = plat.ingredients.flatMap((x): BesoinMaison[] => {
+    const id = alias(catalogue, x.id);
+    const m = !x.base && voulues.has(id) ? lesMaisons.get(id) : undefined;
+    const qty = m && enBase(m, x.qty, x.unit);
+    return m && qty ? [{ ingredient: id, type: m.lot.type, qty }] : [];
+  });
+  return besoins.length ? { besoins, horloges: horlogesDu(catalogue) } : null;
+}
+
 export interface Calcul {
   panier: Map<string, LignePanier>;
   /** Ce qu'on a déjà et qu'on vérifie au lieu de l'acheter.
@@ -465,7 +500,7 @@ export function calculer(
       const acc: Accept = { type: m.lot.type, kind: null, requis: false, qty: besoin, mere: null };
       // D'ABORD LE STOCK : une boîte de cette base au congélo ou au frigo se
       // prend avant qu'on en cuisine une autre.
-      const pr = depot.prelever(acc, date);
+      const pr = depot.prelever(acc, date, visee);
       if (pr.trouve)
         chaine.push({
           creneau: i, type: pr.out!.type, depuis: pr.out!.from, age: pr.age,
@@ -484,7 +519,7 @@ export function calculer(
           { ...m.lot, qty: { amount: m.lot.qty.amount * lots, unit: m.lot.qty.unit } },
           { born: date, source: m.base.id, location: "frigo" },
         );
-        depot.prelever({ ...acc, qty: { amount: manque, unit: besoin.unit } }, date);
+        depot.prelever({ ...acc, qty: { amount: manque, unit: besoin.unit } }, date, visee);
       }
       maison.push({ creneau: i, ingredient: cid, base: m.base.id, depuis: lots ? "a-preparer" : "stock" });
       provenances.chaine = (provenances.chaine ?? 0) + 1;

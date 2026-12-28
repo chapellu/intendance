@@ -150,7 +150,7 @@ noeuds:
     capacites: []
     prerequis: []
     cout: null
-    acte: "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes"
+    acte: "écraser le beurre dans la farine sans pétrir, et sortir du four une tarte au fond doré et feuilleté"
     remplace:
       ingredient: pate-feuilletee
       base: pate-feuilletee-maison

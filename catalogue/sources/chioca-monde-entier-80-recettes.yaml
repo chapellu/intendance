@@ -1,0 +1,29 @@
+# ---------------------------------------------------------------------------
+# SOURCE — les extraits publiés en ligne de « Le monde entier en 80 recettes »
+# (Marie Chioca, Terre vivante).
+#
+# CE FICHIER N'EST PAS UN CATALOGUE, au même titre que les autres index : il vit
+# hors de `recipes/`, `charger_recettes()` ne le lit pas.
+#
+# LE LIVRE LUI-MÊME N'A PAS ÉTÉ LU : une entrée est une page que l'éditeur donne
+# à lire sur son site, et rien d'autre. Pas de sommaire, donc, ni de compte.
+# ---------------------------------------------------------------------------
+source:
+  id: chioca-monde-entier-80-recettes
+  type: livre
+  author: Marie Chioca
+  title: Le monde entier en 80 recettes
+  publisher: Terre vivante
+  lang: fr
+  releve: pages en ligne de l'éditeur, 2026-12-28
+  encodage: >-
+    extraits seuls, saisis et reformulés dans `recipes/`. Ni prose ni photo
+    d'origine.
+
+extraits:
+  - slug: fiskeboller-norvege
+    titre: "Fiskeboller (Norvège)"
+    url: https://www.terrevivante.org/contenu/fiskeboller-norvege/
+    publie: 2021-10-12
+    catalogue_id: bouillon-legumes-maison
+    note_encodage: "seul le bouillon est repris ; les boulettes de poisson ne sont pas saisies"

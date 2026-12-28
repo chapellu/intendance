@@ -42,6 +42,7 @@ import type {
   Remplacant,
 } from "./types";
 import { boitesDeLaLigne, boitesDuCatalogue, contenuDUnite, type Boite } from "./paquet";
+import type { LotStock } from "../db/schema";
 
 /* ══════════════════════════════════════════════════════ les trois événements */
 
@@ -129,6 +130,25 @@ export interface EvtCuisine extends Commun {
    * `retenir`) : l'original s'il a un lot, sinon le premier remplaçant qui en a.
    */
   remplacements?: Record<string, string>;
+  /**
+   * Les lignes FAITES MAISON ce jour-là : des ids d'achat, alias résolus. Le
+   * rouleau du commerce n'a pas servi, le rejeu ne le retire pas. Absent de tout
+   * ce qui a été écrit avant, et d'une cuisson qui n'a rien fait maison.
+   */
+  maison?: string[];
+  /**
+   * Ce que ces lignes ont pris aux boîtes du dépôt, pour que défaire la cuisson
+   * le leur rende (`annulerCuisson`). Le rejeu ne le lit pas : le dépôt se
+   * constate, il ne se rejoue pas.
+   */
+  pris?: LotEntame[];
+}
+
+/** Un lot que la cuisson a entamé : tel qu'il était, et ce qu'elle en a pris. */
+export interface LotEntame {
+  avant: LotStock;
+  /** `null` : un lot qu'on n'avait pas mesuré, parti en entier. */
+  qty: number | null;
 }
 
 /**
@@ -1348,7 +1368,10 @@ export function rejouer(
       // T167 — LA FARINE QU'ON A PRISE, PAS CELLE QUE LA RECETTE NOMME : le
       // choix de la fiche s'il y en a un, sinon ce qui a un lot. Et un fond
       // pesé qui ne suffit pas se complète avec l'option suivante (`repartir`).
+      const faites = new Set(e.maison ?? []);
       const aRetirer = demandes(plat, f).flatMap((brute) => {
+        // Faite maison, la ligne n'a rien pris au placard : sa base est au dépôt.
+        if (faites.has(ctx.alias(brute.ingredient))) return [];
         if (!brute.remplacants?.length) return [brute];
         const choisi = e.remplacements?.[brute.ref];
         const stock = (x: string) => {

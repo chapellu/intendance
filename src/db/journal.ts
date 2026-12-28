@@ -7,14 +7,15 @@
 // qu'on ne découvre qu'un mois plus tard, devant un congélateur qui ne
 // ressemble pas à l'écran.
 
-import { facteur } from "../model/calcul";
-import { accepte, bandRepas } from "../model/depot";
-import { contexte, rejouer, SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type EvtSansRecette, type LigneEntree, type PriseSansRecette } from "../model/journal";
+import { facteur, type PrisesMaison } from "../model/calcul";
+import { accepte, bandRepas, Depot } from "../model/depot";
+import { contexte, rejouer, SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type EvtSansRecette, type LigneEntree, type LotEntame, type PriseSansRecette } from "../model/journal";
 import { prisesDuRepas, type Depannage } from "../model/depannage";
 import { mangeALaTable, restesApresTable } from "../model/restes";
 import type { Catalogue, Foyer, Plat, RepasId } from "../model/types";
 import { rendreLePainDeLaRation } from "./routines";
 import { cleCreneau, jourISO, type Base, type LotStock } from "./schema";
+import { auModele } from "./stock";
 
 export const lireJournal = (base: Base): Promise<Evenement[]> =>
   base.evenements.orderBy("jour").toArray();
@@ -80,6 +81,8 @@ export interface Cuisson {
   rienGarde?: boolean;
   /** T167 — ce que la fiche a pris à la place, par `ref` de ligne. */
   remplacements?: Record<string, string>;
+  /** Les lignes faites maison, et ce qu'elles prennent (`prisesMaison`). */
+  maison?: PrisesMaison | null;
   /** Une cuisson qui n'occupe aucun créneau — voir `EvtCuisine.horsCreneau`. */
   horsCreneau?: boolean;
   /**
@@ -92,6 +95,11 @@ export interface Cuisson {
    */
   foyer?: Pick<Foyer, "parts" | "mangeurs"> & Partial<Pick<Foyer, "contenants">>;
 }
+
+/** La bande d'un lot entamé : il garde sa part de repas, et ses boîtes suivent
+ *  (`contenantsLibres` relit la bande). */
+const bandeEntamee = (l: Pick<LotStock, "band">, part: number): string =>
+  `${Math.max(Math.round(bandRepas(l.band) * part * 100) / 100, 0.5)}-repas`;
 
 /**
  * Journalise une cuisson et engage ses trois effets.
@@ -111,7 +119,7 @@ export interface Cuisson {
  */
 export async function journaliserCuisson(
   base: Base,
-  { jour, repas, plat, parts, rangement, sortie, rienGarde = false, remplacements, foyer, midi = 0, horsCreneau = false }: Cuisson,
+  { jour, repas, plat, parts, rangement, sortie, rienGarde = false, remplacements, maison, foyer, midi = 0, horsCreneau = false }: Cuisson,
   aujourdhui = new Date(),
 ): Promise<number> {
   const saisi = jourISO(aujourdhui);
@@ -198,11 +206,37 @@ export async function journaliserCuisson(
         if (garde < besoin * fAcc - 1e-9) {
           await base.stock.delete(l.id!);
         } else {
-          // Le lot entamé garde sa part de repas : ses boîtes suivent
-          // (`contenantsLibres` relit la bande).
-          const repas = Math.round(bandRepas(l.band) * (garde / l.qty) * 100) / 100;
-          await base.stock.update(l.id!, { qty: garde, band: `${Math.max(repas, 0.5)}-repas`, maj });
+          await base.stock.update(l.id!, { qty: garde, band: bandeEntamee(l, garde / l.qty), maj });
         }
+      }
+    }
+
+    // ── effet 2 bis : ce qu'une ligne FAITE MAISON prend à sa boîte ──────────
+    //
+    // LE BOUILLON DU CONGÉLO NE DESCENDAIT PAS : la fiche disait « fait maison ·
+    // du stock », et la boîte restait pleine après le velouté. Ce n'est pas un
+    // `accepts` — la recette, elle, nomme un cube — donc rien ne la prenait.
+    //
+    // PAR LE DÉPÔT DE LA PROJECTION, frigo et plus ancien d'abord : ce que la
+    // fiche a annoncé est ce qui part, et une boîte périmée ne sert à aucun des
+    // deux. CE QUI A SERVI, PAS PLUS : un fond de bouillon se garde, à l'inverse
+    // d'un fond de lentilles. Une boîte trop petite donne ce qu'elle a ; ce qui
+    // manque a été préparé sans passer par l'app, et n'invente pas un lot négatif.
+    const pris: LotEntame[] = [];
+    if (maison) {
+      const depot = new Depot(maison.horloges, parType.filter((l) => !consomme.has(l.id!)).map(auModele));
+      for (const b of maison.besoins)
+        depot.prelever(
+          { type: b.type, kind: null, requis: false, qty: { ...b.qty, amount: b.qty.amount * fAcc }, mere: null },
+          new Date(jour),
+          { reserves },
+        );
+      for (const ligne of depot.initiales) {
+        const l = lots.find((x) => String(x.id) === ligne.ref)!;
+        if (!ligne.epuise && ligne.reste === (ligne.qty?.amount ?? null)) continue;
+        if (ligne.epuise) await base.stock.delete(l.id!);
+        else await base.stock.update(l.id!, { qty: ligne.reste, band: bandeEntamee(l, ligne.reste! / l.qty!), maj });
+        pris.push({ avant: l, qty: ligne.qty ? ligne.qty.amount - (ligne.epuise ? 0 : ligne.reste!) : null });
       }
     }
 
@@ -297,6 +331,8 @@ export async function journaliserCuisson(
       ...(sacs ? { sacs } : {}),
       ...(sortie ? { sortie } : {}),
       ...(remplacements && Object.keys(remplacements).length ? { remplacements } : {}),
+      ...(maison ? { maison: [...new Set(maison.besoins.map((b) => b.ingredient))] } : {}),
+      ...(pris.length ? { pris } : {}),
       ...(horsCreneau ? { horsCreneau: true as const } : {}),
     };
     return (await base.evenements.add(evt as never)) as number;
@@ -401,14 +437,35 @@ export async function annulerCuisson(base: Base, id: number): Promise<void> {
   await base.transaction("rw", base.evenements, base.stock, async () => {
     const e = await base.evenements.get(id);
     if (!e || e.sorte !== "cuisine") return;
-    // Les lots produits par cette cuisson repartent. CE QU'ELLE A PRÉLEVÉ NE
-    // REVIENT PAS, et l'app ne prétend pas le contraire : reconstituer un bocal
-    // à moitié vidé demanderait de savoir ce qu'il portait avant, ce que le
-    // journal ne dit pas. Un relevé le dira — c'est son métier.
+    // Les lots produits par cette cuisson repartent. CE QU'UN `accepts` A
+    // PRÉLEVÉ NE REVIENT PAS, et l'app ne prétend pas le contraire :
+    // reconstituer un bocal à moitié vidé demanderait de savoir ce qu'il portait
+    // avant, ce que le journal ne dit pas. Un relevé le dira — c'est son métier.
     const produits = await base.stock.filter((l) => l.origine === e.plat && l.born === e.jour).toArray();
     await base.stock.bulkDelete(produits.map((l) => l.id!));
+    // CE QU'UNE LIGNE FAITE MAISON A PRIS REVIENT DANS SA BOÎTE : là, le journal
+    // le dit. Une cuisson d'avant ce champ n'en porte pas, et rien ne bouge.
+    for (const p of e.pris ?? []) await rendreAuLot(base, p);
     await base.evenements.delete(id);
   });
+}
+
+/**
+ * Rend à une boîte ce qu'une cuisson lui avait pris. On AJOUTE, on ne remet pas
+ * l'état d'avant : un autre repas a pu y puiser entre-temps, et sa part à lui est
+ * bien partie. Une boîte finie se recrée, avec ce seul retour dedans.
+ */
+async function rendreAuLot(base: Base, { avant, qty }: LotEntame): Promise<void> {
+  const l = await base.stock.get(avant.id!);
+  const maj = Date.now();
+  if (qty == null || avant.qty == null) {
+    if (!l) await base.stock.put({ ...avant, maj });
+    return;
+  }
+  if (l && l.qty == null) return;
+  const total = (l?.qty ?? 0) + qty;
+  const band = total >= avant.qty - 1e-9 ? avant.band : bandeEntamee(avant, total / avant.qty);
+  await base.stock.put({ ...(l ?? avant), qty: total, band, maj });
 }
 
 /* ══════════════════════════════════════════════════════ les observations */

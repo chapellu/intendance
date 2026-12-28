@@ -1,23 +1,34 @@
-# Recette du foyer, rédigée pour ce dépôt le 2026-12-27 — aucune source
-# extérieure. LA BASE QUE REMPLACE LE ROULEAU ACHETÉ : une pâte feuilletée au
-# beurre, faite en trois doubles tours, pour deux abaisses. Le savoir-faire
-# « pâte feuilletée maison » (`noeuds.yaml`, `remplace`) la met à la place du
-# rouleau du commerce dans les tartes et les galettes.
+# Encodage structuré et reformulé d'une recette de Marie Chioca (blog Saines
+# Gourmandises), selon le cadre de licence de la carte #26 : le plat, les
+# quantités et le procédé relèvent du savoir-faire non protégeable ; sa prose et
+# ses photos ne sont PAS reproduites. Encodée le 2026-12-28.
 #
-# LE FROID FAIT LE FEUILLETAGE : le beurre doit rester plastique, jamais fondu ni
-# cassant. Entre deux tours, la pâte se repose au frais — c'est de l'attente, pas
-# du travail.
+# LA BASE QUE REMPLACE LE ROULEAU ACHETÉ : la pâte de `tarte-fine-pommes-gelee-
+# coing`, que l'autrice dit « légèrement feuilletée » et propose pour d'autres
+# tartes. PAS UN FEUILLETAGE TOURÉ : des morceaux de beurre et de petit-suisse
+# écrasés dans la farine, sans pliage. C'est aussi la pâte que nomme
+# `tarte-tomates-meme`, à côté de celle du commerce.
+#
+# CE QUI DIFFÈRE DE LA PAGE : ses 3 c. à s. de sucre vont à une tarte aux pommes.
+# La pâte sert ici surtout au salé : le sucre passe dans l'astuce. La garde
+# (`keeps`) n'y est pas dite : elle est estimée.
 
 recipe:
   id: pate-feuilletee-maison
-  title: Pâte feuilletée maison
+  title: Pâte feuilletée aux petits-suisses
   role: base
   lang: fr
+  source:
+    author: Marie Chioca
+    work: "« La Cuisine des Grands Classiques, ma version bio (suite et fin) », blog Saines Gourmandises, 12 septembre 2014"
+    url: https://saines-gourmandises.fr/je-vous-apporte-la-carte-des-desserts/
+    source_id: saines-gourmandises-blog
+    encoding: étapes restructurées et reformulées ; ni prose ni photo d'origine
   yields:
-    portions_eq: 8          # deux abaisses de tarte
+    portions_eq: 8          # le fond d'une tarte de 8 à 9 parts
   lot_entier: true
-  time_min_total: 200
-  active_min: 35
+  time_min_total: 70
+  active_min: 10
 
   apports:
     proteine: aucune
@@ -27,46 +38,34 @@ recipe:
     origine: francais
 
   ingredients:
-    - {id: farine-complete, name: "farine blanche ou semi-complète", qty: 300, unit: g}
-    - {id: beurre, name: "beurre bien froid", qty: 250, unit: g}
-    - {id: gros-sel, name: "sel", qty: 1, unit: pincée, seasoning: true}
-    - {id: eau, name: "eau glacée", qty: 15, unit: cl}
+    - {id: farine-epeautre, name: "farine bise ou complète de grand épeautre", qty: 180, unit: g}
+    - {id: beurre, name: "beurre mou", qty: 90, unit: g}
+    - {id: petits-suisses, name: "petits-suisses bien égouttés", qty: 3, unit: pièce}
+    - {id: sel, name: "sel", qty: 1, unit: pincée, seasoning: true}
 
   steps:
-    - id: detrempe
-      action: "Mélanger la farine, le sel et l'eau glacée en une détrempe souple, sans la pétrir ; la former en carré et la laisser reposer au frais"
+    - id: ecraser
+      action: "Écraser entre les mains la farine, le sel, le beurre en petits morceaux et les petits-suisses"
+      astuce: "Pour une tarte sucrée, ajouter 3 c. à s. de sucre."
       needs: []
-      uses: [farine-complete, gros-sel, eau]
-      time_min: 10
-      attente_min: 30
-      attente_raison: "30 minutes de repos au frais"
-    - id: beurrer
-      action: "Aplatir le beurre en carré entre deux feuilles de papier, l'enfermer dans la détrempe étalée, comme une enveloppe"
-      needs: []
-      uses: [beurre]
-      time_min: 10
-    - id: tours
-      action: "Étaler en rectangle, plier en trois, tourner d'un quart, étaler et plier encore : un double tour, puis 30 minutes au frais"
-      astuce: "Si le beurre ramollit ou perce la pâte, retour au frais avant de continuer."
+      uses: [farine-epeautre, sel, beurre, petits-suisses]
+      time_min: 7
+      kid: {age_min_months: 30, task: "écraser la pâte entre les mains"}
+    - id: reposer
+      action: "Former une boule dès que la pâte se tient, sans la pétrir davantage, la couvrir et la laisser une heure au frais"
       needs: []
       uses: []
-      time_min: 5
-      attente_min: 30
-      attente_raison: "30 minutes au frais"
-    - id: encore
-      action: "Refaire deux fois un double tour avec 30 minutes de frais entre chacun, puis filmer les deux abaisses"
-      needs: []
-      uses: []
-      time_min: 10
+      time_min: 3
       attente_min: 60
-      attente_raison: "deux repos de 30 minutes entre les doubles tours"
+      attente_raison: "une heure au frais"
 
   emits:
     - kind: base
       type: pate-feuilletee-maison
-      qty_band: 3-repas
-      qty: {amount: 2, unit: pièce}
-      keeps: {frigo_days: 3, congelo: true}
-      note: "deux abaisses, filmées ; au congélateur jusqu'à trois mois"
+      hors_table: true   # T108 — préparation : le pâton sort entier
+      qty_band: 1-repas
+      qty: {amount: 1, unit: pièce}
+      keeps: {frigo_days: 2, congelo: true}
+      note: "un pâton, une tarte ; cuisson à 200 °C"
 
   plan_b: []

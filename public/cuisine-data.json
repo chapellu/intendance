@@ -244,7 +244,7 @@
   "pate-brisee-portion": "pâte brisée",
   "pate-croute-saumon-fenouil": "pâté en croûte de saumon au fenouil",
   "pate-epatant-courgettes-pistou": "« pâté épatant » aux courgettes et pistou",
-  "pate-feuilletee-maison": "pâte feuilletée maison",
+  "pate-feuilletee-maison": "pâte feuilletée aux petits-suisses",
   "pate-vegetal": "pâté de lentilles",
   "pate-magique-bredele": "pâte « magique » pour bredele et petits sablés de Noël",
   "pate-tartiner-choco-noisette": "pâte à tartiner choco-noisettes maison",
@@ -8538,12 +8538,17 @@
   {
    "id": "bouillon-legumes-maison",
    "titre": "Bouillon de légumes maison",
-   "minutes": 65,
-   "minutesSurPlace": 65,
-   "avanceMin": 70,
+   "minutes": 25,
+   "minutesSurPlace": 25,
+   "avanceMin": 25,
    "anticipations": [],
-   "portions": 6,
-   "source": null,
+   "portions": 8,
+   "source": {
+    "auteur": "Marie Chioca",
+    "ouvrage": "« Fiskeboller (Norvège) », extrait de « Le monde entier en 80 recettes », Terre vivante, 12 octobre 2021",
+    "url": "https://www.terrevivante.org/contenu/fiskeboller-norvege/",
+    "saison": null
+   },
    "apports": {
     "proteine": "aucune",
     "feculent": "aucun",
@@ -8556,29 +8561,9 @@
    },
    "ingredients": [
     {
-     "id": "oignon",
-     "ref": "oignon",
-     "nom": "oignon",
-     "qty": 1,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
-     "id": "carottes",
-     "ref": "carottes",
-     "nom": "carottes",
-     "qty": 2,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
      "id": "poireau",
      "ref": "poireau",
-     "nom": "poireau (le vert aussi)",
+     "nom": "poireau",
      "qty": 1,
      "unit": "pièce",
      "base": false,
@@ -8593,31 +8578,68 @@
      ]
     },
     {
-     "id": "celeri-branche",
-     "ref": "celeri-branche",
-     "nom": "branches de céleri",
-     "qty": 2,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
-     "id": "ail",
-     "ref": "ail",
-     "nom": "gousses d'ail",
-     "qty": 2,
-     "unit": "pièce",
-     "base": false,
-     "assaisonnement": false,
-     "central": false
-    },
-    {
-     "id": "thym",
-     "ref": "thym",
-     "nom": "thym",
+     "id": "oignon",
+     "ref": "oignon",
+     "nom": "oignon",
      "qty": 1,
-     "unit": "pincée",
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "carottes",
+     "ref": "carottes",
+     "nom": "carotte",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "persil",
+     "ref": "persil",
+     "nom": "tiges de persil",
+     "qty": 3,
+     "unit": "brin",
+     "base": false,
+     "assaisonnement": false,
+     "central": false,
+     "remplacants": [
+      {
+       "id": "herbes-surgelees",
+       "nom": "herbes ciselées surgelées",
+       "ratio": 1
+      }
+     ]
+    },
+    {
+     "id": "eau",
+     "ref": "eau",
+     "nom": "eau",
+     "qty": 2,
+     "unit": "l",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "sel",
+     "ref": "sel",
+     "nom": "sel (une cuillerée très rase)",
+     "qty": 1,
+     "unit": "c. à s.",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "clous-girofle",
+     "ref": "clous-girofle",
+     "nom": "clou de girofle",
+     "qty": 1,
+     "unit": "pièce",
      "base": false,
      "assaisonnement": true,
      "central": false
@@ -8633,23 +8655,13 @@
      "central": false
     },
     {
-     "id": "gros-sel",
-     "ref": "gros-sel",
-     "nom": "gros sel",
+     "id": "poivre",
+     "ref": "poivre",
+     "nom": "poivre",
      "qty": 1,
      "unit": "pincée",
      "base": false,
      "assaisonnement": true,
-     "central": false
-    },
-    {
-     "id": "eau",
-     "ref": "eau",
-     "nom": "eau",
-     "qty": 2,
-     "unit": "l",
-     "base": false,
-     "assaisonnement": false,
      "central": false
     }
    ],
@@ -8658,48 +8670,48 @@
    "avec": [],
    "steps": [
     {
-     "id": "couper",
-     "action": "Couper les légumes en gros morceaux, sans les éplucher plus que nécessaire",
+     "id": "emincer",
+     "action": "Émincer très finement le poireau, l'oignon, la carotte et les tiges de persil",
      "minutes": 10,
      "needs": [
       "chop-coarse"
      ],
      "surveille": true,
-     "astuce": null,
+     "astuce": "C'est la finesse qui permet une cuisson aussi courte.",
      "uses": [
+      "poireau",
       "oignon",
       "carottes",
-      "poireau",
-      "celeri-branche",
-      "ail"
+      "persil"
      ],
      "enParallele": null,
      "attente": null,
      "attenteRaison": null,
      "attenteSouple": true,
      "rattrapage": null,
-     "enfant": "rincer les légumes et casser le céleri en morceaux",
-     "enfantDes": 60,
+     "enfant": "laver les légumes",
+     "enfantDes": 30,
      "porteAssaisonnement": false
     },
     {
-     "id": "mijoter",
-     "action": "Couvrir d'eau avec le thym, le laurier et le sel, porter à frémissement et laisser frémir environ 45 minutes",
-     "minutes": 5,
+     "id": "fremir",
+     "action": "Verser l'eau, ajouter le sel, le clou de girofle, le laurier et le poivre, et laisser frémir 10 min",
+     "minutes": 12,
      "needs": [
       "simmer-large"
      ],
-     "surveille": true,
-     "astuce": "Un frémissement, pas un bouillon : l'eau reste claire.",
+     "surveille": false,
+     "astuce": null,
      "uses": [
-      "thym",
+      "eau",
+      "sel",
+      "clous-girofle",
       "laurier",
-      "gros-sel",
-      "eau"
+      "poivre"
      ],
      "enParallele": null,
-     "attente": 45,
-     "attenteRaison": "45 minutes de frémissement",
+     "attente": null,
+     "attenteRaison": null,
      "attenteSouple": true,
      "rattrapage": null,
      "enfant": null,
@@ -8708,11 +8720,11 @@
     },
     {
      "id": "filtrer",
-     "action": "Passer au chinois, laisser refroidir, puis verser par demi-litre dans des boîtes ou des sachets et congeler",
-     "minutes": 10,
+     "action": "Filtrer, puis mettre en boîtes d'un demi-litre : l'équivalent d'un cube",
+     "minutes": 3,
      "needs": [],
      "surveille": true,
-     "astuce": null,
+     "astuce": "Les légumes de la passoire se mangent : la base d'une omelette, par exemple.",
      "uses": [],
      "enParallele": null,
      "attente": null,
@@ -8727,7 +8739,7 @@
    "bebe": null,
    "bebePrep": null,
    "bebeApres": null,
-   "actifMin": 15,
+   "actifMin": 13,
    "accepts": [],
    "creneaux": [
     "dejeuner",
@@ -8740,15 +8752,15 @@
      "type": "bouillon-legumes-maison",
      "kind": "base",
      "qty": {
-      "amount": 150.0,
+      "amount": 200.0,
       "unit": "cl"
      },
      "band": "3-repas",
      "espace": "congelo",
-     "note": "par demi-litre, congelé : on l'emploie à la place d'un cube",
+     "note": "50 cl remplacent un cube ; déjà salé, goûter avant de resaler le plat",
      "gardeFrigo": 4,
      "congelo": true,
-     "horsTable": false
+     "horsTable": true
     }
    ],
    "lotEntier": true,
@@ -8756,7 +8768,7 @@
    "vaisselle": {
     "id": "cocotte-7.5l",
     "label": "cocotte 7,5 L",
-    "facteurMax": 2.0
+    "facteurMax": 1.5
    },
    "gainChainage": 0,
    "cuisinable": true
@@ -83592,13 +83604,18 @@
   },
   {
    "id": "pate-feuilletee-maison",
-   "titre": "Pâte feuilletée maison",
-   "minutes": 200,
-   "minutesSurPlace": 200,
-   "avanceMin": 155,
+   "titre": "Pâte feuilletée aux petits-suisses",
+   "minutes": 70,
+   "minutesSurPlace": 70,
+   "avanceMin": 70,
    "anticipations": [],
    "portions": 8,
-   "source": null,
+   "source": {
+    "auteur": "Marie Chioca",
+    "ouvrage": "« La Cuisine des Grands Classiques, ma version bio (suite et fin) », blog Saines Gourmandises, 12 septembre 2014",
+    "url": "https://saines-gourmandises.fr/je-vous-apporte-la-carte-des-desserts/",
+    "saison": null
+   },
    "apports": {
     "proteine": "aucune",
     "feculent": "farine",
@@ -83608,43 +83625,50 @@
    },
    "ingredients": [
     {
-     "id": "farine-complete",
-     "ref": "farine-complete",
-     "nom": "farine blanche ou semi-complète",
-     "qty": 300,
+     "id": "farine-epeautre",
+     "ref": "farine-epeautre",
+     "nom": "farine bise ou complète de grand épeautre",
+     "qty": 180,
      "unit": "g",
      "base": false,
      "assaisonnement": false,
-     "central": false
+     "central": false,
+     "remplacants": [
+      {
+       "id": "farine-complete",
+       "nom": "farine T110",
+       "ratio": 1
+      }
+     ]
     },
     {
      "id": "beurre",
      "ref": "beurre",
-     "nom": "beurre bien froid",
-     "qty": 250,
+     "nom": "beurre mou",
+     "qty": 90,
      "unit": "g",
      "base": false,
      "assaisonnement": false,
      "central": false
     },
     {
-     "id": "gros-sel",
-     "ref": "gros-sel",
+     "id": "petits-suisses",
+     "ref": "petits-suisses",
+     "nom": "petits-suisses bien égouttés",
+     "qty": 3,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "sel",
+     "ref": "sel",
      "nom": "sel",
      "qty": 1,
      "unit": "pincée",
      "base": false,
      "assaisonnement": true,
-     "central": false
-    },
-    {
-     "id": "eau",
-     "ref": "eau",
-     "nom": "eau glacée",
-     "qty": 15,
-     "unit": "cl",
-     "base": false,
-     "assaisonnement": false,
      "central": false
     }
    ],
@@ -83653,73 +83677,38 @@
    "avec": [],
    "steps": [
     {
-     "id": "detrempe",
-     "action": "Mélanger la farine, le sel et l'eau glacée en une détrempe souple, sans la pétrir ; la former en carré et la laisser reposer au frais",
-     "minutes": 10,
+     "id": "ecraser",
+     "action": "Écraser entre les mains la farine, le sel, le beurre en petits morceaux et les petits-suisses",
+     "minutes": 7,
      "needs": [],
      "surveille": true,
-     "astuce": null,
+     "astuce": "Pour une tarte sucrée, ajouter 3 c. à s. de sucre.",
      "uses": [
-      "farine-complete",
-      "gros-sel",
-      "eau"
-     ],
-     "enParallele": null,
-     "attente": 30,
-     "attenteRaison": "30 minutes de repos au frais",
-     "attenteSouple": true,
-     "rattrapage": null,
-     "enfant": null,
-     "enfantDes": null,
-     "porteAssaisonnement": false
-    },
-    {
-     "id": "beurrer",
-     "action": "Aplatir le beurre en carré entre deux feuilles de papier, l'enfermer dans la détrempe étalée, comme une enveloppe",
-     "minutes": 10,
-     "needs": [],
-     "surveille": true,
-     "astuce": null,
-     "uses": [
-      "beurre"
+      "farine-epeautre",
+      "sel",
+      "beurre",
+      "petits-suisses"
      ],
      "enParallele": null,
      "attente": null,
      "attenteRaison": null,
      "attenteSouple": true,
      "rattrapage": null,
-     "enfant": null,
-     "enfantDes": null,
+     "enfant": "écraser la pâte entre les mains",
+     "enfantDes": 30,
      "porteAssaisonnement": false
     },
     {
-     "id": "tours",
-     "action": "Étaler en rectangle, plier en trois, tourner d'un quart, étaler et plier encore : un double tour, puis 30 minutes au frais",
-     "minutes": 5,
-     "needs": [],
-     "surveille": true,
-     "astuce": "Si le beurre ramollit ou perce la pâte, retour au frais avant de continuer.",
-     "uses": [],
-     "enParallele": null,
-     "attente": 30,
-     "attenteRaison": "30 minutes au frais",
-     "attenteSouple": true,
-     "rattrapage": null,
-     "enfant": null,
-     "enfantDes": null,
-     "porteAssaisonnement": false
-    },
-    {
-     "id": "encore",
-     "action": "Refaire deux fois un double tour avec 30 minutes de frais entre chacun, puis filmer les deux abaisses",
-     "minutes": 10,
+     "id": "reposer",
+     "action": "Former une boule dès que la pâte se tient, sans la pétrir davantage, la couvrir et la laisser une heure au frais",
+     "minutes": 3,
      "needs": [],
      "surveille": true,
      "astuce": null,
      "uses": [],
      "enParallele": null,
      "attente": 60,
-     "attenteRaison": "deux repos de 30 minutes entre les doubles tours",
+     "attenteRaison": "une heure au frais",
      "attenteSouple": true,
      "rattrapage": null,
      "enfant": null,
@@ -83730,7 +83719,7 @@
    "bebe": null,
    "bebePrep": null,
    "bebeApres": null,
-   "actifMin": 35,
+   "actifMin": 10,
    "accepts": [],
    "creneaux": [
     "dejeuner",
@@ -83743,15 +83732,15 @@
      "type": "pate-feuilletee-maison",
      "kind": "base",
      "qty": {
-      "amount": 2.0,
+      "amount": 1.0,
       "unit": "pièce"
      },
-     "band": "3-repas",
+     "band": "1-repas",
      "espace": "congelo",
-     "note": "deux abaisses, filmées ; au congélateur jusqu'à trois mois",
-     "gardeFrigo": 3,
+     "note": "un pâton, une tarte ; cuisson à 200 °C",
+     "gardeFrigo": 2,
      "congelo": true,
-     "horsTable": false
+     "horsTable": true
     }
    ],
    "lotEntier": true,
@@ -131264,7 +131253,7 @@
    "capacites": [],
    "prerequis": [],
    "cout": null,
-   "acte": "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes",
+   "acte": "écraser le beurre dans la farine sans pétrir, et sortir du four une tarte au fond doré et feuilleté",
    "acquis": false,
    "remplace": {
     "ingredient": "pate-feuilletee",

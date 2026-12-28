@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { attendreLApp } from "./parcours";
+import { attendreLApp, aujourdhuiISO, passerLaMiseEnPlace } from "./parcours";
 
 const VRAI = JSON.parse(readFileSync("public/cuisine-data.json", "utf8"));
 
@@ -98,4 +98,97 @@ test("un savoir-faire qui améliore le dit, et sans lui la fiche ne propose rien
   await expect(page.locator(".co-ing")).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: /d’où/ })).toHaveCount(0);
   await expect(page.getByText("fait maison")).toHaveCount(0);
+});
+
+test.describe("le bouillon qu'on sait faire", () => {
+  // Le catalogue rend le savoir-faire acquis ; sans service worker, comme plus haut.
+  test.use({ serviceWorkers: "block" });
+  const ACQUIS = {
+    ...VRAI,
+    noeuds: VRAI.noeuds.map((n: { id: string }) => (n.id === "bouillon-maison" ? { ...n, acquis: true } : n)),
+  };
+
+  /** Le velouté au dîner d'aujourd'hui, et un litre et demi de bouillon au
+   *  congélateur. SEMÉS : aucune main ne propose un plat voulu. Dexie ne voit pas
+   *  une écriture faite hors de lui — d'où le rechargement. */
+  const semer = async (page: Page, jour: string) => {
+    await page.evaluate(
+      (jour) =>
+        new Promise<void>((ok, ko) => {
+          const r = indexedDB.open("intendance");
+          r.onsuccess = () => {
+            const t = r.result.transaction(["stock", "creneaux"], "readwrite");
+            const lot = "bouillon-legumes-maison";
+            t.objectStore("stock").add({
+              type: lot, kind: "base", qty: 150, unite: "cl", band: "3-repas",
+              espace: "congelo", location: "congelo", born: jour, origine: lot, maj: Date.now(),
+            });
+            t.objectStore("creneaux").put({
+              cle: `${jour}|diner`, jour, repas: "diner", plat: "veloute-de-courgettes", parts: 4, maj: Date.now(),
+            });
+            t.oncomplete = () => {
+              r.result.close();
+              ok();
+            };
+            t.onerror = () => ko(t.error);
+          };
+          r.onerror = () => ko(r.error);
+        }),
+      jour,
+    );
+    await page.reload();
+    await attendreLApp(page);
+  };
+  const bouillon = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<number[]>((ok, ko) => {
+          const r = indexedDB.open("intendance");
+          r.onsuccess = () => {
+            const q = r.result.transaction("stock").objectStore("stock").getAll();
+            q.onsuccess = () => {
+              r.result.close();
+              ok((q.result as { type: string; qty: number }[]).filter((l) => l.type === "bouillon-legumes-maison").map((l) => l.qty));
+            };
+            q.onerror = () => ko(q.error);
+          };
+          r.onerror = () => ko(r.error);
+        }),
+    );
+
+  test("« fait maison » sur la fiche, le velouté terminé : la boîte a donné ses 50 cl", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.route("**/cuisine-data.json", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(ACQUIS) }),
+    );
+    const jour = aujourdhuiISO();
+    await page.goto("/#/cuisine/stock");
+    await attendreLApp(page);
+    await semer(page, jour);
+    expect(await bouillon(page)).toEqual([150]);
+
+    await page.goto(`/#/cuisine/cuisiner/${jour}/diner`);
+    const dou = page.getByRole("radiogroup", { name: /cube de bouillon.* : d’où/ });
+    await dou.getByRole("radio", { name: "fait maison" }).dispatchEvent("click");
+    await expect(page.locator(".co-ing")).toContainText("fait maison · du stock");
+    await expect(page.locator(".co-ing")).toContainText("Bouillon de légumes maison : 50 cl");
+
+    // Un clic par étape, sans réessai, comme `stock-descend.spec.ts`.
+    await passerLaMiseEnPlace(page);
+    const etape = page.locator(".co-kicker.accent");
+    for (let i = 0; i < 10; i += 1) {
+      const suiv = page.getByRole("button", { name: /C’est fait|Terminer/ });
+      await expect(suiv).toBeVisible();
+      const fini = (await suiv.innerText()).includes("Terminer");
+      const avant = await etape.innerText();
+      await suiv.dispatchEvent("click");
+      if (fini) break;
+      await expect(etape).not.toHaveText(avant, { timeout: 15_000 });
+    }
+    const ranger = page.getByRole("button", { name: /C’est rangé comme ça|C’est fait/ });
+    await expect(ranger).toBeVisible({ timeout: 15_000 });
+    expect(await bouillon(page)).toEqual([150]);
+    await ranger.dispatchEvent("click");
+    await expect.poll(() => bouillon(page), { timeout: 15_000 }).toEqual([100]);
+  });
 });

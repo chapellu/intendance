@@ -27,7 +27,7 @@ import {
   useObjets,
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
-import { facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
+import { facteurAffiche, prisesMaison, quantiteACuire, type Calcul } from "../model/calcul";
 import { estUneFournee, lotsEnBoites, platDuSoir, titrePose } from "../model/repas";
 import { joue, type Jeu } from "../model/jeu";
 import { heureDe } from "../model/heures";
@@ -183,7 +183,6 @@ function Fiche({
   // c'est la sortie qui le range.
   const midi = (i >= 0 && !lecture ? jeu.midi?.[i] : null) ?? 0;
   const pSoir = platDuSoir(p, midi);
-  const maisonFaite = new Set(i >= 0 && !lecture ? calc.maison.filter((m) => m.creneau === i).map((m) => m.ingredient) : []);
 
   /**
    * Terminer une recette JOURNALISE la cuisson — T26.
@@ -225,17 +224,14 @@ function Fiche({
       horsCreneau,
       jour: horsCreneau ? aujourdhui : creneau.jour,
       repas: creneau.repas,
-      // Une ligne faite maison n'a pas touché au placard : le cube qui n'a pas servi
-      // ne descend pas du stock.
-      plat: maisonFaite.size
-        ? { ...pSoir, ingredients: pSoir.ingredients.filter((x) => !maisonFaite.has(jeu.catalogue.rayons.aliases[x.id] ?? x.id)) }
-        : pSoir,
+      plat: pSoir,
       parts,
       midi,
       rangement,
       sortie: marque,
       rienGarde,
       remplacements: choix,
+      maison: prisesMaison(jeu, i, p),
       foyer: jeu.catalogue.foyer,
     });
     return "note" as const;
