@@ -9,7 +9,7 @@
 
 import type { Base } from "./schema";
 import { cleAAcheter, lireAAcheter } from "./aAcheter";
-import { retenirAchatMaison } from "./achatsMaison";
+import { lireAchatsMaison, retenirAchatMaison } from "./achatsMaison";
 import { retenirAchatTicket } from "./achatsTickets";
 import { journaliserEntree, lireJournal } from "./journal";
 import { encoreAAcheter, memeSorte } from "../model/aAcheter";
@@ -113,8 +113,16 @@ export async function rentrerUnTicket(
     const ouvertes = maisons.size ? encoreAAcheter(voulues, await lireJournal(base)) : [];
     // ET LA DATE SE RETIENT, liste ou pas : c'est elle qui donne le rythme. Le
     // jour du ticket, pas celui de la saisie.
+    // Le nom : celui de la liste, sinon celui déjà retenu, sinon l'id dit à voix haute.
+    const connus = maisons.size ? await lireAchatsMaison(base) : [];
     for (const id of maisons)
-      await retenirAchatMaison(base, id, voulues.find((l) => l.ingredient === id)?.nom ?? id.replace(/-/g, " "), jour, maj);
+      await retenirAchatMaison(
+        base,
+        id,
+        voulues.find((l) => l.ingredient === id)?.nom ?? connus.find((a) => a.ingredient === id)?.nom ?? id.replace(/-/g, " "),
+        jour,
+        maj,
+      );
     for (const l of ouvertes)
       await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
     return { rentrees: pourLaCuisine.length, cochees: cles.length + ouvertes.length };

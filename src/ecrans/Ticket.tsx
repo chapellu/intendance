@@ -11,6 +11,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { base } from "../db";
+import { useAchatsMaison } from "../db/hooks";
 import { lireAppris, rentrerUnTicket, type ArticleAttendu } from "../db/tickets";
 import { estFactureDrive, lireFactureDrive } from "../model/factureDrive";
 import { lireTicket, type TicketLu } from "../model/ticket";
@@ -107,7 +108,8 @@ export function RevueDuTicket({
   const [rangees, setRangees] = useState<Rangee[]>([]);
   const [jour, setJour] = useState("");
   const candidats = useMemo(() => candidatsDu(catalogue), [catalogue]);
-  const maison = useMemo(() => produitsDeLaMaison(aLaMain, candidats, catalogue), [aLaMain, candidats, catalogue]);
+  const achats = useAchatsMaison();
+  const maison = useMemo(() => produitsDeLaMaison(aLaMain, candidats, catalogue, achats), [aLaMain, candidats, catalogue, achats]);
   const pdf = estUnPdf(image);
   // T226 — les sortes déjà dites au stock passent devant celles du catalogue.
   // Le journal se lit une fois : la revue ne doit pas bouger sous le doigt.
