@@ -22,9 +22,9 @@ const STOCK = [
   "ail", "pomme-de-terre",
 ];
 
-async function poserLeStock(page: Page, bocaux = 1): Promise<void> {
+async function poserLeStock(page: Page, bocaux = 1, stock: readonly string[] = STOCK, fromage = false): Promise<void> {
   await page.evaluate(
-    async ({ jour, stock, bocaux }) => {
+    async ({ jour, stock, bocaux, fromage }) => {
       const db = await new Promise<IDBDatabase>((ok, ko) => {
         const r = indexedDB.open("intendance");
         r.onsuccess = () => ok(r.result);
@@ -39,13 +39,14 @@ async function poserLeStock(page: Page, bocaux = 1): Promise<void> {
       t.add({
         sorte: "entree", jour, saisi: jour, maj: 2,
         lignes: stock.map((ingredient) => ({
-          ingredient, unites: ingredient === "sauce-bolognaise-bocal" ? bocaux : 1, parUnite: null, zone: null, etat: "sec",
+          ingredient, unites: ingredient === "sauce-bolognaise-bocal" ? bocaux : 1,
+          parUnite: fromage && ingredient === "fromage-rape" ? { amount: 400, unit: "g" } : null, zone: null, etat: "sec",
         })),
       });
       await new Promise((ok) => (tx.oncomplete = ok));
       db.close();
     },
-    { jour: DIMANCHE, stock: STOCK, bocaux },
+    { jour: DIMANCHE, stock: [...stock], bocaux, fromage },
   );
   await page.reload();
   await attendreLApp(page);
@@ -118,4 +119,52 @@ test("« On mange ça » : un bocal de moins au stock, le dîner fait, et « Ann
   await page.getByRole("button", { name: "Annuler « On mange ça »" }).click();
   await expect(page.locator(".co-soir.sans-recette")).toHaveCount(3, { timeout: 30_000 });
   expect(await stock()).toBe(2);
+});
+
+// « ON MANGE ÇA » NE VIDE PAS LE BLOC DE FROMAGE. Des pâtes, des courgettes
+// surgelées et un morceau pesé : le repas retire une portion, le bloc reste au
+// stock, entamé, et la liste de courses ne le redemande pas.
+test("« On mange ça » : le fromage pesé reste au stock, entamé, et ne repasse pas sur la liste", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${DIMANCHE}T15:00:00`));
+  await page.goto("/#/cuisine/ce-soir");
+  await attendreLApp(page);
+  await poserLeStock(page, 1, ["pates", "courgettes-surgelees", "fromage-rape"], true);
+
+  const idee = page.locator(".co-soir.sans-recette", { hasText: "fromage râpé" });
+  await expect(idee.first()).toContainText("Pâtes, courgettes", { timeout: 30_000 });
+  await idee.first().getByRole("button", { name: "On mange ça" }).click();
+  await expect(page.getByText("Le dîner de ce soir est fait.")).toBeVisible();
+
+  await page.goto("/#/cuisine/stock");
+  await attendreLApp(page);
+  // 400 g − une portion pour la table : le bloc est là, entamé, moins lourd.
+  const bloc = page.locator(".st-ligne", { hasText: "fromage râpé" });
+  await expect(bloc).toHaveCount(1);
+  await expect(bloc).toContainText(/≈ 3\d\d g/);
+  await expect(bloc).not.toContainText("400 g");
+
+  await page.goto("/#/cuisine/courses");
+  await attendreLApp(page);
+  await expect(page.getByText("fromage râpé")).toHaveCount(0);
+});
+
+// UN MORCEAU RENTRÉ SANS POIDS NE SE PÈSE PAS AU FOND. Le fond dit la taille du
+// paquet ; le lot, lui, n'a pas été pesé : le premier repas l'ouvre, sans un
+// gramme inventé.
+test("« On mange ça » : un fromage rentré sans poids s'ouvre, sans gramme inventé", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${DIMANCHE}T15:00:00`));
+  await page.goto("/#/cuisine/ce-soir");
+  await attendreLApp(page);
+  await poserLeStock(page, 1, ["pates", "courgettes-surgelees", "fromage-rape"]);
+
+  const idee = page.locator(".co-soir.sans-recette", { hasText: "fromage râpé" });
+  await expect(idee.first()).toContainText("Pâtes, courgettes", { timeout: 30_000 });
+  await idee.first().getByRole("button", { name: "On mange ça" }).click();
+  await expect(page.getByText("Le dîner de ce soir est fait.")).toBeVisible();
+
+  await page.goto("/#/cuisine/stock");
+  await attendreLApp(page);
+  const bloc = page.locator(".st-ligne", { hasText: "fromage râpé" });
+  await expect(bloc).toHaveCount(1);
+  await expect(bloc).not.toContainText(/\d+ g/);
 });
