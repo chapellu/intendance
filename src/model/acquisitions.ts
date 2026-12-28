@@ -111,7 +111,10 @@ function juge(catalogue: Catalogue): Juge {
     return capacite(cap);
   };
   const nom = (cap: string): string => {
-    const noeud = catalogue.chaines[cap]?.map((m) => catalogue.noeuds.find((n) => n.id === m.outil)).find((n) => n);
+    // Un savoir-faire n'est dans aucune chaîne : c'est sa capacité qui le nomme.
+    const noeud =
+      catalogue.chaines[cap]?.map((m) => catalogue.noeuds.find((n) => n.id === m.outil)).find((n) => n) ??
+      catalogue.noeuds.find((n) => n.capacites.includes(cap));
     return noeud ? noeud.titre : cap.replace(/-/g, " ");
   };
   const etape = (e: Etape): string[] =>

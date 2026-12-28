@@ -66,6 +66,16 @@ describe("un gaufrier déclaré", () => {
     expect(outilDeclare(vrai, e)).toBe(false);
   });
 
+  test("un savoir-faire qui manque se nomme par son titre, puis se tait une fois déclaré", () => {
+    const cap = "sechage";
+    const n = vrai.noeuds.find((x) => x.capacites.includes(cap))!;
+    const seche = { ...gaufres[0]!, steps: [{ ...gaufres[0]!.steps[0]!, needs: [cap] }] };
+    const c: Catalogue = { ...vrai, foyer: { ...vrai.foyer, outils: { ...vrai.foyer.outils, [cap]: { id: null, label: null, reecrit: null, deltaMin: 0 } } } };
+    expect(outilsQuiManquent(c)(seche)).toEqual([n.titre]);
+    const su = avecDeclarations(c, [...n.prerequis, n.id].map((noeud) => ({ noeud, le })));
+    expect(outilsQuiManquent(su)(seche)).toEqual([]);
+  });
+
   test("le nœud est acquis, daté, et le reste du foyer n'a pas bougé", () => {
     expect(avec.noeuds.find((n) => n.id === "gaufrier")).toMatchObject({ acquis: true, declareLe: le });
     const autres = Object.keys(sansGaufrier.foyer.outils).filter((k) => k !== "gaufrier");

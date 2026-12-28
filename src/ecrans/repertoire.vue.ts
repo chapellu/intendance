@@ -202,6 +202,11 @@ export interface LigneRepertoire {
   avec?: string;
 }
 
+/** « il faut : gaufrier » : ce qui manque au foyer pour faire un plat, ou `null`.
+ *  La même phrase au répertoire et, en tête de ligne, sur la fiche. */
+export const phraseIlFaut = (manquants: readonly string[]): string | null =>
+  manquants.length ? `il faut : ${manquants.map((m) => m.toLowerCase()).join(", ")}` : null;
+
 export function ligneDe(p: Plat, manquants: readonly string[] = []): LigneRepertoire {
   return {
     plat: p,
@@ -212,7 +217,7 @@ export function ligneDe(p: Plat, manquants: readonly string[] = []): LigneRepert
     prend: ceQuIlPrend(p.accepts),
     ustensile: p.vaisselle?.label ?? null,
     sansRecette: sansRecette(p)?.court ?? null,
-    outil: manquants.length ? `il faut : ${manquants.map((m) => m.toLowerCase()).join(", ")}` : null,
+    outil: phraseIlFaut(manquants),
   };
 }
 

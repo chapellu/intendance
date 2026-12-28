@@ -17,7 +17,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cleCreneau, cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
 import { reglerCuisine } from "../db/semaine";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
-import { outilDeclare, outilsQuiManquentALEtape } from "../model/acquisitions";
+import { outilDeclare, outilsQuiManquent, outilsQuiManquentALEtape } from "../model/acquisitions";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
   cleEtape,
@@ -44,6 +44,7 @@ import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
 import { Bouton, Choix, Compteur, Note, Pied, Pile, Rangee, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
+import { phraseIlFaut } from "./repertoire.vue";
 import {
   aArmer,
   aSortir,
@@ -506,6 +507,9 @@ function Preparer({
 }) {
   const m = miseEnPlace(p, parts, f, jeu.catalogue.foyer);
   const muet = sansRecette(p);
+  // CE QUI MANQUE SE DIT ICI, PAS À L'ÉTAPE 3 DU GUIDE. Un repas posé reste posé
+  // quand on rend l'outil (« Ce qu'on sait faire ») : c'est la fiche qui prévient.
+  const ilFaut = phraseIlFaut(outilsQuiManquent(jeu.catalogue)(p));
   return (
     <>
       <Tete retour={retour} titre={(jeu.choix[i] === p.id && titrePose(jeu, i)) || p.titre}>
@@ -514,12 +518,8 @@ function Preparer({
       {/* LA FICHE LE DIT AVANT LA LISTE, PAS APRÈS — la plainte du 14/09, « tu
           m'as encore fourni une recette sans étapes ». Un écran qui se tait sur
           ce qui lui manque se lit comme un écran cassé. */}
-      {muet ? (
-        <div className="co-sansrecette">
-          <Icone nom="info" />
-          <span>{muet.long}</span>
-        </div>
-      ) : null}
+      {muet ? <Avis>{muet.long}</Avis> : null}
+      {ilFaut ? <Avis>{ilFaut.replace(/^i/, "I")}.</Avis> : null}
       <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} calc={calc} regle={regle} regler={regler}>
         {m.rien ? null : (
           <div className="co-mep">
@@ -549,6 +549,14 @@ function Preparer({
     </>
   );
 }
+
+/** Ce que la fiche dit avant sa liste : ce qui lui manque. */
+const Avis = ({ children }: { children: ReactNode }) => (
+  <div className="co-sansrecette">
+    <Icone nom="info" />
+    <span>{children}</span>
+  </div>
+);
 
 /** Les lignes « à ranger » identiques, comptées une fois. */
 function regrouper<L extends { location: unknown; quantite: string; boites: string | null }>(
