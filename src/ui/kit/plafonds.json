@@ -34,11 +34,6 @@
     "style": 4,
     "btn": 2
   },
-  "src/ecrans/Sauvegarde.tsx": {
-    "brut": 5,
-    "style": 6,
-    "btn": 4
-  },
   "src/ecrans/Semaine.tsx": {
     "brut": 2,
     "style": 4,
@@ -49,13 +44,8 @@
     "style": 6,
     "btn": 1
   },
-  "src/ecrans/Ticket.tsx": {
-    "brut": 5,
-    "style": 1,
-    "btn": 2
-  },
   "src/styles/organic.css": {
-    "corps": 192
+    "corps": 191
   },
   "src/ui/AVenir.tsx": {
     "style": 1

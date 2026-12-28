@@ -35,3 +35,15 @@ test("la jauge prolonge le remplissage, plus pâle, sans dépasser", () => {
   expect(h).toContain('class="puis" style="width:20%"');
   expect(renderToStaticMarkup(createElement(Jauge, { pct: 30 }))).not.toContain("puis");
 });
+
+test("un repère pour les parcours de bout en bout", () => {
+  expect(champ({ date: true, repere: "ticket-date" })).toContain('data-testid="ticket-date"');
+  expect(champ()).not.toContain("data-testid");
+});
+
+test("court : un champ étroit pour quelques chiffres, sans style à lui", () => {
+  const h = champ({ decimal: true, court: true });
+  expect(h).toContain('class="k-champ k-champ-court"');
+  expect(h).not.toContain("style=");
+  expect(champ()).toContain('class="k-champ"');
+});

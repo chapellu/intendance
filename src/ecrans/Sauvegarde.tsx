@@ -10,7 +10,7 @@
 // c'est un second doigt qui remplace.
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { base } from "../db";
 import {
   CLE_DERNIERE,
@@ -20,8 +20,9 @@ import {
   noterSauvegarde,
   restaurer,
   resumer,
-  type Sauvegarde as Fichier,
+  type Sauvegarde as Copie,
 } from "../db/sauvegarde";
+import { Bouton, Fichier, Note, Partage, Pile, Section } from "../ui/kit";
 
 const JOUR = 86_400_000;
 
@@ -35,10 +36,12 @@ export function depuis(le: number | null, maintenant = Date.now()): string {
   return `il y a ${n} jours (le ${date})`;
 }
 
+const jourDe = (le: number) => new Date(le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
 type Etat =
   | { sorte: "repos" }
   | { sorte: "message"; texte: string }
-  | { sorte: "confirmer"; fichier: Fichier; resume: string[] };
+  | { sorte: "confirmer"; fichier: Copie; resume: string[] };
 
 export function Sauvegarde() {
   const derniere = useLiveQuery(async () => {
@@ -46,7 +49,6 @@ export function Sauvegarde() {
     return typeof r?.valeur === "number" ? r.valeur : null;
   });
   const [etat, setEtat] = useState<Etat>({ sorte: "repos" });
-  const champ = useRef<HTMLInputElement>(null);
 
   async function sauvegarder() {
     const s = await exporterBase();
@@ -73,64 +75,46 @@ export function Sauvegarde() {
     setEtat({ sorte: "message", texte: `Sauvegardé : ${nom}. Rangez-le hors du téléphone.` });
   }
 
-  async function lire(f: File | undefined) {
-    if (!f) return;
+  async function lire(f: File) {
     const lu = lireSauvegarde(await f.text(), base.tables.map((t) => t.name));
-    if (champ.current) champ.current.value = "";
     if (lu.sorte === "refus") return setEtat({ sorte: "message", texte: lu.raison });
     setEtat({ sorte: "confirmer", fichier: lu.sauvegarde, resume: resumer(lu.sauvegarde) });
   }
 
-  async function remplacer(f: Fichier) {
+  async function remplacer(f: Copie) {
     await restaurer(f);
-    setEtat({ sorte: "message", texte: `Restauré : l’app repart de la sauvegarde du ${new Date(f.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.` });
+    setEtat({ sorte: "message", texte: `Restauré : l’app repart de la sauvegarde du ${jourDe(f.le)}.` });
   }
 
   return (
-    <section aria-label="sauvegarde" style={{ margin: "var(--space-6) 0 0" }}>
-      <div className="co-kicker" style={{ marginBottom: "var(--space-2)" }}>
-        Sauvegarde
-      </div>
-      <div className="co-note">
-        Tout ce que l’app sait vit sur ce téléphone. Dernière sauvegarde :{" "}
-        {derniere === undefined ? "…" : depuis(derniere)}.
-      </div>
-      {etat.sorte === "confirmer" ? (
-        <div className="co-note" role="alertdialog" aria-label="restaurer la sauvegarde" style={{ marginTop: "var(--space-2)" }}>
-          Sauvegarde du {new Date(etat.fichier.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-          {etat.resume.length ? ` : ${etat.resume.join(", ")}` : " : vide"}. Elle remplacera tout ce que ce téléphone sait.
-          <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
-            <button className="btn btn-primary" onClick={() => void remplacer(etat.fichier)}>
-              Remplacer
-            </button>
-            <button className="btn btn-ghost" onClick={() => setEtat({ sorte: "repos" })}>
-              Annuler
-            </button>
+    <section aria-label="sauvegarde">
+      <Section titre="Sauvegarde">
+        <Note>
+          Tout ce que l’app sait vit sur ce téléphone. Dernière sauvegarde : {derniere === undefined ? "…" : depuis(derniere)}.
+        </Note>
+        {etat.sorte === "confirmer" ? (
+          <div role="alertdialog" aria-label="restaurer la sauvegarde">
+            <Pile espace="s">
+              <Note>
+                Sauvegarde du {jourDe(etat.fichier.le)}
+                {etat.resume.length ? ` : ${etat.resume.join(", ")}` : " : vide"}. Elle remplacera tout ce que ce téléphone sait.
+              </Note>
+              <Partage>
+                <Bouton variante="primaire" onClick={() => void remplacer(etat.fichier)}>Remplacer</Bouton>
+                <Bouton variante="discret" onClick={() => setEtat({ sorte: "repos" })}>Annuler</Bouton>
+              </Partage>
+            </Pile>
           </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
-          <button className="btn btn-secondary" onClick={() => void sauvegarder()}>
-            Sauvegarder
-          </button>
-          <button className="btn btn-ghost" onClick={() => champ.current?.click()}>
-            Restaurer…
-          </button>
-        </div>
-      )}
-      {etat.sorte === "message" ? (
-        <div className="co-note" role="status" style={{ marginTop: "var(--space-1)" }}>
-          {etat.texte}
-        </div>
-      ) : null}
-      <input
-        ref={champ}
-        type="file"
-        accept=".json,application/json"
-        aria-label="fichier de sauvegarde"
-        hidden
-        onChange={(e) => void lire(e.target.files?.[0])}
-      />
+        ) : (
+          <Partage>
+            <Bouton onClick={() => void sauvegarder()}>Sauvegarder</Bouton>
+            <Fichier variante="discret" accepte=".json,application/json" repere="sauvegarde-fichier" onChoisis={([f]) => f && void lire(f)}>
+              Restaurer…
+            </Fichier>
+          </Partage>
+        )}
+        {etat.sorte === "message" ? <div role="status"><Note>{etat.texte}</Note></div> : null}
+      </Section>
     </section>
   );
 }

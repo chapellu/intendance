@@ -35,7 +35,7 @@ test("sauvegarder, tout perdre, restaurer", async ({ page }) => {
 
   await page.goto("/#/cockpit");
   await attendreLApp(page);
-  await page.getByLabel("fichier de sauvegarde").setInputFiles(chemin);
+  await page.getByTestId("sauvegarde-fichier").setInputFiles(chemin);
   const confirmer = page.getByRole("alertdialog", { name: "restaurer la sauvegarde" });
   await expect(confirmer).toContainText(/plat prévu/);
   await confirmer.getByRole("button", { name: "Remplacer" }).click();
@@ -49,7 +49,29 @@ test("sauvegarder, tout perdre, restaurer", async ({ page }) => {
 test("un fichier qui n'est pas une sauvegarde est refusé, rien n'est touché", async ({ page }) => {
   await page.goto("/#/cockpit");
   await attendreLApp(page);
-  await page.getByLabel("fichier de sauvegarde").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"app":"autre"}') });
+  await page.getByTestId("sauvegarde-fichier").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"app":"autre"}') });
   await expect(page.getByRole("region", { name: "sauvegarde" })).toContainText("n’est pas une sauvegarde d’intendance");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
+});
+
+test("rien ne s'écrit sans le second geste : Annuler laisse la base telle quelle", async ({ page }) => {
+  const plat = await poserUnPlat(page);
+  await page.goto("/#/cockpit");
+  await attendreLApp(page);
+  const section = page.getByRole("region", { name: "sauvegarde" });
+  const telechargement = page.waitForEvent("download");
+  await section.getByRole("button", { name: "Sauvegarder" }).click();
+  const chemin = await (await telechargement).path();
+
+  await page.getByTestId("sauvegarde-fichier").setInputFiles(chemin);
+  const confirmer = page.getByRole("alertdialog", { name: "restaurer la sauvegarde" });
+  await expect(confirmer).toBeVisible();
+  await expect(section).not.toContainText("Restauré");
+  await confirmer.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(section).not.toContainText("Restauré");
+
+  await page.goto("/#/cuisine/poses");
+  await attendreLApp(page);
+  await expect(page.getByText(plat).first()).toBeVisible();
 });
