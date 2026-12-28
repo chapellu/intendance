@@ -158,7 +158,7 @@ test("l'épargne : ce qui dort, une réserve d'abord, puis une somme chaque mois
   await page.getByRole("button", { name: "+ Projet" }).click();
   const feuille = page.getByRole("dialog");
   await feuille.getByPlaceholder(/précaution/).fill("Projet A");
-  await feuille.getByRole("button", { name: "Chaque mois", exact: true }).click();
+  await feuille.getByRole("radio", { name: "Chaque mois", exact: true }).click();
   await feuille.getByLabel("Chaque mois", { exact: true }).fill("200");
   await enregistrer(page);
   await expect(aFaire).toContainText(/200\s€ vers « Projet A »/);
@@ -176,7 +176,7 @@ test("un projet détaillé en postes : une liste collée, un prêt déduit, la c
   await page.getByRole("button", { name: "+ Projet" }).click();
   const feuille = page.getByRole("dialog");
   await feuille.getByPlaceholder(/précaution/).fill("Projet A");
-  await feuille.getByRole("button", { name: "Dès que possible", exact: true }).click();
+  await feuille.getByRole("radio", { name: "Dès que possible", exact: true }).click();
   await feuille.getByLabel("Montant à réunir").fill("1000");
   await enregistrer(page);
 

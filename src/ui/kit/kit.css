@@ -46,6 +46,7 @@
   background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
 .k-liste { width: 100%; flex: none; }
+.k-champ-lignes { width: 100%; resize: vertical; line-height: 1.4; }
 
 .k-pied { padding: var(--space-2) var(--space-4) var(--space-4); }
 
