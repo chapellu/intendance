@@ -66,6 +66,8 @@ test("un plancher posé au placard part tout seul dans les courses", async ({ pa
 
   const candidat = page.locator(".co-lot").filter({ hasText: APERO });
   await candidat.getByRole("button", { name: "En garder 1" }).dispatchEvent("click");
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("suivi");
+  await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
 
   // ON ATTEND UN PROGRÈS EXPLICITE, jamais la disparition d'un texte : la ligne
   // change de section sous nous à chaque écriture, et `not.toHaveText` passerait
@@ -118,6 +120,25 @@ test("le fond de roulement se prend d'un doigt", async ({ page }) => {
   await page.goto("/#/cuisine/courses");
   await attendreLApp(page);
   await expect(page.locator(".co-art").filter({ hasText: /lentilles corail/i }).first()).toBeVisible();
+});
+
+// T238 — la liste s'ouvrait sous tout ce qui est déjà suivi, hors de vue.
+test("« En ajouter » s'ouvre sous les yeux, même avec tous les essentiels suivis", async ({ page }) => {
+  await page.goto("/#/cuisine/stock");
+  await attendreLApp(page);
+  await ouvrirReglages(page);
+  await page.getByRole("button", { name: /^Suivre ces \d+ essentiels/ }).dispatchEvent("click");
+  await expect(posee(page, "beurre")).toContainText("/ 2");
+  await page.getByRole("button", { name: "en ajouter un au placard" }).click();
+  const feuille = page.getByRole("dialog", { name: "À garder au placard" });
+  await feuille.getByLabel("chercher quoi suivre").fill("tomates sechees");
+  const choix = feuille.locator(".co-lot").filter({ hasText: APERO });
+  if (process.env["CAPTURE"]) await page.screenshot({ path: `${process.env["CAPTURE"]}/ajouter.png` });
+  await expect(choix.getByRole("button", { name: "En garder 1" })).toBeInViewport();
+  await choix.getByRole("button", { name: "En garder 1" }).click();
+  await expect(feuille.getByRole("status")).toContainText("suivi");
+  await feuille.getByRole("button", { name: "Fermer" }).click();
+  await expect(posee(page, APERO)).toContainText("/ 1");
 });
 
 // T233 — CE QUE L'APP N'A JAMAIS COMPTÉ EST UNE QUESTION, PAS UN ACHAT.
