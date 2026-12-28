@@ -25,12 +25,14 @@ import {
   rentrerLesCoches,
   viderCourses,
 } from "../db";
-import { redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { ajouterALaListe, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { useClaude } from "../db/boite";
 import { chemin } from "../nav/routes";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { useListeDeCourses } from "./useListe";
+import { useProposeesMaison } from "./useMaison";
+import type { Proposition } from "../model/rythmeMaison";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
@@ -152,6 +154,16 @@ function Contenu({
     setDernier({ texte: "Liste remise à zéro", annuler: () => remettreCourses(base, avant) });
   };
 
+  // « POUR LA MAISON » : ce que le rythme dit dû, jamais mis sur la liste sans le doigt.
+  const dues = useProposeesMaison(ouvertes);
+  // LE « ANNULER » SE POSE AU DOIGT, pas après l'écriture : la rangée disparaît
+  // dès que la ligne est en base, et le toast ne doit pas dépendre de ce rendu.
+  const remettre = (p: Proposition) => {
+    const quoi = { ingredient: p.ingredient, nom: p.nom, unites: 1 };
+    const avant = ajouterALaListe(base, quoi);
+    setDernier({ texte: `${p.nom} sur la liste`, annuler: async () => remettreALaListe(base, quoi, await avant) });
+  };
+
   const restants = vue.articles.filter((a) => !a.rentre);
   const aPrendre = restants.filter((a) => !a.coche);
   const ranges = vue.articles.filter((a) => a.rentre);
@@ -263,6 +275,17 @@ function Contenu({
               <Ligne key={a.cle} a={a} refs={refs} onClick={() => toucher(a)} />
             ))}
           </Depliant>
+        ) : null}
+
+        {!filtre && dues.length ? (
+          <Section titre="Pour la maison">
+            {dues.map((p) => (
+              <div key={p.ingredient} data-testid="pour-la-maison">
+                <Note>{p.texte}</Note>
+                <Bouton variante="secondaire" onClick={() => remettre(p)}>Sur la liste</Bouton>
+              </div>
+            ))}
+          </Section>
         ) : null}
 
         {/* DEUX RAISONS DE NE PAS ACHETER : on en a sûrement (va voir combien),

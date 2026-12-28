@@ -2,8 +2,10 @@
 
 import { beforeEach, describe, expect, test } from "vitest";
 import { ajouterALaListe, lireAAcheter } from "./aAcheter";
+import { lireAchatsMaison } from "./achatsMaison";
 import { lireJournal } from "./journal";
 import { encoreAAcheter } from "../model/aAcheter";
+import { rythmeEnJours } from "../model/rythmeMaison";
 import { Base } from "./schema";
 import { apprendre, lireAppris, rentrerUnTicket } from "./tickets";
 
@@ -102,5 +104,38 @@ describe("rentrerUnTicket", () => {
     const r = await rentrerUnTicket(base, "2026-10-03", [{ cle: "ean|9", ingredient: null, unites: 1, parUnite: null, prixTTC: 3 }], new Map(), AUJOURDHUI);
     expect(r.cochees).toBe(0);
     expect(encoreAAcheter(await lireAAcheter(base), [])).toHaveLength(1);
+  });
+});
+
+describe("rentrerUnTicket — la mémoire des produits de la maison", () => {
+  const lessive = (cle: string) => ({ cle, ingredient: null, maison: "lessive", unites: 1, parUnite: null, prixTTC: 9 });
+  test("retient le jour du ticket, pas celui de la saisie, sans toucher au journal", async () => {
+    await ajouterALaListe(base, { ingredient: "lessive", nom: "Lessive", unites: 1 });
+    await rentrerUnTicket(base, "2026-10-03", [lessive("a")], new Map(), AUJOURDHUI);
+    await rentrerUnTicket(base, "2026-10-03", [lessive("a")], new Map(), AUJOURDHUI);
+    await rentrerUnTicket(base, "2026-11-14", [lessive("a")], new Map(), AUJOURDHUI);
+    expect(await lireAchatsMaison(base)).toEqual([{ ingredient: "lessive", nom: "Lessive", jours: ["2026-10-03", "2026-11-14"] }]);
+    expect(await lireJournal(base)).toEqual([]);
+  });
+  test("une rangée « pas pour la cuisine » ne retient rien", async () => {
+    await rentrerUnTicket(base, "2026-10-03", [{ cle: "b", ingredient: null, unites: 1, parUnite: null, prixTTC: 1 }], new Map(), AUJOURDHUI);
+    expect(await lireAchatsMaison(base)).toEqual([]);
+  });
+  test("garde tous les jours d'achat, même au-delà d'une douzaine", async () => {
+    const jours = Array.from({ length: 20 }, (_, i) => `2025-${String((i % 12) + 1).padStart(2, "0")}-${i < 12 ? "01" : "15"}`);
+    for (const j of jours) await rentrerUnTicket(base, j, [lessive("a")], new Map(), AUJOURDHUI);
+    expect((await lireAchatsMaison(base))[0]?.jours).toEqual([...jours].sort());
+  });
+  test("le rythme se lit sur tout l'historique, pas sur les derniers achats", async () => {
+    // 9 écarts de 30 jours puis 8 de 7 : médiane de tous les écarts 30 ; les
+    // 12 derniers jours seuls (3 × 30, 8 × 7) donneraient 7.
+    const ecarts = [...Array<number>(9).fill(30), ...Array<number>(8).fill(7)];
+    let t = Date.parse("2025-01-01T00:00:00Z");
+    const jours = [new Date(t).toISOString().slice(0, 10)];
+    for (const e of ecarts) jours.push(new Date((t += e * 86_400_000)).toISOString().slice(0, 10));
+    for (const j of jours) await rentrerUnTicket(base, j, [lessive("a")], new Map(), AUJOURDHUI);
+    const [achats] = await lireAchatsMaison(base);
+    expect(achats?.jours).toHaveLength(18);
+    expect(rythmeEnJours(achats!.jours)).toBe(30);
   });
 });

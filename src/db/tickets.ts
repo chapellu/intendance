@@ -9,6 +9,7 @@
 
 import type { Base } from "./schema";
 import { cleAAcheter, lireAAcheter } from "./aAcheter";
+import { retenirAchatMaison } from "./achatsMaison";
 import { journaliserEntree, lireJournal } from "./journal";
 import { encoreAAcheter, memeSorte } from "../model/aAcheter";
 import type { LigneEntree } from "../model/journal";
@@ -103,9 +104,12 @@ export async function rentrerUnTicket(
     // (le placard, les planchers et « Ce soir » ne le voient pas), la ligne à la
     // main est marquée satisfaite. Sans ligne sur la liste, rien ne s'écrit.
     const maisons = new Set(lignes.flatMap((l) => (!l.ingredient && l.maison ? [l.maison] : [])));
-    const ouvertes = maisons.size
-      ? encoreAAcheter((await lireAAcheter(base)).filter((l) => maisons.has(l.ingredient)), await lireJournal(base))
-      : [];
+    const voulues = maisons.size ? (await lireAAcheter(base)).filter((l) => maisons.has(l.ingredient)) : [];
+    const ouvertes = maisons.size ? encoreAAcheter(voulues, await lireJournal(base)) : [];
+    // ET LA DATE SE RETIENT, liste ou pas : c'est elle qui donne le rythme. Le
+    // jour du ticket, pas celui de la saisie.
+    for (const id of maisons)
+      await retenirAchatMaison(base, id, voulues.find((l) => l.ingredient === id)?.nom ?? id.replace(/-/g, " "), jour, maj);
     for (const l of ouvertes)
       await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
     return { rentrees: pourLaCuisine.length, cochees: cles.length + ouvertes.length };
