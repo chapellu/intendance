@@ -12,7 +12,7 @@ import { lireCatalogue } from "./catalogue";
 import { estFactureDrive, lireFactureDrive } from "./factureDrive";
 import { lireTicket } from "./ticket";
 import { candidatsDu, cleDeLaLigne, proposer, quantiteDe } from "./ticketCorrespondance";
-import { rangeesDu } from "../ecrans/ticket.vue";
+import { aRentrer, choisir, choisirMaison, produitsDeLaMaison, rangeesDu } from "../ecrans/ticket.vue";
 import type { Catalogue } from "./types";
 
 interface LigneJson {
@@ -156,5 +156,57 @@ describe("la table apprise retient l'EAN, pas le libellé", () => {
     expect(rs.filter((r) => r.ingredient === null)).toHaveLength(5);
     const beurre = lu.lignes.find((x) => x.ean === "3155251205500")!;
     expect(quantiteDe(beurre, "beurre", catalogue).unites).toBe(2);
+  });
+
+  test("une ligne DROGUERIE rattachée à « lessive » raye la liste, sans rien rentrer au stock", () => {
+    const maison = produitsDeLaMaison(
+      [{ ingredient: "lessive", nom: "lessive" }, { ingredient: "beurre", nom: "beurre" }],
+      candidats,
+      catalogue,
+    );
+    // Un ingrédient du catalogue n'est pas un produit de la maison.
+    expect(maison).toEqual([{ id: "lessive", nom: "lessive" }]);
+    const rs = rangeesDu(lu, new Map(), candidats, catalogue);
+    const vaisselle = rs.find((r) => r.libelle.startsWith("Liquide vaisselle"))!;
+    expect(vaisselle.ingredient).toBeNull();
+    const lessive = choisirMaison(vaisselle, "lessive");
+    expect(lessive).toMatchObject({ ingredient: null, maison: "lessive", ignoree: false });
+    const part = aRentrer([lessive]);
+    expect(part).toHaveLength(1);
+    expect(part[0]).toMatchObject({ cle: vaisselle.cle, ingredient: null, maison: "lessive" });
+    // Choisir autre chose, ou « pas pour la cuisine », défait le rattachement.
+    expect(choisir(lessive, null, lu, catalogue).maison).toBeUndefined();
+    expect(aRentrer([choisir(lessive, null, lu, catalogue)])[0]).not.toHaveProperty("maison");
+    // Sans rattachement : comme avant.
+    expect(aRentrer([vaisselle])[0]).not.toHaveProperty("maison");
+  });
+
+  test("les produits connus s'ajoutent à la liste, sans doublon, le nom de la liste d'abord", () => {
+    const maison = produitsDeLaMaison(
+      [{ ingredient: "lessive", nom: "Lessive" }],
+      candidats,
+      catalogue,
+      [
+        { ingredient: "lessive", nom: "lessive liquide" },
+        { ingredient: "papier-toilette", nom: "Papier toilette" },
+        { ingredient: "beurre", nom: "beurre" },
+      ],
+    );
+    expect(maison).toEqual([{ id: "lessive", nom: "Lessive" }, { id: "papier-toilette", nom: "Papier toilette" }]);
+    // Sans ligne ouverte, les produits connus suffisent à ouvrir le choix.
+    expect(produitsDeLaMaison([], candidats, catalogue, [{ ingredient: "lessive", nom: "lessive" }])).toHaveLength(1);
+    expect(produitsDeLaMaison([], candidats, catalogue)).toEqual([]);
+  });
+
+  test("un libellé appris comme produit de la maison est reconnu d'office", () => {
+    const l = lu.lignes.find((x) => x.libelle.startsWith("Liquide vaisselle"))!;
+    const cle = cleDeLaLigne("carrefour-drive", l);
+    const appris = new Map([[cle, { cle, ingredient: null, maison: "lessive", maj: 0 }]]);
+    const r = rangeesDu(lu, appris, candidats, catalogue).find((x) => x.cle === cle)!;
+    expect(r).toMatchObject({ reconnu: true, ingredient: null, maison: "lessive", ignoree: false });
+    expect(aRentrer([r])[0]).toMatchObject({ ingredient: null, maison: "lessive" });
+    // Appris « pas pour la cuisine » tout court : ignoré, comme avant.
+    const nu = new Map([[cle, { cle, ingredient: null, maj: 0 }]]);
+    expect(rangeesDu(lu, nu, candidats, catalogue).find((x) => x.cle === cle)).toMatchObject({ ignoree: true });
   });
 });

@@ -353,13 +353,16 @@ export async function mangerSansRecette(
   base: Base,
   catalogue: Catalogue,
   d: Depannage,
-  { jour, repas }: { jour: string; repas: RepasId },
+  { jour, repas, parts }: { jour: string; repas: RepasId; parts?: number },
   aujourdhui = new Date(),
 ): Promise<number | null> {
   const rejeu = rejouer(catalogue, await lireJournal(base), contexte(catalogue), jourISO(aujourdhui));
+  // Les parts dites sont celles de la table : la portion de féculent s'y règle.
+  const table = parts ?? catalogue.foyer.parts;
+  const aTable = table === catalogue.foyer.parts ? catalogue : { ...catalogue, foyer: { ...catalogue.foyer, parts: table } };
   return journaliserSansRecette(
     base,
-    { jour, repas, parts: catalogue.foyer.parts, prises: prisesDuRepas(catalogue, d, rejeu) },
+    { jour, repas, parts: table, prises: prisesDuRepas(aTable, d, rejeu) },
     aujourdhui,
   );
 }

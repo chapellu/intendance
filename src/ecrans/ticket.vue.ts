@@ -6,6 +6,8 @@
 // — la somme des lignes contre le total du papier — est dit en clair.
 
 import type { ArticleAttendu, LigneDuTicket } from "../db/tickets";
+import type { LigneAAcheter } from "../model/aAcheter";
+import type { AchatsDuProduit } from "../model/rythmeMaison";
 import type { TicketLu } from "../model/ticket";
 import {
   proposer,
@@ -27,6 +29,9 @@ export interface Rangee {
   reconnu: boolean;
   /** id, `null` = pas pour la cuisine, `undefined` = pas encore choisi. */
   ingredient: string | null | undefined;
+  /** Avec `ingredient: null` : l'id de la ligne à la main que la rangée raye —
+   *  la lessive de la liste. Elle ne rentre pas au stock. */
+  maison?: string;
   suggestions: Candidat[];
   unites: number;
   parUnite: Quantite | null;
@@ -41,6 +46,32 @@ export interface Rangee {
 
 /** Les sortes connues d'un ingrédient : celles du catalogue, et du journal. */
 export type Sortes = (ingredient: string) => readonly string[];
+
+/** Un article de la maison que le ticket peut rayer : un id d'achat et son nom. */
+export interface ProduitMaison {
+  id: string;
+  nom: string;
+}
+
+/** Les lignes mises à la main, pas encore satisfaites, qui ne sont pas des
+ *  ingrédients du catalogue : la lessive, le papier toilette. Une par id. Puis
+ *  les produits dont on a déjà retenu un achat, même absents de la liste : le
+ *  nom de la liste passe en premier. */
+export function produitsDeLaMaison(
+  ouvertes: readonly Pick<LigneAAcheter, "ingredient" | "nom">[],
+  candidats: readonly Candidat[],
+  catalogue: Catalogue,
+  connus: readonly Pick<AchatsDuProduit, "ingredient" | "nom">[] = [],
+): ProduitMaison[] {
+  const cuisine = new Set(candidats.map((c) => c.id));
+  const vus = new Map<string, ProduitMaison>();
+  for (const l of [...ouvertes, ...connus]) {
+    const id = catalogue.rayons.aliases[l.ingredient] ?? l.ingredient;
+    if (cuisine.has(l.ingredient) || cuisine.has(id) || vus.has(l.ingredient)) continue;
+    vus.set(l.ingredient, { id: l.ingredient, nom: l.nom });
+  }
+  return [...vus.values()];
+}
 
 export function rangeesDu(
   lu: TicketLu,
@@ -68,13 +99,14 @@ export function rangeesDu(
       opaque: l.opaque,
       reconnu: p.reconnu,
       ingredient,
+      ...(a?.maison && ingredient === null ? { maison: a.maison } : {}),
       suggestions: p.suggestions,
       ...q,
       variete: a?.variete ?? (ingredient ? sorteDuLibelle(l.libelle, sortes(ingredient)) : ""),
       articles: Math.max(1, l.quantite),
       // Une ligne de comptoir n'a pas d'article : on ne la rentre pas à
       // l'aveugle. « pas pour la cuisine » appris : ignorée d'office.
-      ignoree: l.opaque || ingredient === null,
+      ignoree: l.opaque || (ingredient === null && !a?.maison),
     };
   });
 }
@@ -90,9 +122,16 @@ export function choisir(
 ): Rangee {
   const ligne = lu.lignes[r.rang]!;
   const q = ingredient ? quantiteDe(ligne, ingredient, catalogue) : { unites: r.unites, parUnite: r.parUnite };
-  const { mot: _, ...reste } = r;
+  const { mot: _, maison: __, ...reste } = r;
   const variete = ingredient ? sorteDuLibelle(ligne.libelle, sortes(ingredient)) : "";
   return { ...reste, ingredient, reconnu: false, ...q, variete, ignoree: ingredient === null };
+}
+
+/** Le doigt dit « c'est la lessive de la liste » : la rangée rayera cette ligne
+ *  et ne rentrera rien au stock. */
+export function choisirMaison(r: Rangee, maison: string): Rangee {
+  const { mot: _, ...reste } = r;
+  return { ...reste, ingredient: null, maison, reconnu: false, parUnite: null, variete: "", ignoree: false };
 }
 
 /** Ce qui part en base : les rangées décidées. Une rangée ignorée sans choix
@@ -103,6 +142,7 @@ export function aRentrer(rangees: readonly Rangee[]): LigneDuTicket[] {
     .map((r) => ({
       cle: r.cle,
       ingredient: r.ingredient ?? null,
+      ...(r.maison && r.ingredient === null && !r.ignoree ? { maison: r.maison } : {}),
       unites: r.unites,
       parUnite: r.parUnite,
       prixTTC: r.net,
@@ -112,8 +152,19 @@ export function aRentrer(rangees: readonly Rangee[]): LigneDuTicket[] {
     }));
 }
 
+/** Ce que le ticket a coûté : le total imprimé, sinon la somme des nets de TOUTES
+ *  les lignes — celles qui ne vont pas à la cuisine comprises. */
+export function achatDuTicket(lu: Pick<TicketLu, "totalImprime">, rangees: readonly Pick<Rangee, "net">[]): { montant: number; lignes: number } {
+  const somme = Math.round(rangees.reduce((s, r) => s + r.net, 0) * 100) / 100;
+  return { montant: lu.totalImprime ?? somme, lignes: rangees.length };
+}
+
 export const nbAuStock = (rangees: readonly Rangee[]): number =>
   rangees.filter((r) => typeof r.ingredient === "string" && !r.ignoree).length;
+
+/** Les rangées qui rayent un produit de la maison. */
+export const nbDeLaMaison = (rangees: readonly Rangee[]): number =>
+  rangees.filter((r) => r.ingredient === null && r.maison !== undefined && !r.ignoree).length;
 
 export const nbSansChoix = (rangees: readonly Rangee[]): number =>
   rangees.filter((r) => r.ingredient === undefined && !r.ignoree).length;

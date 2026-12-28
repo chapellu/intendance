@@ -93,5 +93,6 @@ mois:
   mures: [8, 9]
   peches: [6, 7, 8, 9]
   poires: [8, 9, 10, 11, 12, 1]
-  pommes: [9, 10, 11, 12, 1, 2, 3]
+  # T231 — la pomme de garde se vend jusqu'en mai.
+  pommes: [9, 10, 11, 12, 1, 2, 3, 4, 5]
   raisins: [9, 10]

@@ -33,7 +33,9 @@ import {
   type Nature,
   type Revenu,
 } from "../model/budget";
-import { jourISO } from "../db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { base, jourISO } from "../db";
+import { lireAchatsTickets } from "../db/achatsTickets";
 import {
   nouvelId,
   poserEcheance,
@@ -50,8 +52,23 @@ import {
 } from "../db/budget";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
-import { Feuille as FeuilleDuKit } from "../ui/kit";
-import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesProvisions, vueDuMois } from "./budget.vue";
+import {
+  Barre as BarreDuKit,
+  Bouton,
+  Champ as ChampDuKit,
+  Feuille as FeuilleDuKit,
+  Jauge,
+  Ligne as LigneDuKit,
+  Liste,
+  Note,
+  Pile,
+  Puce,
+  Rangee,
+  Section as SectionDuKit,
+  Vide,
+  Zone,
+} from "../ui/kit";
+import { dans, dateCourte, MOT_ETAT, nomDuMois, vueDesCourses, vueDesProvisions, vueDuMois } from "./budget.vue";
 
 const aujourdhui = (): string => jourISO(new Date());
 
@@ -174,12 +191,14 @@ function Mois({ d }: { d: DonneesBudget }) {
 
 function Barre({ v }: { v: ReturnType<typeof vueDuMois> }) {
   const sur = Math.max(v.mois.revenus, v.mois.depenses);
-  const largeur = (x: number) => `${Math.max(0, (x * 100) / sur)}%`;
+  const pct = (x: number) => (x * 100) / sur;
   return (
-    <div className="bu-barre" aria-hidden="true">
-      {v.parts.map((p) => (p.total > 0 ? <span key={p.nature} className={p.nature} style={{ width: largeur(p.total) }} /> : null))}
-      {v.mois.capacite > 0 ? <span className="epargne" style={{ width: largeur(v.mois.capacite) }} /> : null}
-    </div>
+    <BarreDuKit
+      parts={[
+        ...v.parts.filter((p) => p.total > 0).map((p) => ({ ton: p.nature, pct: pct(p.total) })),
+        ...(v.mois.capacite > 0 ? [{ ton: "epargne" as const, pct: pct(v.mois.capacite) }] : []),
+      ]}
+    />
   );
 }
 
@@ -206,11 +225,13 @@ function ProvisionsEcran({ d }: { d: DonneesBudget }) {
         // compte est la troisième — ce qu'on peut dépenser sans toucher à
         // l'argent des factures à venir.
         <div className="bu-chiffres">
-          <button className="bu-chiffre" onClick={() => setReleve(true)}>
-            <span className="k">Sur le compte</span>
-            <span className="n">{d.solde ? euros(v.releve.montant) : "—"}</span>
-            <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
-          </button>
+          <Zone onClick={() => setReleve(true)}>
+            <div className="bu-chiffre ouvrable">
+              <span className="k">Sur le compte</span>
+              <span className="n">{d.solde ? euros(v.releve.montant) : "—"}</span>
+              <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
+            </div>
+          </Zone>
           <div className="bu-chiffre">
             <span className="k">Réservé</span>
             <span className="n" data-test="reserve">{euros(v.prov.requis)}</span>
@@ -224,11 +245,13 @@ function ProvisionsEcran({ d }: { d: DonneesBudget }) {
         </div>
       ) : (
       <div className="bu-chiffres">
-        <button className="bu-chiffre" onClick={() => setReleve(true)}>
-          <span className="k">Solde relevé</span>
-          <span className="n">{d.solde ? euros(v.releve.montant) : "—"}</span>
-          <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
-        </button>
+        <Zone onClick={() => setReleve(true)}>
+          <div className="bu-chiffre ouvrable">
+            <span className="k">Solde relevé</span>
+            <span className="n">{d.solde ? euros(v.releve.montant) : "—"}</span>
+            <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
+          </div>
+        </Zone>
         <div className="bu-chiffre">
           <span className="k">Devrait y avoir</span>
           <span className="n">{euros(v.prov.requis)}</span>
@@ -262,33 +285,32 @@ function ProvisionsEcran({ d }: { d: DonneesBudget }) {
       <Section titre="Échéances" action="+ Échéance" onAction={() => setEdite("nouvelle")}>
         {v.prov.lignes.length ? (
           v.prov.lignes.map((l) => (
-            <button key={l.echeance.id} className={`bu-provision ${l.etat}`} onClick={() => setEdite(l.echeance)}>
-              <div className="tete">
-                <span className="nom">{l.echeance.nom}</span>
-                <span className="v">{euros(l.echeance.montant)}</span>
-              </div>
-              <div className="quand">
-                {dateCourte(l.prochaine, jour)}, {dans(l.dans)} · {NOM_FREQUENCE[l.echeance.tousLes].toLowerCase()}
-              </div>
-              {l.horsProvision ? (
-                <div className="hors">
-                  Trop proche pour être mise de côté : celle-ci se paie comme d’habitude. On prépare celle du{" "}
-                  {dateCourte(l.cible, jour)}.
+            <Zone key={l.echeance.id} onClick={() => setEdite(l.echeance)}>
+              <div className={`bu-provision ${l.etat}`}>
+                <div className="tete">
+                  <span className="nom">{l.echeance.nom}</span>
+                  <span className="v">{euros(l.echeance.montant)}</span>
                 </div>
-              ) : null}
-              <div className="jauge" aria-hidden="true">
-                <span style={{ width: `${Math.min(100, (l.couvert * 100) / l.echeance.montant)}%` }} />
-                <i style={{ left: `${Math.min(100, (l.requis * 100) / l.echeance.montant)}%` }} />
+                <div className="quand">
+                  {dateCourte(l.prochaine, jour)}, {dans(l.dans)} · {NOM_FREQUENCE[l.echeance.tousLes].toLowerCase()}
+                </div>
+                {l.horsProvision ? (
+                  <div className="hors">
+                    Trop proche pour être mise de côté : celle-ci se paie comme d’habitude. On prépare celle du{" "}
+                    {dateCourte(l.cible, jour)}.
+                  </div>
+                ) : null}
+                <Jauge pct={(l.couvert * 100) / l.echeance.montant} repere={(l.requis * 100) / l.echeance.montant} />
+                <div className="pied">
+                  <span className="etat">{MOT_ETAT[l.etat]}</span>
+                  <span>
+                    {euros(l.couvert)} de côté
+                    {l.etat === "a-rattraper" ? ` · il en faudrait ${euros(l.requis)}` : ""} ·{" "}
+                    {l.conseille > 0 ? `${euros(l.conseille)} ce mois-ci` : "rien à virer"}
+                  </span>
+                </div>
               </div>
-              <div className="pied">
-                <span className="etat">{MOT_ETAT[l.etat]}</span>
-                <span>
-                  {euros(l.couvert)} de côté
-                  {l.etat === "a-rattraper" ? ` · il en faudrait ${euros(l.requis)}` : ""} ·{" "}
-                  {l.conseille > 0 ? `${euros(l.conseille)} ce mois-ci` : "rien à virer"}
-                </span>
-              </div>
-            </button>
+            </Zone>
           ))
         ) : (
           <div className="co-vide">
@@ -340,6 +362,8 @@ export function BudgetEnveloppes() {
 function EnveloppesEcran({ d }: { d: DonneesBudget }) {
   const [edite, setEdite] = useState<Enveloppe | "nouvelle" | null>(null);
   const total = d.enveloppes.reduce((s, e) => s + e.montant, 0);
+  const achats = useLiveQuery(() => lireAchatsTickets(base), []);
+  const courses = achats ? vueDesCourses(d.enveloppes, achats, jourISO(new Date())) : null;
 
   return (
     <>
@@ -372,11 +396,18 @@ function EnveloppesEcran({ d }: { d: DonneesBudget }) {
         );
       })}
 
-      {!d.enveloppes.length ? <div className="co-vide" style={{ marginTop: "var(--space-3)" }}>Aucune enveloppe pour l’instant.</div> : null}
+      {courses ? (
+        <Section titre="Les courses, d’après les tickets">
+          <Note>{courses.texte}</Note>
+        </Section>
+      ) : null}
 
-      <button className="btn btn-primary btn-block" style={{ marginTop: "var(--space-4)" }} onClick={() => setEdite("nouvelle")}>
-        + Enveloppe
-      </button>
+      <Pile>
+        {!d.enveloppes.length ? <Vide>Aucune enveloppe pour l’instant.</Vide> : null}
+        <Bouton variante="primaire" large onClick={() => setEdite("nouvelle")}>
+          + Enveloppe
+        </Bouton>
+      </Pile>
 
       {edite ? <FeuilleEnveloppe enveloppe={edite === "nouvelle" ? null : edite} onFerme={() => setEdite(null)} /> : null}
     </>
@@ -397,38 +428,24 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="bu-section">
-      <div className="bu-section-tete">
-        <div className="co-kicker">{titre}</div>
-        {action ? (
-          <button className="btn btn-ghost" onClick={onAction}>
-            {action}
-          </button>
-        ) : null}
-      </div>
-      {children}
-    </section>
+    <div className="bu-section">
+      <SectionDuKit
+        titre={titre}
+        geste={
+          action ? (
+            <Bouton variante="discret" {...(onAction ? { onClick: onAction } : {})}>
+              {action}
+            </Bouton>
+          ) : undefined
+        }
+      >
+        {children}
+      </SectionDuKit>
+    </div>
   );
 }
 
-export function Ligne({ nom, sous, montant, onClick }: { nom: string; sous?: string; montant: string; onClick?: () => void }) {
-  const corps = (
-    <>
-      <span className="nom">
-        {nom}
-        {sous ? <span className="sous">{sous}</span> : null}
-      </span>
-      <span className="v">{montant}</span>
-    </>
-  );
-  return onClick ? (
-    <button className="bu-ligne" onClick={onClick}>
-      {corps}
-    </button>
-  ) : (
-    <div className="bu-ligne">{corps}</div>
-  );
-}
+export const Ligne = LigneDuKit;
 
 /* ═══════════════════════════════════════════════════════════════ SAISIES */
 
@@ -453,13 +470,7 @@ export function ChampMontant({ nom, valeur, onChange }: { nom: string; valeur: s
   const invalide = valeur !== "" && lireMontant(valeur) === null;
   return (
     <Champ nom={nom}>
-      <input
-        inputMode="decimal"
-        value={valeur}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="0"
-        aria-invalid={invalide || undefined}
-      />
+      <ChampDuKit nom={nom} decimal invite="0" valeur={valeur} invalide={invalide} onChange={onChange} />
       {invalide ? <em>Un montant en euros, par exemple 180 ou 83,50.</em> : null}
     </Champ>
   );
@@ -469,19 +480,13 @@ export function ChoixNature({ valeur, onChange }: { valeur: Nature; onChange: (n
   return (
     <div className="bu-champ">
       <span>Nature</span>
-      <div className="aj-puces">
+      <Rangee>
         {NATURES.map((n) => (
-          <button
-            key={n}
-            type="button"
-            className={`aj-puce${n === valeur ? " bu-choisie" : ""}`}
-            aria-pressed={n === valeur}
-            onClick={() => onChange(n)}
-          >
+          <Puce key={n} allumee={n === valeur} onClick={() => onChange(n)}>
             {NOM_NATURE[n]}
-          </button>
+          </Puce>
         ))}
-      </div>
+      </Rangee>
       <em className="dit">{DIT_NATURE[valeur]}</em>
     </div>
   );
@@ -490,29 +495,23 @@ export function ChoixNature({ valeur, onChange }: { valeur: Nature; onChange: (n
 export function ChoixCategorie({ valeur, onChange }: { valeur: Categorie; onChange: (c: Categorie) => void }) {
   return (
     <Champ nom="Catégorie">
-      <select value={valeur} onChange={(e) => onChange(e.target.value as Categorie)}>
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {NOM_CATEGORIE[c]}
-          </option>
-        ))}
-      </select>
+      <Liste nom="Catégorie" valeur={valeur} choix={CATEGORIES.map((c) => ({ valeur: c, nom: NOM_CATEGORIE[c] }))} onChange={onChange} />
     </Champ>
   );
 }
 
 export function Boutons({ ok, onValide, onRetire }: { ok: boolean; onValide: () => void; onRetire?: (() => void) | undefined }) {
   return (
-    <div className="bu-boutons">
-      <button className="btn btn-primary btn-block aj-go" disabled={!ok} onClick={onValide}>
+    <Pile espace="s">
+      <Bouton variante="primaire" large inactif={!ok} onClick={onValide}>
         Enregistrer
-      </button>
+      </Bouton>
       {onRetire ? (
-        <button className="btn btn-ghost btn-block" onClick={onRetire}>
+        <Bouton variante="discret" large onClick={onRetire}>
           Supprimer
-        </button>
+        </Bouton>
       ) : null}
-    </div>
+    </Pile>
   );
 }
 
@@ -563,20 +562,14 @@ function FeuilleEcheance({ echeance, onFerme }: { echeance: Echeance | null; onF
   return (
     <Feuille titre={echeance ? echeance.nom : "Nouvelle échéance"} onFerme={onFerme}>
       <Champ nom="Nom">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Eau, taxe foncière, assurance auto…" />
+        <ChampDuKit nom="Nom" valeur={nom} onChange={setNom} invite="Eau, taxe foncière, assurance auto…" />
       </Champ>
       <ChampMontant nom="Montant à chaque échéance" valeur={montant} onChange={setMontant} />
       <Champ nom="Revient">
-        <select value={tousLes} onChange={(e) => setTousLes(Number(e.target.value) as Frequence)}>
-          {FREQUENCES.map((f) => (
-            <option key={f} value={f}>
-              {NOM_FREQUENCE[f]}
-            </option>
-          ))}
-        </select>
+        <Liste nom="Revient" valeur={tousLes} choix={FREQUENCES.map((f) => ({ valeur: f, nom: NOM_FREQUENCE[f] }))} onChange={setTousLes} />
       </Champ>
       <Champ nom={tousLes > 1 ? "Prochaine échéance (ou une date passée)" : "Jour de prélèvement (une date du mois)"}>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <ChampDuKit nom={tousLes > 1 ? "Prochaine échéance" : "Jour de prélèvement"} date valeur={date} onChange={setDate} />
       </Champ>
       <ChoixCategorie valeur={categorie} onChange={choisirCategorie} />
       <ChoixNature valeur={nature} onChange={choisirNature} />
@@ -606,7 +599,7 @@ function FeuilleEnveloppe({ enveloppe, onFerme }: { enveloppe: Enveloppe | null;
   return (
     <Feuille titre={enveloppe ? enveloppe.nom : "Nouvelle enveloppe"} onFerme={onFerme}>
       <Champ nom="Nom">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Courses, essence, sorties…" />
+        <ChampDuKit nom="Nom" valeur={nom} onChange={setNom} invite="Courses, essence, sorties…" />
       </Champ>
       <ChampMontant nom="Plafond par mois" valeur={montant} onChange={setMontant} />
       <ChoixCategorie valeur={categorie} onChange={choisirCategorie} />
@@ -636,7 +629,7 @@ function FeuilleRevenu({ revenu, tous, onFerme }: { revenu: Revenu | null; tous:
   return (
     <Feuille titre={revenu ? revenu.nom : "Nouveau revenu"} onFerme={onFerme}>
       <Champ nom="Nom">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Salaire, allocations familiales…" />
+        <ChampDuKit nom="Nom" valeur={nom} onChange={setNom} invite="Salaire, allocations familiales…" />
       </Champ>
       <ChampMontant nom="Net par mois" valeur={montant} onChange={setMontant} />
       <Boutons
@@ -645,6 +638,19 @@ function FeuilleRevenu({ revenu, tous, onFerme }: { revenu: Revenu | null; tous:
         onRetire={revenu ? () => void poserRevenus(tous.filter((x) => x.id !== revenu.id)).then(onFerme) : undefined}
       />
     </Feuille>
+  );
+}
+
+function ChoixLieu({ valeur, onChange }: { valeur: Lieu; onChange: (l: Lieu) => void }) {
+  return (
+    <Rangee>
+      <Puce allumee={valeur === "courant"} onClick={() => onChange("courant")}>
+        Sur mon compte courant
+      </Puce>
+      <Puce allumee={valeur === "livret"} onClick={() => onChange("livret")}>
+        Sur un livret à part
+      </Puce>
+    </Rangee>
   );
 }
 
@@ -675,14 +681,7 @@ function ModeEmploi({
   return (
     <div className="bu-mode" data-test="mode-emploi">
       <div className="co-kicker">Comment ça marche</div>
-      <div className="aj-puces" style={{ margin: "var(--space-2) 0" }}>
-        <button type="button" className={`aj-puce${lieu === "courant" ? " bu-choisie" : ""}`} aria-pressed={lieu === "courant"} onClick={() => setLieu("courant")}>
-          Sur mon compte courant
-        </button>
-        <button type="button" className={`aj-puce${lieu === "livret" ? " bu-choisie" : ""}`} aria-pressed={lieu === "livret"} onClick={() => setLieu("livret")}>
-          Sur un livret à part
-        </button>
-      </div>
+      <ChoixLieu valeur={lieu} onChange={setLieu} />
       {lieu === "courant" ? (
         <ol>
           <li>
@@ -717,9 +716,9 @@ function ModeEmploi({
           </li>
         </ol>
       )}
-      <button className="btn btn-primary btn-block" onClick={() => onCommencer(lieu)}>
+      <Bouton variante="primaire" large onClick={() => onCommencer(lieu)}>
         Commencer : relever le solde {lieu === "courant" ? "du compte" : "du livret"}
-      </button>
+      </Bouton>
     </div>
   );
 }
@@ -746,14 +745,7 @@ function FeuilleSolde({ d, onFerme }: { d: DonneesBudget; onFerme: () => void })
     <Feuille titre="Relever le solde" onFerme={onFerme}>
       <div className="bu-champ">
         <span>Les provisions dorment</span>
-        <div className="aj-puces">
-          <button type="button" className={`aj-puce${lieu === "courant" ? " bu-choisie" : ""}`} aria-pressed={lieu === "courant"} onClick={() => setLieu("courant")}>
-            Sur mon compte courant
-          </button>
-          <button type="button" className={`aj-puce${lieu === "livret" ? " bu-choisie" : ""}`} aria-pressed={lieu === "livret"} onClick={() => setLieu("livret")}>
-            Sur un livret à part
-          </button>
-        </div>
+        <ChoixLieu valeur={lieu} onChange={setLieu} />
       </div>
       <p className="co-note">
         {lieu === "courant"
@@ -762,7 +754,7 @@ function FeuilleSolde({ d, onFerme }: { d: DonneesBudget; onFerme: () => void })
       </p>
       <ChampMontant nom={lieu === "courant" ? "Solde du compte" : "Solde du livret"} valeur={montant} onChange={setMontant} />
       <Champ nom="Provisions commencées le">
-        <input type="date" value={depart} max={jour} onChange={(e) => setDepart(e.target.value)} />
+        <ChampDuKit nom="Provisions commencées le" date max={jour} valeur={depart} onChange={setDepart} />
       </Champ>
       <p className="co-note">
         Rien n’est exigé pour avant cette date. Laisse aujourd’hui si tu commences ; mets une date plus ancienne si tu

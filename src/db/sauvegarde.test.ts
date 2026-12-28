@@ -1,6 +1,7 @@
 // La sauvegarde : toute la base aller-retour, sauf la clé de l'appareil.
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { lireAchatsTickets, retenirAchatTicket } from "./achatsTickets";
 import { CLE_CLE } from "./references";
 import { CLE_DERNIERE, demanderLaPersistance, exporterBase, FORMAT, lireSauvegarde, nomDuFichier, restaurer, resumer } from "./sauvegarde";
 import { Base, VERSION } from "./schema";
@@ -48,6 +49,12 @@ describe("restaurer", () => {
     await a.evenements.add({ sorte: "devenir", jour: "2026-10-19", saisi: "2026-10-19", maj: 1, ingredient: "banane", devenu: "mange" } as never);
     await restaurer(JSON.parse(JSON.stringify(await exporterBase(a))), b);
     expect(await b.evenements.toArray()).toEqual(await a.evenements.toArray());
+  });
+
+  test("les achats des tickets passent dans la sauvegarde", async () => {
+    await retenirAchatTicket(a, "2026-12-02", 41.5, 12);
+    await restaurer(JSON.parse(JSON.stringify(await exporterBase(a))), b);
+    expect(await lireAchatsTickets(b)).toEqual([{ jour: "2026-12-02", montant: 4150, lignes: 12 }]);
   });
 
   test("l'aller-retour rend la même base, et ÉCRASE ce qui était là", async () => {

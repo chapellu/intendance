@@ -21,6 +21,7 @@ export function Bouton({
   envoie = false,
   nom,
   ouvert,
+  repere,
   onClick,
   children,
 }: Allure & {
@@ -31,10 +32,12 @@ export function Bouton({
   nom?: string;
   /** Le bouton ouvre quelque chose sur place : est-ce ouvert ? */
   ouvert?: boolean;
+  /** Le repère des parcours de bout en bout, quand le nom ne suffit pas. */
+  repere?: string;
   onClick?: () => void;
 }) {
   return (
-    <button type={envoie ? "submit" : "button"} className={classe(variante, large)} disabled={inactif} aria-label={nom} aria-expanded={ouvert} onClick={onClick}>
+    <button type={envoie ? "submit" : "button"} className={classe(variante, large)} disabled={inactif} aria-label={nom} aria-expanded={ouvert} data-testid={repere} onClick={onClick}>
       {children}
     </button>
   );

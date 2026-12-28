@@ -16,7 +16,14 @@
 //     `depannages` se sert pour juger qu'il y en a assez (jamais plus que ce qui
 //     reste) ;
 //   — un féculent au compte non chiffré (pas de poids) : son lot part EN ENTIER,
-//     comme `journaliserCuisson` le fait quand une face ne chiffre rien.
+//     comme `journaliserCuisson` le fait quand une face ne chiffre rien ;
+//   — un fromage, un légume surgelé, des pommes de terre ou du colin surgelé pesés
+//     perdent `FROMAGE_G` / `LEGUME_G` / `POMME_DE_TERRE_G` / `COLIN_G` × parts
+//     (jamais plus que ce qui reste) : le bloc, le sachet, le sac restent, entamés ;
+//   — le même, non pesé (rentré sans poids : la taille que le fond prête au
+//     paquet ne compte pas) : on suit une ligne de cuisson non chiffrée
+//     (`retirer(…, null)`) — le premier repas ouvre le lot, le suivant le finit.
+//     Aucun gramme inventé. Conserves, bocaux : une unité, comme avant.
 // Aucune autre quantité n'est supposée : ni « un demi-bocal », ni « un peu ».
 
 import { contexte, type EtatIngredient, type PriseSansRecette, type Rejeu } from "./journal";
@@ -38,6 +45,18 @@ export const DEPANNAGES = 3;
 
 /** Ce qu'une portion de féculent sec pèse, pour écarter un fond de paquet. */
 export const FECULENT_G = 60;
+
+/** Du fromage râpé sur un plat : 60 à 100 g pour quatre parts dans les recettes du catalogue. */
+export const FROMAGE_G = 20;
+
+/** Une poêlée de légumes surgelés : environ 300 g pour quatre parts dans les recettes du catalogue. */
+export const LEGUME_G = 75;
+
+/** Des pommes de terre en accompagnement : 250 à 600 g pour 4 à 6 portions dans les recettes du catalogue, soit environ 100 g par part. */
+export const POMME_DE_TERRE_G = 100;
+
+/** Du colin surgelé : 400 g pour 4 portions dans les recettes du catalogue qui en emploient, soit 100 g par part. */
+export const COLIN_G = 100;
 
 const d = (id: string, nom: string): Prise => ({ id, nom });
 
@@ -78,6 +97,10 @@ const IDEES: readonly (readonly (readonly Prise[])[])[] = [
   [GRAINS, LEGUMES, BOITES],
 ];
 
+/** Rien de pesé : un lot sans poids, ou dont le poids est celui que le fond prête au paquet. */
+const sansPoids = (es: readonly EtatIngredient[]): boolean =>
+  es.some((e) => e.grammes == null || e.lots.some((l) => l.poidsDuFond));
+
 /**
  * Ce qui se mange ce soir sans recette ni courses.
  *
@@ -97,10 +120,12 @@ export function depannages(catalogue: Catalogue, ici: ReadonlySet<string>, rejeu
     etats.set(id, [...(etats.get(id) ?? []), e]);
   }
   const assez = (id: string): boolean => {
-    if (!feculents.has(id)) return true;
+    const pdt = id === alias("pomme-de-terre");
+    if (!feculents.has(id) && !pdt) return true;
     const es = etats.get(alias(id)) ?? [];
+    if (pdt && sansPoids(es)) return true;
     if (es.some((e) => e.grammes == null)) return true;
-    return es.reduce((s, e) => s + e.grammes!, 0) >= FECULENT_G * catalogue.foyer.parts;
+    return es.reduce((s, e) => s + e.grammes!, 0) >= (pdt ? POMME_DE_TERRE_G : FECULENT_G) * catalogue.foyer.parts;
   };
 
   const pris = new Set<string>();
@@ -122,9 +147,29 @@ export function depannages(catalogue: Catalogue, ici: ReadonlySet<string>, rejeu
 export function prisesDuRepas(catalogue: Catalogue, d: Depannage, rejeu: Rejeu): PriseSansRecette[] {
   const { alias } = contexte(catalogue);
   const feculents = new Set([...PATES, ...GRAINS].map((x) => alias(x.id)));
+  const fromages = new Set(FROMAGES.map((x) => alias(x.id)));
+  const legumes = new Set(LEGUMES.map((x) => alias(x.id)));
+  const pdt = alias("pomme-de-terre");
+  const colin = alias("colin-surgele");
   return d.denrees.map((x) => {
     const id = alias(x.id);
     const es = [...rejeu.parIngredient.values()].filter((e) => alias(e.ingredient) === id);
+    const portion = fromages.has(id)
+      ? FROMAGE_G
+      : legumes.has(id)
+        ? LEGUME_G
+        : id === pdt
+          ? POMME_DE_TERRE_G
+          : id === colin
+            ? COLIN_G
+            : 0;
+    if (portion) {
+      // Pesé, c'est le lot lui-même : le poids que le fond prête à un paquet rentré
+      // sans poids (`poidsDuFond`) ne fait pas une portion.
+      if (!es.length || sansPoids(es)) return { ingredient: id, entame: true as const };
+      const total = es.reduce((s, e) => s + e.grammes!, 0);
+      return { ingredient: id, grammes: Math.min(portion * catalogue.foyer.parts, total) };
+    }
     if (!feculents.has(id)) return { ingredient: id };
     if (es.some((e) => e.grammes == null)) return { ingredient: id, tout: true as const };
     const total = es.reduce((s, e) => s + e.grammes!, 0);
