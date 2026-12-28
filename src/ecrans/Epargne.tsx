@@ -18,6 +18,7 @@ import { jourISO } from "../db";
 import { nouvelId, poserProjets, releverCourant, useBudget, type DonneesBudget } from "../db/budget";
 import { useReleves, type DonneesReleves } from "../db/releves";
 import { Corps } from "../ui/Coquille";
+import { Bouton, Champ as ChampDuKit, Choix, Jauge, Pile, Zone } from "../ui/kit";
 import { Boutons, Champ, ChampMontant, Feuille, Section } from "./Budget";
 import {
   ditLigne,
@@ -59,11 +60,13 @@ function EpargneEcran({ d, reel }: { d: DonneesBudget; reel: DonneesReleves }) {
     <>
       <div className="co-kicker">Ce qui dort sur le compte courant</div>
       <div className="bu-chiffres">
-        <button className="bu-chiffre" onClick={() => setReleve(true)}>
-          <span className="k">Sur le compte</span>
-          <span className="n">{v.dormant ? euros(v.dormant.solde) : "—"}</span>
-          <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
-        </button>
+        <Zone onClick={() => setReleve(true)}>
+          <div className="bu-chiffre ouvrable">
+            <span className="k">Sur le compte</span>
+            <span className="n">{v.dormant ? euros(v.dormant.solde) : "—"}</span>
+            <span className={`q${v.releve.perime ? " perime" : ""}`}>{v.releve.quand ?? "toucher pour relever"}</span>
+          </div>
+        </Zone>
         <div className="bu-chiffre">
           <span className="k">À garder</span>
           <span className="n" data-test="a-garder">{v.dormant ? euros(v.dormant.reserve + v.dormant.matelas) : "—"}</span>
@@ -77,7 +80,9 @@ function EpargneEcran({ d, reel }: { d: DonneesBudget; reel: DonneesReleves }) {
       </div>
       <p className="co-note">{phraseDuDormant(v)}</p>
 
-      <div className="co-kicker" style={{ marginTop: "var(--space-5)" }}>Chaque mois</div>
+      <div className="bu-section">
+        <div className="co-kicker">Chaque mois</div>
+      </div>
       <div className="bu-capacite petit">
         <div className="k">Capacité d’épargne</div>
         <div className="n" data-test="capacite-retenue">{euros(c.retenue)}</div>
@@ -98,20 +103,20 @@ function EpargneEcran({ d, reel }: { d: DonneesBudget; reel: DonneesReleves }) {
             const dit = ditLigne(l);
             const cible = r.sorte === "mensuel" ? null : r.cible;
             return (
-              <button
+              // UN PROJET DÉTAILLÉ S'OUVRE SUR SES POSTES ; les autres, sur leur
+              // fiche. La fiche reçoit le projet TEL QU'EN BASE, pas celui que la
+              // répartition a vu — sa cible calculée n'a pas à s'écrire.
+              <Zone
                 key={l.projet.id}
-                // Les couleurs des provisions : le même vocabulaire visuel — vert
-                // qui avance, orange qui n'y arrive pas.
-                className={`bu-provision bu-projet${l.etat === "court" ? " a-rattraper" : ""}`}
-                // UN PROJET DÉTAILLÉ S'OUVRE SUR SES POSTES ; les autres, sur leur
-                // fiche. La fiche reçoit le projet TEL QU'EN BASE, pas celui que la
-                // répartition a vu — sa cible calculée n'a pas à s'écrire.
                 onClick={() =>
                   l.projet.detail?.postes.length
                     ? aller({ ecran: "projet", id: l.projet.id })
                     : setEdite({ projet: d.projets.find((p) => p.id === l.projet.id) ?? l.projet })
                 }
               >
+              {/* Les couleurs des provisions : le même vocabulaire visuel — vert
+                  qui avance, orange qui n'y arrive pas. */}
+              <div className={`bu-provision bu-projet${l.etat === "court" ? " a-rattraper" : ""}`}>
                 <div className="tete">
                   <span className="nom">
                     {i + 1}. {l.projet.nom}
@@ -127,18 +132,17 @@ function EpargneEcran({ d, reel }: { d: DonneesBudget; reel: DonneesReleves }) {
                 {/* CE QUI EST DE CÔTÉ, PUIS, PLUS PÂLE, CE QUE LE VIREMENT D'AUJOURD'HUI
                     Y AJOUTE : l'un est fait, l'autre est à faire. */}
                 {cible ? (
-                  <div className="jauge" aria-hidden="true">
-                    <span style={{ width: `${Math.min(100, (l.projet.deja * 100) / cible)}%` }} />
-                    {l.uneFois > 0 ? (
-                      <span className="puis" style={{ width: `${Math.min(100, (l.uneFois * 100) / cible)}%` }} />
-                    ) : null}
-                  </div>
+                  <Jauge
+                    pct={(l.projet.deja * 100) / cible}
+                    puis={Math.min(100 - Math.min(100, (l.projet.deja * 100) / cible), (l.uneFois * 100) / cible)}
+                  />
                 ) : null}
                 <div className="pied">
                   <span className="etat">{dit.etat}</span>
                   <span>{dit.detail}</span>
                 </div>
-              </button>
+              </div>
+              </Zone>
             );
           })
         ) : (
@@ -146,18 +150,19 @@ function EpargneEcran({ d, reel }: { d: DonneesBudget; reel: DonneesReleves }) {
             Une réserve pour les coups durs, un achat à préparer pour une date, une somme mise de côté chaque mois
             pour quelqu’un : chaque projet reçoit sa part, dans l’ordre.
             {v.precaution > 0 ? (
-              <button
-                className="btn btn-secondary btn-block"
-                style={{ marginTop: "var(--space-3)" }}
-                onClick={() =>
-                  setEdite({
-                    projet: null,
-                    modele: { nom: "Réserve de précaution", rythme: { sorte: "vite", cible: v.precaution }, deja: 0 },
-                  })
-                }
-              >
-                Commencer par une réserve de précaution : {eurosRonds(v.precaution)}
-              </button>
+              <Pile espace="s">
+                <Bouton
+                  large
+                  onClick={() =>
+                    setEdite({
+                      projet: null,
+                      modele: { nom: "Réserve de précaution", rythme: { sorte: "vite", cible: v.precaution }, deja: 0 },
+                    })
+                  }
+                >
+                  Commencer par une réserve de précaution : {eurosRonds(v.precaution)}
+                </Bouton>
+              </Pile>
             ) : null}
           </div>
         )}
@@ -281,23 +286,16 @@ export function FeuilleProjet({
   return (
     <Feuille titre={projet ? "Corriger le projet" : "Nouveau projet"} onFerme={onFerme}>
       <Champ nom="Nom">
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : précaution, voiture, études" />
+        <ChampDuKit nom="Nom" invite="Ex. : précaution, voiture, études" valeur={nom} onChange={setNom} />
       </Champ>
       <div className="bu-champ">
         <span>Comment le financer</span>
-        <div className="aj-puces">
-          {SORTES.filter((s) => !(detail && s.sorte === "mensuel")).map((s) => (
-            <button
-              key={s.sorte}
-              type="button"
-              className={`aj-puce${s.sorte === sorte ? " bu-choisie" : ""}`}
-              aria-pressed={s.sorte === sorte}
-              onClick={() => setSorte(s.sorte)}
-            >
-              {s.nom}
-            </button>
-          ))}
-        </div>
+        <Choix
+          nom="Comment le financer"
+          valeur={sorte}
+          choix={SORTES.filter((s) => !(detail && s.sorte === "mensuel")).map((s) => ({ valeur: s.sorte, nom: s.nom }))}
+          onChange={setSorte}
+        />
         <em className="dit">{SORTES.find((s) => s.sorte === sorte)!.dit}</em>
       </div>
       {sorte === "mensuel" ? (
@@ -314,27 +312,19 @@ export function FeuilleProjet({
       )}
       {sorte === "date" ? (
         <Champ nom="Pour">
-          <input type="month" value={pour} min={mois} onChange={(e) => setPour(e.target.value)} aria-label="Pour" />
+          <ChampDuKit nom="Pour" mois min={mois} valeur={pour} onChange={setPour} />
         </Champ>
       ) : null}
       <ChampMontant nom="Déjà de côté" valeur={deja} onChange={setDeja} />
       {autres.length ? (
         <div className="bu-champ">
           <span>Priorité</span>
-          <div className="aj-puces">
-            {Array.from({ length: autres.length + 1 }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`aj-puce${i === rang ? " bu-choisie" : ""}`}
-                aria-pressed={i === rang}
-                aria-label={`Priorité ${i + 1}`}
-                onClick={() => setRang(i)}
-              >
-                {i + 1}
-              </button>
-            ))}
-          </div>
+          <Choix
+            nom="Priorité"
+            valeur={String(rang)}
+            choix={Array.from({ length: autres.length + 1 }, (_, i) => ({ valeur: String(i), nom: String(i + 1) }))}
+            onChange={(i) => setRang(Number(i))}
+          />
           <em className="dit">Le premier est servi d’abord : ce qui dort, puis sa part de chaque mois.</em>
         </div>
       ) : null}
@@ -342,9 +332,9 @@ export function FeuilleProjet({
           cible s'en déduit. Un projet déjà enregistré seulement — les postes
           s'accrochent à son id. */}
       {projet && sorte !== "mensuel" ? (
-        <button type="button" className="btn btn-secondary btn-block" onClick={() => aller({ ecran: "projet", id: projet.id })}>
+        <Bouton large onClick={() => aller({ ecran: "projet", id: projet.id })}>
           {detail ? "Voir les postes" : "Détailler en postes"} →
-        </button>
+        </Bouton>
       ) : null}
       <Boutons
         ok={ok}

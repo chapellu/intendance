@@ -15,11 +15,6 @@
   "src/ecrans/Cuisiner.tsx": {
     "brut": 11
   },
-  "src/ecrans/Epargne.tsx": {
-    "brut": 8,
-    "style": 4,
-    "btn": 2
-  },
   "src/ecrans/Fil.tsx": {
     "brut": 3,
     "style": 1,
@@ -38,11 +33,6 @@
     "brut": 2,
     "style": 4,
     "btn": 2
-  },
-  "src/ecrans/Projet.tsx": {
-    "brut": 12,
-    "style": 2,
-    "btn": 4
   },
   "src/ecrans/Sauvegarde.tsx": {
     "brut": 5,
@@ -65,7 +55,7 @@
     "btn": 2
   },
   "src/styles/organic.css": {
-    "corps": 193
+    "corps": 192
   },
   "src/ui/AVenir.tsx": {
     "style": 1
