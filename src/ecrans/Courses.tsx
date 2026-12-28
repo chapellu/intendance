@@ -42,7 +42,8 @@ import type { Jeu } from "../model/jeu";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
 import { Corps } from "../ui/Coquille";
 import { BoutonFacture, BoutonScanner, RevueDuTicket } from "./Ticket";
-import { listeParIngredient } from "./ticket.vue";
+import { listeParIngredient, produitsDeLaMaison } from "./ticket.vue";
+import { candidatsDu } from "../model/ticketCorrespondance";
 import { ligneDesCourses } from "./budget.vue";
 import {
   aVerifierParRaison,
@@ -150,8 +151,16 @@ function Contenu({
 
   // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
   // un pouce de trop faisait entrer tout le sac au stock, ou oubliait la liste.
+  // UN PRODUIT DE LA MAISON SE RANGE COMME AVEC UN TICKET : rayé, retenu, jamais
+  // au stock. La règle est celle de `produitsDeLaMaison`.
+  const maisonDuSac = useMemo(() => {
+    const ids = new Set(produitsDeLaMaison(ouvertes, candidatsDu(jeu.catalogue), jeu.catalogue).map((p) => p.id));
+    return new Map(
+      vue.articles.flatMap((a) => (a.aLaMain && a.ligne.n === 0 && ids.has(a.aLaMain.ingredient) ? [[a.cle, a.aLaMain] as const] : [])),
+    );
+  }, [vue, ouvertes, jeu.catalogue]);
   const ranger = async () => {
-    const fait = await rentrerLesCoches(base, vue.panier);
+    const fait = await rentrerLesCoches(base, vue.panier, maisonDuSac);
     const n = fait.avant.length;
     setDernier({
       texte: `${pluriel(n, "article")} rangé${n > 1 ? "s" : ""} au stock`,

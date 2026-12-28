@@ -9,8 +9,11 @@
 // partir de la semaine posée. Ce qui est stocké, c'est l'ÉTAT d'un article —
 // coché, rentré — parce que ça, aucun calcul ne peut le retrouver.
 
+import { cleAAcheter } from "./aAcheter";
+import { oublierAchatMaison, retenirAchatMaison } from "./achatsMaison";
 import { journaliserEntree } from "./journal";
-import { cleArticle, type Base, type EtatCourse } from "./schema";
+import { cleArticle, jourISO, type Base, type EtatCourse } from "./schema";
+import type { LigneAAcheter } from "../model/aAcheter";
 import { boitesAAcheter, type LignePanier } from "../model/calcul";
 import { UNITE_PLANCHER } from "../model/plancherGardeManger";
 import type { LigneEntree } from "../model/journal";
@@ -72,24 +75,50 @@ export interface Rangement {
   avant: EtatCourse[];
   /** L'instant du geste : ce qui a bougé depuis ne se défait pas. */
   maj: number;
+  /** Les produits de la maison rangés dans le même geste : la ligne à la main
+   *  telle qu'elle était, et si le jour d'achat est celui que ce geste a posé. */
+  maison?: { ligne: LigneAAcheter; jour: string; nouveau: boolean }[];
 }
 
-/** Rentre d'un coup tout ce qui est coché : le geste de vider le sac. */
-export async function rentrerLesCoches(base: Base, panier?: Map<string, LignePanier>): Promise<Rangement> {
-  return base.transaction("rw", base.evenements, base.courses, async () => {
+/**
+ * Rentre d'un coup tout ce qui est coché : le geste de vider le sac.
+ *
+ * `maison` dit quelles clés sont des produits de la maison (lessive) : comme
+ * avec un ticket, ils ne rentrent PAS au stock de la cuisine. La ligne à la
+ * main est rayée (`satisfaiteLe`) et l'achat se retient, au jour du rangement.
+ */
+export async function rentrerLesCoches(
+  base: Base,
+  panier?: Map<string, LignePanier>,
+  maison: ReadonlyMap<string, LigneAAcheter> = new Map(),
+): Promise<Rangement> {
+  return base.transaction("rw", base.evenements, base.courses, base.reglages, async () => {
     const avant = await base.courses.filter((e) => e.coche && !e.rentre).toArray();
     const maj = Date.now();
     await base.courses.bulkPut(avant.map((e) => ({ ...e, coche: false, rentre: true, maj })));
-    const lignes = avant.map((e) => panier?.get(e.cle)).filter((l): l is LignePanier => !!l);
-    return { avant, maj, evenement: lignes.length ? await entrerAuStock(base, lignes) : null };
+    const lignes = avant.filter((e) => !maison.has(e.cle)).map((e) => panier?.get(e.cle)).filter((l): l is LignePanier => !!l);
+    const jour = jourISO(new Date(maj));
+    const rangees: NonNullable<Rangement["maison"]> = [];
+    for (const l of avant.flatMap((e) => maison.get(e.cle) ?? [])) {
+      const nouveau = await retenirAchatMaison(base, l.ingredient, l.nom, jour, maj);
+      await base.reglages.put({ cle: cleAAcheter(l), valeur: { ...l, satisfaiteLe: Math.max(maj, l.ajouteLe) }, maj });
+      rangees.push({ ligne: l, jour, nouveau });
+    }
+    return { avant, maj, evenement: lignes.length ? await entrerAuStock(base, lignes) : null, ...(rangees.length ? { maison: rangees } : {}) };
   });
 }
 
 /** Le retour en arrière de `rentrerLesCoches` : tout revient dans le sac, sauf
  *  une ligne touchée depuis — le dernier doigt a raison. */
 export async function annulerRangement(base: Base, r: Rangement): Promise<void> {
-  await base.transaction("rw", base.evenements, base.courses, async () => {
+  await base.transaction("rw", base.evenements, base.courses, base.reglages, async () => {
     if (r.evenement != null) await base.evenements.delete(r.evenement);
+    for (const { ligne, jour, nouveau } of r.maison ?? []) {
+      // La ligne revient telle qu'elle était, sauf si un doigt l'a touchée depuis.
+      const cle = cleAAcheter(ligne);
+      if ((await base.reglages.get(cle))?.maj === r.maj) await base.reglages.put({ cle, valeur: ligne, maj: Date.now() });
+      if (nouveau) await oublierAchatMaison(base, ligne.ingredient, jour);
+    }
     const ici = await base.courses.bulkGet(r.avant.map((e) => e.cle));
     await base.courses.bulkPut(r.avant.filter((_, i) => ici[i]?.maj === r.maj));
   });

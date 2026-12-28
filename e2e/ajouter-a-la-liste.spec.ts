@@ -1,8 +1,9 @@
 // T215 — « + À acheter » : mettre sur la liste ce qu'aucun calcul n'y mettrait.
 //
 // Le parcours entier, sans plat posé : la liste vit sans plan. Un produit que
-// le catalogue ne connaît pas, mis sur la liste, rangé au retour — il entre au
-// stock, quitte la liste, et ne se redemande pas.
+// le catalogue ne connaît pas, mis sur la liste, rangé au retour — c'est un
+// produit de la maison : il quitte la liste comme si un ticket l'avait rayé,
+// son achat est retenu, et il n'entre PAS au stock de la cuisine.
 
 import { expect, test } from "@playwright/test";
 import { attendreLApp } from "./parcours";
@@ -39,7 +40,7 @@ test("un produit inconnu mis sur la liste, rangé au retour, ne se redemande pas
   await expect(page.locator("button.co-art.coche")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Déjà rangés \(1\)/ })).toBeVisible();
 
-  // Au stock : deux, et rien à racheter au prochain passage.
+  // Rayé, rien à racheter au prochain passage — et rien au stock de la cuisine.
   await page.reload();
   await attendreLApp(page);
   await expect(page.locator("button.co-art:not(.rentre)", { hasText: "papier toilette" })).toHaveCount(0);
@@ -47,7 +48,18 @@ test("un produit inconnu mis sur la liste, rangé au retour, ne se redemande pas
   const stock = page.getByRole("dialog", { name: "Ajouter au stock" });
   await stock.getByLabel("Quoi ?").fill("papier toilette");
   await stock.locator(".aj-ligne", { hasText: "papier toilette" }).first().click();
-  await expect(stock).toContainText("Vous en avez déjà : 2.");
+  await expect(stock).toContainText("Vous n’en avez pas en ce moment.");
+  await stock.getByRole("button", { name: "Fermer" }).click();
+
+  // Le jour d'achat est retenu, comme avec un ticket.
+  const achats = await page.evaluate(async () => {
+    const ouvrir = indexedDB.open("intendance");
+    const db = await new Promise<IDBDatabase>((ok, ko) => { ouvrir.onsuccess = () => ok(ouvrir.result); ouvrir.onerror = () => ko(ouvrir.error); });
+    const tout = db.transaction("reglages").objectStore("reglages").getAll();
+    const lignes = await new Promise<{ cle: string; valeur: { jours?: string[] } }[]>((ok) => { tout.onsuccess = () => ok(tout.result); });
+    return lignes.filter((l) => l.cle.startsWith("achat-maison|")).map((l) => l.valeur.jours?.length ?? 0);
+  });
+  expect(achats).toEqual([1]);
 });
 
 test("le ✕ retire une ligne à la main, et « Annuler » la remet", async ({ page }) => {
