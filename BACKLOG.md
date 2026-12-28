@@ -7487,3 +7487,9 @@ Demandé le 28/12 : changer la quantité sur la fiche, comme sur Marmiton.
 - [x] Cuisiné, le stock descend de ce qu'on a fait et les restes grossissent d'autant
 - [x] Un plat bâti sur un objet entier (un poulet) va de lot en lot
 - [ ] Des invités devant un plat qui se garde : la fiche compte la table habituelle, le surplus en restes. « Rien gardé » le corrige à la fin
+
+## T236 — Le midi à son heure
+
+Vu le 28/12 : un parcours de bout en bout, vert le matin, rouge l'après-midi.
+
+- [x] La ration du midi sans reste portait l'heure d'ouverture de l'app : les œufs rentrés après le déjeuner étaient comptés mangés à midi
