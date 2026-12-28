@@ -35,7 +35,8 @@ import { chemin } from "../nav/routes";
 import type { LigneAAcheter } from "../model/aAcheter";
 import { useListeDeCourses } from "./useListe";
 import { useProposeesMaison } from "./useMaison";
-import type { Proposition } from "../model/rythmeMaison";
+import { ajouteJours, dureeDite, joursDeReport, type Proposition } from "../model/rythmeMaison";
+import { annulerReport, reporterMaison } from "../db/reportsMaison";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import { CleDuTelephone } from "../ui/CleDuTelephone";
@@ -172,6 +173,15 @@ function Contenu({
     setDernier({ texte: `${p.nom} sur la liste`, annuler: async () => remettreALaListe(base, quoi, await avant) });
   };
 
+  // « IL EN RESTE » : le rythme s'est trompé ; la rangée se tait un temps, la liste
+  // et la mémoire des achats n'y changent rien.
+  const reporter = (p: Proposition) => {
+    const jours = joursDeReport(p.rythme);
+    const report = { ingredient: p.ingredient, jusquau: ajouteJours(jourISO(new Date()), jours), dernier: p.dernier };
+    void reporterMaison(base, report);
+    setDernier({ texte: `${p.nom} : pas avant ${dureeDite(jours)}`, annuler: () => annulerReport(base, p.ingredient) });
+  };
+
   const restants = vue.articles.filter((a) => !a.rentre);
   const aPrendre = restants.filter((a) => !a.coche);
   const ranges = vue.articles.filter((a) => a.rentre);
@@ -296,6 +306,7 @@ function Contenu({
               <div key={p.ingredient} data-testid="pour-la-maison">
                 <Note>{p.texte}</Note>
                 <Bouton variante="secondaire" onClick={() => remettre(p)}>Sur la liste</Bouton>
+                <Bouton variante="secondaire" onClick={() => reporter(p)}>Il en reste</Bouton>
               </div>
             ))}
           </Section>
