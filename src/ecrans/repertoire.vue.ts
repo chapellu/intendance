@@ -194,12 +194,15 @@ export interface LigneRepertoire {
   ustensile: string | null;
   /** L'étiquette courte de T78, ou rien. */
   sansRecette: string | null;
+  /** « il faut : gaufrier » — l'outil qui manque encore pour la faire. Il
+   *  s'efface dès que « Ce qu'on sait faire » l'a déclaré. */
+  outil: string | null;
   /** Recherche par ingrédient : la ligne de la recette qui répond, telle
    *  qu'elle s'écrit (« courge musquée · 800 g »). */
   avec?: string;
 }
 
-export function ligneDe(p: Plat): LigneRepertoire {
+export function ligneDe(p: Plat, manquants: readonly string[] = []): LigneRepertoire {
   return {
     plat: p,
     temps: tempsDuRepertoire(p),
@@ -209,6 +212,7 @@ export function ligneDe(p: Plat): LigneRepertoire {
     prend: ceQuIlPrend(p.accepts),
     ustensile: p.vaisselle?.label ?? null,
     sansRecette: sansRecette(p)?.court ?? null,
+    outil: manquants.length ? `il faut : ${manquants.map((m) => m.toLowerCase()).join(", ")}` : null,
   };
 }
 
@@ -318,6 +322,8 @@ export function vueDuRepertoire(
   requete = "",
   mode: ModeRecherche = "nom",
   lexique: ReadonlyMap<string, readonly string[]> = mode === "ingredient" ? lexiqueDesIngredients(plats) : new Map(),
+  /** Les outils qui manquent à un plat (`outilsQuiManquent`). */
+  manquants: (p: Plat) => readonly string[] = () => [],
 ): RepertoireVue {
   const cherche = normaliser(requete).length >= REQUETE_MIN;
   // PAR INGRÉDIENT, LA MÊME RÈGLE : la liste s'amincit, groupes et ordre
@@ -338,7 +344,7 @@ export function vueDuRepertoire(
       .filter((p) => groupeDe(p) === cle)
       .sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b), "fr"))
       .map((p) => {
-        const l = ligneDe(p);
+        const l = ligneDe(p, manquants(p));
         const a = avec.get(p.id);
         return a ? { ...l, avec: a } : l;
       }),

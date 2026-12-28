@@ -31,7 +31,7 @@ const RIEN: Ouverture = { dAbord: [], recettes: [], conservations: [], ameliore:
 
 /** Les nœuds acquis dont tous les prérequis le sont aussi : un savoir-faire
  *  coché sans son outil ne compte pas. */
-function effectifs(noeuds: Noeud[], acquis: ReadonlySet<string>): Noeud[] {
+export function effectifs(noeuds: readonly Noeud[], acquis: ReadonlySet<string>): Noeud[] {
   const par = new Map(noeuds.map((n) => [n.id, n]));
   const memo = new Map<string, boolean>();
   const bon = (id: string): boolean => {
@@ -46,8 +46,10 @@ function effectifs(noeuds: Noeud[], acquis: ReadonlySet<string>): Noeud[] {
   return noeuds.filter((n) => bon(n.id));
 }
 
-/** Ce que le foyer sait faire, avec ces nœuds : un test par capacité. */
-function savoirFaire(catalogue: Catalogue, acquis: ReadonlySet<string>) {
+/** Ce que le foyer sait faire, avec ces nœuds : un test par capacité. Lu aussi
+ *  par `acquisitions.ts`, pour juger une recette faisable avec ce qui est
+ *  déclaré : une seule définition de « l'étape a son outil ». */
+export function savoirFaire(catalogue: Catalogue, acquis: ReadonlySet<string>) {
   const effectif = effectifs(catalogue.noeuds, acquis);
   const dispo = new Set(effectif.map((n) => n.id));
   const parNoeud = new Set(catalogue.noeuds.map((n) => n.id));

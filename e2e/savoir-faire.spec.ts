@@ -1,9 +1,9 @@
 // « Ce qu'on sait faire » : s'ouvre depuis le répertoire, se déplie, mène aux
-// fiches, et ne compte rien.
+// fiches, ne compte rien — et un doigt y déclare ce qu'on a.
 
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { attendreLApp, aujourdhuiISO, passerLaMiseEnPlace } from "./parcours";
+import { attendreLApp, aujourdhuiISO, ouvrirLeGuide, passerLaMiseEnPlace } from "./parcours";
 
 const VRAI = JSON.parse(readFileSync("public/cuisine-data.json", "utf8"));
 
@@ -38,6 +38,21 @@ test("le répertoire mène à ce qu'on sait faire : ce qu'on a, puis ce qui manq
   await rienQuiSeCompte(page);
 });
 
+test("un outil qui n'ouvre rien seul se déclare, et ouvre le savoir-faire qui l'attendait", async ({ page }) => {
+  await ouvrir(page);
+  const sf = page.getByRole("button", { name: "On sait faire : Lacto-fermenter un légume" });
+  await expect(sf).toBeDisabled();
+  await expect(page.getByText("D'abord : Bocaux à joint caoutchouc.")).toBeVisible();
+
+  await page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Se déclare maintenant : Lacto-fermenter un légume/);
+  await expect(page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) })).toContainText(
+    "Bocaux à joint caoutchouc",
+  );
+  await expect(sf).toBeEnabled();
+  await rienQuiSeCompte(page);
+});
+
 test("la pastille que porte le répertoire se tait ici", async ({ page }) => {
   // Le répertoire montre celle du cockpit (des tâches l'attendent) : sans elle,
   // le « aucun badge » de l'écran ne prouverait rien.
@@ -51,18 +66,65 @@ test("la pastille que porte le répertoire se tait ici", async ({ page }) => {
 
 test.describe("un outil qu'on n'a pas encore", () => {
   // LE CATALOGUE EST TRUQUÉ : le foyer a son gaufrier, et plus aucun nœud fermé
-  // n'ouvre de recette. Pour traverser « déplier → recette → fiche », on rend
-  // le même catalogue où le gaufrier n'est pas acquis. Sans service worker, qui
-  // servirait le vrai par-dessus l'interception (voir `sans-recette.spec.ts`).
+  // n'ouvre de recette. On rend donc le même catalogue d'un foyer SANS
+  // gaufrier, et pas seulement d'un nœud décoché : l'export dit aussi quel outil
+  // porte la capacité (`foyer.outils.gaufrier`), et le laisser ferait les
+  // gaufres cuisinables avant tout geste — le parcours passerait sans rien
+  // prouver. Sans service worker, qui servirait le vrai par-dessus
+  // l'interception (voir `sans-recette.spec.ts`).
   test.use({ serviceWorkers: "block" });
   const SANS_GAUFRIER = {
     ...VRAI,
     noeuds: VRAI.noeuds.map((n: { id: string }) => (n.id === "gaufrier" ? { ...n, acquis: false } : n)),
+    foyer: {
+      ...VRAI.foyer,
+      outils: { ...VRAI.foyer.outils, gaufrier: { id: null, label: null, reecrit: null, deltaMin: 0 } },
+    },
   };
+  // Une recette où le gaufrier sert, et l'étape où il sert : dérivées du corpus.
+  const PLAT = (VRAI.plats as { id: string; titre: string; steps: { needs: string[]; action: string }[] }[]).find(
+    (p) => p.steps.some((e) => e.needs.includes("gaufrier")) && VRAI.plats.filter((q: { titre: string }) => q.titre.includes(p.titre)).length === 1,
+  )!;
+  const ETAPE = PLAT.steps.findIndex((e) => e.needs.includes("gaufrier"));
+
   test.beforeEach(async ({ page }) => {
     await page.route("**/cuisine-data.json", (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify(SANS_GAUFRIER) }),
     );
+  });
+
+  /** L'étape du gaufrier, dans le guide : ce qu'elle nomme comme outil. La
+   *  première fois on y avance ; ensuite le guide la reprend où on l'a laissé. */
+  let avance = false;
+  async function etapeDuGaufrier(page: Page) {
+    if (!avance) {
+      await ouvrirLeGuide(page, PLAT.id);
+      for (let i = 0; i < ETAPE; i++) {
+        await page.getByRole("button", { name: /C’est fait/ }).dispatchEvent("click");
+        await expect(page.locator(".co-etape .geste")).toHaveText(PLAT.steps[i + 1]!.action);
+      }
+      avance = true;
+    } else {
+      await page.goto(`/#/cuisine/cuisiner/${aujourdhuiISO()}/diner/${PLAT.id}`);
+      await page.getByRole("button", { name: `Reprendre à l’étape ${ETAPE + 1}` }).dispatchEvent("click");
+    }
+    await expect(page.locator(".co-etape .geste")).toHaveText(PLAT.steps[ETAPE]!.action, { timeout: 30_000 });
+    return page.locator(".co-outil");
+  }
+
+  /** Ce que la ligne du répertoire dit de la recette. */
+  async function ligneDuRepertoire(page: Page) {
+    await page.goto("/#/cuisine/repertoire");
+    await attendreLApp(page);
+    await page.getByLabel("chercher un plat par son nom").fill(PLAT.titre);
+    const l = page.locator("a.co-rep", { has: page.locator(".nom", { hasText: PLAT.titre }) });
+    await expect(l).toHaveCount(1, { timeout: 30_000 });
+    return l;
+  }
+
+  const sections = (page: Page) => ({
+    onA: page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) }),
+    pasEncore: page.locator("section", { has: page.getByRole("heading", { name: "Pas encore" }) }),
   });
 
   test("il se déplie sur ses recettes, et chacune ouvre sa fiche", async ({ page }) => {
@@ -77,6 +139,47 @@ test.describe("un outil qu'on n'a pas encore", () => {
     const titre = (await recette.innerText()).trim();
     await recette.click();
     await expect(page.locator(".co-fiche-tete .t")).toHaveText(titre, { timeout: 30_000 });
+  });
+
+  test("« On l’a » ouvre ses recettes partout, « On ne l’a plus » les referme", async ({ page }) => {
+    avance = false;
+    // AVANT : la recette n'a pas son outil — le guide et le répertoire le disent.
+    await expect(await etapeDuGaufrier(page)).toHaveText(/aucune solution avec l’équipement du foyer/);
+    await expect(await ligneDuRepertoire(page)).toContainText("il faut : gaufrier");
+
+    await ouvrir(page);
+    const { onA, pasEncore } = sections(page);
+    await expect(onA).not.toContainText("Gaufrier");
+    await page.getByRole("button", { name: "On l’a : Gaufrier" }).click();
+    // Sans rechargement : la ligne change de section, une ligne dit ce qui s'ouvre.
+    await expect(onA).toContainText("Gaufrier");
+    await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText(/^\d+ recettes? de plus(, dont | : )/);
+    await expect(page.getByRole("status")).not.toHaveText(/bravo|félicit|!/i);
+
+    // APRÈS : le guide nomme le gaufrier, le répertoire ne dit plus rien.
+    const outil = await etapeDuGaufrier(page);
+    await expect(outil).toContainText("gaufrier");
+    await expect(outil).not.toContainText("aucune solution");
+    await expect(await ligneDuRepertoire(page)).not.toContainText("il faut");
+
+    // ET LE RETRAIT LA REND NON CUISINABLE, comme avant le geste.
+    await ouvrir(page);
+    await page.getByRole("button", { name: "On ne l’a plus : Gaufrier" }).click();
+    await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(1);
+    await expect(onA).not.toContainText("Gaufrier");
+    await expect(await etapeDuGaufrier(page)).toHaveText(/aucune solution avec l’équipement du foyer/);
+    await expect(await ligneDuRepertoire(page)).toContainText("il faut : gaufrier");
+  });
+
+  test("« Annuler » défait le geste", async ({ page }) => {
+    await ouvrir(page);
+    const { onA, pasEncore } = sections(page);
+    await page.getByRole("button", { name: "On l’a : Gaufrier" }).click();
+    await expect(onA).toContainText("Gaufrier");
+    await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+    await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(1);
+    await expect(onA).not.toContainText("Gaufrier");
   });
 
   test("rien ne se compte, rien ne s'achète", async ({ page }) => {
@@ -203,4 +306,123 @@ test.describe("le bouillon qu'on sait faire", () => {
   test("« fait maison » sur la fiche, le velouté terminé : la boîte a donné ses 50 cl", ({ page }) => cuisiner(page, null, 50));
 
   test("six parts à cuisiner pour quatre à table : la boîte en a donné 75", ({ page }) => cuisiner(page, 6, 75));
+});
+
+test.describe("« On sait faire » mène à « fait maison »", () => {
+  // LE VRAI CATALOGUE, sans rien truquer : ni le bouillon ni la pâte n'y sont
+  // acquis, et c'est le doigt sur « Ce qu'on sait faire » qui les ouvre.
+  const CAS = [
+    { nom: "Bouillon maison", plat: "veloute-de-courgettes", ligne: /cube de bouillon.* : d’où/, lot: "bouillon-legumes-maison", unite: "cl", boite: 150, parts: null, dit: "Bouillon de légumes maison : 50 cl", reste: 100 },
+    { nom: "Pâte feuilletée maison", plat: "tarte-tomates-meme", ligne: /pâte.* : d’où/i, lot: "pate-feuilletee-maison", unite: "pièce", boite: 2, parts: 6, dit: /Pâte feuilletée.* : 1,5 pièce/, reste: 0.5 },
+  ];
+
+  const enBase = (page: Page, ecrire: { store: string; ligne: object }[]) =>
+    page.evaluate(
+      (ecrire) =>
+        new Promise<void>((ok, ko) => {
+          const r = indexedDB.open("intendance");
+          r.onsuccess = () => {
+            const t = r.result.transaction(ecrire.map((e) => e.store), "readwrite");
+            for (const e of ecrire) t.objectStore(e.store).put(e.ligne);
+            t.oncomplete = () => {
+              r.result.close();
+              ok();
+            };
+            t.onerror = () => ko(t.error);
+          };
+          r.onerror = () => ko(r.error);
+        }),
+      ecrire,
+    );
+  const lire = (page: Page, store: string) =>
+    page.evaluate(
+      (store) =>
+        new Promise<Record<string, unknown>[]>((ok, ko) => {
+          const r = indexedDB.open("intendance");
+          r.onsuccess = () => {
+            const q = r.result.transaction(store).objectStore(store).getAll();
+            q.onsuccess = () => {
+              r.result.close();
+              ok(q.result as Record<string, unknown>[]);
+            };
+            q.onerror = () => ko(q.error);
+          };
+          r.onerror = () => ko(r.error);
+        }),
+      store,
+    );
+
+  for (const c of CAS)
+    test(`${c.nom} : le geste ouvre la ligne, la cuisson prend la boîte, « On ne l’a plus » referme`, async ({ page }) => {
+      test.setTimeout(150_000);
+      const jour = aujourdhuiISO();
+      const titre = (VRAI.plats as { id: string; titre: string }[]).find((p) => p.id === c.plat)!.titre;
+      const dou = page.getByRole("radiogroup", { name: c.ligne });
+      const ing = page.locator(".co-ing");
+      const fiche = async () => {
+        await page.goto(`/#/cuisine/cuisiner/${jour}/diner`);
+        await expect(page.locator(".co-fiche-tete .t")).toHaveText(titre, { timeout: 30_000 });
+        await expect(ing).toBeVisible();
+      };
+      const auDepot = async () => (await lire(page, "stock")).filter((l) => l["type"] === c.lot).map((l) => l["qty"]);
+
+      await page.goto("/#/cuisine/stock");
+      await attendreLApp(page);
+      await enBase(page, [
+        { store: "stock", ligne: { type: c.lot, kind: "base", qty: c.boite, unite: c.unite, band: "3-repas", espace: "congelo", location: "congelo", born: jour, origine: c.lot, maj: Date.now() } },
+        { store: "creneaux", ligne: { cle: `${jour}|diner`, jour, repas: "diner", plat: c.plat, parts: 4, maj: Date.now() } },
+      ]);
+      await page.reload();
+      await attendreLApp(page);
+
+      // AVANT LE GESTE : la fiche ne propose rien.
+      await fiche();
+      await expect(dou).toHaveCount(0);
+
+      await ouvrir(page);
+      await page.getByRole("button", { name: `On sait faire : ${c.nom}` }).click();
+      await expect(page.getByRole("status")).toHaveText(/^Rend meilleures? \d+ recettes?( :|, dont)/);
+      const onA = page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) });
+      await expect(onA).toContainText(`${c.nom} — rend meilleure`);
+
+      // APRÈS : « fait maison » d'un doigt, et les parts qu'on cuisine.
+      await fiche();
+      await dou.getByRole("radio", { name: "fait maison" }).dispatchEvent("click");
+      await expect(ing).toContainText("fait maison · du stock");
+      if (c.parts) await page.getByRole("group", { name: "parts à cuisiner" }).getByRole("textbox").fill(String(c.parts));
+      await expect(ing).toContainText(c.dit);
+
+      // RENDU : la ligne se referme, le repas posé reste entier.
+      await ouvrir(page);
+      await page.getByRole("button", { name: `On ne l’a plus : ${c.nom}` }).click();
+      await expect(onA).not.toContainText(c.nom);
+      await fiche();
+      await expect(dou).toHaveCount(0);
+      await expect(page.getByText("fait maison")).toHaveCount(0);
+      expect(await lire(page, "creneaux")).toEqual([expect.objectContaining({ plat: c.plat, parts: 4 })]);
+
+      // REPRIS : le repas se souvient de son choix, et la cuisson prend sa part.
+      await ouvrir(page);
+      await page.getByRole("button", { name: `On sait faire : ${c.nom}` }).click();
+      await expect(onA).toContainText(c.nom);
+      await fiche();
+      await expect(dou.getByRole("radio", { name: "fait maison" })).toBeChecked();
+      await expect(ing).toContainText(c.dit);
+      expect(await auDepot()).toEqual([c.boite]);
+      await passerLaMiseEnPlace(page);
+      const etape = page.locator(".co-kicker.accent");
+      for (let i = 0; i < 12; i += 1) {
+        const suiv = page.getByRole("button", { name: /C’est fait|Terminer/ });
+        await expect(suiv).toBeVisible();
+        const fini = (await suiv.innerText()).includes("Terminer");
+        const avant = await etape.innerText();
+        await suiv.dispatchEvent("click");
+        if (fini) break;
+        await expect(etape).not.toHaveText(avant, { timeout: 15_000 });
+      }
+      const ranger = page.getByRole("button", { name: /C’est rangé comme ça|C’est fait/ });
+      await expect(ranger).toBeVisible({ timeout: 15_000 });
+      await ranger.dispatchEvent("click");
+      await expect.poll(auDepot, { timeout: 15_000 }).toEqual([c.reste]);
+    });
 });

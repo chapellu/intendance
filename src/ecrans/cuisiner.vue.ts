@@ -220,6 +220,14 @@ export interface OutilEtape {
  * qu'on n'a pas serait pire que se taire, et `compile.py` marque déjà ces
  * étapes « aucune solution avec l'équipement du foyer ».
  */
+/**
+ * CE QUE LE GUIDE DIT QUAND AUCUN OUTIL DU FOYER NE PORTE L'ÉTAPE — les mots
+ * de `compile.py`. `outilDe` continue de se taire (il ne nomme pas un ustensile
+ * qu'on n'a pas) ; c'est le guide qui, voyant l'étape sans outil
+ * (`outilsQuiManquentALEtape`), le dit. Une manière, pas un nom : pas de gras.
+ */
+export const AUCUN_OUTIL: OutilEtape = { texte: "aucune solution avec l’équipement du foyer", methode: true };
+
 export function outilDe(foyer: Foyer, e: Etape): OutilEtape | null {
   const dits = e.needs
     .map((n) => foyer.outils[n])

@@ -460,8 +460,12 @@ export interface Noeud {
   cout: { min: number; max: number } | null;
   /** À quoi on reconnaît qu'on sait faire. */
   acte: string;
-  /** Déjà possédé d'après l'équipement du foyer (déduit à l'export). */
+  /** Déjà possédé d'après l'équipement du foyer (déduit à l'export), OU
+   *  déclaré par le foyer — voir `model/acquisitions.ts`. */
   acquis: boolean;
+  /** Le jour où le foyer l'a déclaré (`AAAA-MM-JJ`). Absent : le nœud vient
+   *  tel quel du catalogue, et ne se rend pas depuis l'app. */
+  declareLe?: string;
   /** Ce qu'un savoir-faire AMÉLIORE plutôt qu'il n'ouvre : l'ingrédient acheté
    *  qu'il rend inutile. Absent pour un outil et pour un savoir-faire qui ouvre. */
   remplace?: Remplacement;

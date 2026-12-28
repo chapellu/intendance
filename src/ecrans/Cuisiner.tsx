@@ -17,6 +17,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cleCreneau, cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
 import { reglerCuisine } from "../db/semaine";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
+import { outilDeclare, outilsQuiManquentALEtape } from "../model/acquisitions";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
   cleEtape,
@@ -58,6 +59,7 @@ import {
   ligneAvecRemplacant,
   maisonDeLaLigne,
   montrerMiseEnPlace,
+  AUCUN_OUTIL,
   outilDe,
   phraseAussi,
   mesureDeLaFiche,
@@ -1288,8 +1290,11 @@ function Guide({
   const { reste, total } = avancement(steps, etape);
   const chauffe = chauffeDe(e);
   // « Outil : four » sous « Chauffe : Four » dit deux fois la même chose.
-  const outilDit = outilDe(foyer, e);
-  const outil = outilDit && outilDit.texte.toLowerCase() === chauffe.nom.toLowerCase() ? null : outilDit;
+  // L'ÉTAPE QUI N'A PAS SON OUTIL LE DIT, avec les mots de `compile.py` — et un
+  // « On l'a » sur « Ce qu'on sait faire » la fait nommer l'outil déclaré.
+  const outilDit = outilDe(foyer, e) ?? (outilsQuiManquentALEtape(catalogue)(e).length ? AUCUN_OUTIL : null);
+  const outil =
+    outilDit && outilDit.texte.toLowerCase() === chauffe.nom.toLowerCase() && !outilDeclare(catalogue, e) ? null : outilDit;
   // Le minuteur demande DEUX conditions, et elles ne disent pas la même chose :
   // qu'il y ait une durée à compter, et que la compter serve à quelque chose.
   const avecMinuteur = e.minutes > 0 && minuteurUtile(e);

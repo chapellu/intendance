@@ -1,20 +1,28 @@
-// Ce que « Ce qu'on sait faire » montre — lecture seule.
+// Ce que « Ce qu'on sait faire » montre, et ce qu'un doigt y déclare.
 //
 // DEUX PARTIES, ET RIEN QUI SE COMPTE. « On a, on sait faire » nomme ; « Pas
 // encore » dit ce que chaque nœud ouvrirait. Aucun total, aucun pourcentage,
 // aucun niveau : un outil de plus n'est pas un point de plus, c'est des
 // recettes qui se rendent faisables.
 //
-// UN NŒUD QUI N'OUVRE RIEN N'EST PAS MONTRÉ. L'écran ne propose rien qui ne
-// serve pas. Améliorer sert : un savoir-faire qui remplace un ingrédient acheté
-// (le bouillon maison, le cube) ouvre aucune recette mais en rend meilleures, et
-// le dit — sans quoi il ne figurerait nulle part. Un nœud dont un prérequis manque est jugé comme si ses prérequis
-// étaient acquis — c'est ce qu'il ouvrirait « après » — et dit d'abord ce qui
-// manque (`ceQuOuvre` ne rend alors que ce « d'abord »).
+// UN GESTE D'ACQUISITION PAR LIGNE « PAS ENCORE » : « On l'a » pour un outil,
+// « On sait faire » pour un savoir-faire. Il est inactif tant qu'un prérequis
+// manque, et la raison s'écrit à côté (`raison`). Ce qui s'enregistre est la
+// déclaration (`db/acquisitions.ts`) ; tout le reste se recalcule
+// (`model/acquisitions.ts`), donc le catalogue reçu ici la porte déjà.
+//
+// UN NŒUD QUI N'OUVRE RIEN N'EST PAS MONTRÉ — SAUF S'IL VIENT D'ABORD. L'écran
+// ne propose rien qui ne serve pas. Améliorer sert : un savoir-faire qui remplace
+// un ingrédient acheté (le bouillon maison, le cube) n'ouvre aucune recette mais en
+// rend meilleures, et le dit. Un nœud dont un prérequis manque est jugé
+// comme si ses prérequis étaient acquis — c'est ce qu'il ouvrirait « après » —
+// et dit d'abord ce qui manque (`ceQuOuvre` ne rend alors que ce « d'abord »).
+// Les bocaux n'ouvrent rien à eux seuls, mais sans eux la lacto-fermentation
+// ne se déclare jamais : un prérequis d'une ligne montrée l'est aussi.
 
 import { jourISO } from "../db";
 import type { Jeu } from "../model/jeu";
-import { ceQuOuvre, recettesAmeliorees } from "../model/noeuds";
+import { ceQuOuvre, recettesAmeliorees, type Ouverture } from "../model/noeuds";
 import type { Catalogue, GenreNoeud, Noeud } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { creneauDeLecture } from "./repertoire.vue";
@@ -36,13 +44,34 @@ export interface LignePasEncore {
   dAbord: string | null;
   /** « à quoi on reconnaît qu'on sait faire » : pour un savoir-faire seulement. */
   acte: string | null;
+  /** Le geste d'acquisition : « On l’a » ou « On sait faire ». */
+  geste: string;
+  /** Pourquoi le geste est inactif (« D’abord : Bocaux… »), ou `null`. */
+  raison: string | null;
+  /** Ce que l'écran dit juste après le geste, en une ligne. */
+  apresGeste: string;
+}
+
+export interface LigneAcquise {
+  id: string;
+  titre: string;
+  /** « rend meilleures 7 recettes » : ce qu'un savoir-faire acquis améliore. */
+  mieux?: string;
+  /** Déclarée depuis l'app : « On ne l'a plus » la rend. Ce qui vient du
+   *  catalogue ne se rend pas d'ici. */
+  rendable: boolean;
+  /** Ce que rendre emporte : elle, et ce qui a été déclaré par-dessus. */
+  emporte: string[];
 }
 
 export interface VueSavoirFaire {
   /** Les outils d'abord — ceux du foyer, nœud ou pas —, puis les savoir-faire. */
-  acquis: string[];
+  acquis: LigneAcquise[];
   pasEncore: LignePasEncore[];
 }
+
+export const gesteDAcquisition = (g: GenreNoeud): string => (g === "outil" ? "On l’a" : "On sait faire");
+export const GESTE_RENDRE = "On ne l’a plus";
 
 export const genreEnClair = (g: GenreNoeud): string => (g === "outil" ? "un outil" : "un savoir-faire");
 
@@ -82,37 +111,96 @@ export function phraseCout(cout: Noeud["cout"]): string | null {
   return min === max ? `environ ${min} €` : `environ ${min}–${max} €`;
 }
 
+/** « 4 recettes de plus, dont A, B ». Deux titres au plus : une ligne. */
+export function phraseOuverte(
+  recettes: readonly { titre: string }[],
+  conservations: readonly string[],
+  permet: readonly string[],
+  ameliore: readonly { titre: string }[] = [],
+): string {
+  const morceaux: string[] = [];
+  const n = recettes.length;
+  const deux = (rs: readonly { titre: string }[]): string => rs.slice(0, 2).map((r) => r.titre).join(", ");
+  const titres = deux(recettes);
+  if (n) morceaux.push(n > 2 ? `${n} recettes de plus, dont ${titres}` : `${pluriel(n, "recette")} de plus : ${titres}`);
+  if (conservations.length) morceaux.push(`se garde aussi ${conservations.join(", ")}`);
+  // LE BOUILLON N'OUVRE RIEN, IL AMÉLIORE : sans cette ligne, le geste répondait
+  // « rien de plus ne s'ouvre » devant neuf recettes rendues meilleures.
+  if (ameliore.length) morceaux.push(`${phraseAmeliore(ameliore.length)}${ameliore.length > 2 ? ", dont" : " :"} ${deux(ameliore)}`);
+  if (permet.length) morceaux.push(`se déclare maintenant : ${permet.join(", ")}`);
+  return morceaux.length ? majuscule(morceaux.join(" ; ")) : "Rien de plus ne s’ouvre pour l’instant.";
+}
+
 export function vueSavoirFaire(catalogue: Catalogue): VueSavoirFaire {
   const acquis = new Set(catalogue.noeuds.filter((n) => n.acquis).map((n) => n.id));
-  const pasEncore: LignePasEncore[] = [];
-  for (const n of catalogue.noeuds) {
-    if (acquis.has(n.id)) continue;
-    const ici = ceQuOuvre(n, catalogue, acquis);
-    const apres = ici.dAbord.length
-      ? ceQuOuvre(n, catalogue, new Set([...acquis, ...ici.dAbord.map((p) => p.id)]))
-      : ici;
-    if (!apres.recettes.length && !apres.conservations.length && !apres.ameliore.length) continue;
-    const conservations = apres.conservations.map((c) => c.label);
-    pasEncore.push({
+  const ouvrants: LignePasEncore[] = [];
+  const prealables: Noeud[] = [];
+  const vus = new Set<string>();
+  const ici = new Map(catalogue.noeuds.filter((n) => !acquis.has(n.id)).map((n) => [n.id, ceQuOuvre(n, catalogue, acquis)]));
+
+  const ligne = (n: Noeud, ouvre: string, { recettes, ameliore }: Pick<Ouverture, "recettes" | "ameliore">, conservations: string[]): LignePasEncore => {
+    const o = ici.get(n.id)!;
+    // CE QUE LE GESTE OUVRE, LUI : maintenant, pas « après ». Et les nœuds dont
+    // il était le seul prérequis manquant, qui deviennent déclarables.
+    const permet = catalogue.noeuds
+      .filter((x) => ici.get(x.id)?.dAbord.length === 1 && ici.get(x.id)!.dAbord[0]!.id === n.id)
+      .map((x) => x.titre);
+    return {
       id: n.id,
       titre: n.titre,
       genre: genreEnClair(n.genre),
-      ouvre: phraseOuvre(apres.recettes.length, conservations, apres.ameliore.length),
+      ouvre,
       cout: phraseCout(n.cout),
-      recettes: apres.recettes,
-      ameliore: apres.ameliore,
+      recettes,
+      ameliore,
       conservations,
-      dAbord: ici.dit,
+      dAbord: o.dit,
       acte: n.genre === "savoir-faire" ? n.acte : null,
-    });
+      geste: gesteDAcquisition(n.genre),
+      raison: o.dit ? `${majuscule(o.dit)}.` : null,
+      apresGeste: phraseOuverte(o.recettes, o.conservations.map((c) => c.label), permet, o.ameliore),
+    };
+  };
+
+  for (const n of catalogue.noeuds) {
+    const o = ici.get(n.id);
+    if (!o) continue;
+    const apres = o.dAbord.length ? ceQuOuvre(n, catalogue, new Set([...acquis, ...o.dAbord.map((p) => p.id)])) : o;
+    if (!apres.recettes.length && !apres.conservations.length && !apres.ameliore.length) continue;
+    const conservations = apres.conservations.map((c) => c.label);
+    ouvrants.push(ligne(n, phraseOuvre(apres.recettes.length, conservations, apres.ameliore.length), apres, conservations));
+    vus.add(n.id);
+    for (const p of o.dAbord) if (!prealables.includes(p)) prealables.push(p);
   }
   // Le plus utile d'abord ; à poids égal, l'ordre du catalogue (le tri est stable).
   const poids = (l: LignePasEncore) => poidsDuPas(l.recettes.length, l.conservations.length, l.ameliore.length);
-  pasEncore.sort((a, b) => poids(b) - poids(a));
-  return { acquis: ceQuOnA(catalogue, acquis), pasEncore };
+  ouvrants.sort((a, b) => poids(b) - poids(a));
+  // LES PRÉALABLES, APRÈS CE QUI OUVRE : on lit d'abord ce qu'on gagnerait.
+  const suite = catalogue.noeuds
+    .filter((n) => !vus.has(n.id) && prealables.includes(n))
+    .map((n) => {
+      const pour = ouvrants.filter((l) => ici.get(l.id)!.dAbord.some((p) => p.id === n.id)).map((l) => l.titre);
+      return ligne(n, `sert d’abord à : ${pour.join(", ")}`, { recettes: [], ameliore: [] }, []);
+    });
+  return { acquis: ceQuOnA(catalogue, acquis), pasEncore: [...ouvrants, ...suite] };
 }
 
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Les nœuds déclarés qui tiennent sur `id`, lui compris : ce que « On ne l'a
+ *  plus » doit emporter pour ne pas laisser un savoir-faire sans son outil. */
+function emportes(catalogue: Catalogue, id: string): string[] {
+  const par = new Map(catalogue.noeuds.map((n) => [n.id, n]));
+  const tient = (n: Noeud, vu = new Set<string>()): boolean =>
+    n.prerequis.some((p) => {
+      if (p === id) return true;
+      if (vu.has(p)) return false;
+      vu.add(p);
+      const pre = par.get(p);
+      return !!pre && tient(pre, vu);
+    });
+  return [id, ...catalogue.noeuds.filter((n) => n.declareLe && n.id !== id && tient(n)).map((n) => n.id)];
+}
 
 /**
  * « On a, on sait faire » : ce que le foyer possède, puis ce qu'il sait faire.
@@ -123,14 +211,16 @@ const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
  * (le gaufrier) est dit une fois, sous le titre du nœud, et seulement si le
  * nœud est acquis : c'est le nœud qui fait foi.
  */
-function ceQuOnA(catalogue: Catalogue, acquis: ReadonlySet<string>): string[] {
+function ceQuOnA(catalogue: Catalogue, acquis: ReadonlySet<string>): LigneAcquise[] {
   const noeuds = new Map(catalogue.noeuds.map((n) => [n.id, n]));
   const dits = new Set<string>();
-  const titres: string[] = [];
-  const dire = (id: string, titre: string) => {
+  const lignes: LigneAcquise[] = [];
+  const dire = (id: string, titre: string, mieux?: string) => {
     if (dits.has(id)) return;
     dits.add(id);
-    titres.push(titre);
+    const n = noeuds.get(id);
+    const rendable = !!n?.declareLe;
+    lignes.push({ id, titre, ...(mieux ? { mieux } : {}), rendable, emporte: rendable ? emportes(catalogue, id) : [] });
   };
   for (const o of Object.values(catalogue.foyer?.outils ?? {})) {
     if (!o.id || !o.label) continue;
@@ -144,9 +234,9 @@ function ceQuOnA(catalogue: Catalogue, acquis: ReadonlySet<string>): string[] {
     if (n.genre !== "savoir-faire" || !acquis.has(n.id)) continue;
     // Un savoir-faire acquis dit aussi ce qu'il améliore, pas seulement ce qu'il ouvre.
     const mieux = recettesAmeliorees(n, catalogue).length;
-    dire(n.id, mieux ? `${n.titre} — ${phraseAmeliore(mieux)}` : n.titre);
+    dire(n.id, n.titre, mieux ? phraseAmeliore(mieux) : undefined);
   }
-  return titres;
+  return lignes;
 }
 
 /**

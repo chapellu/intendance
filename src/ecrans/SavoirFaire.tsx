@@ -1,21 +1,36 @@
-// Écran « Ce qu'on sait faire » — lecture seule. Ce que le foyer possède, et ce
-// que chaque nœud encore fermé ouvrirait. Voir `savoirFaire.vue.ts`.
+// Écran « Ce qu'on sait faire ». Ce que le foyer possède, et ce que chaque nœud
+// encore fermé ouvrirait. Voir `savoirFaire.vue.ts`.
 //
-// RIEN NE S'ENREGISTRE ICI, ET RIEN NE S'ACHÈTE : aucun lien vers une boutique,
-// aucun ajout à la liste de courses.
+// UNE SEULE CHOSE S'ENREGISTRE ICI : « On l'a », « On sait faire », « On ne
+// l'a plus » (`db/acquisitions.ts`). Le catalogue relu par `useCatalogue` porte
+// aussitôt la déclaration, donc la ligne change de section sans rechargement.
+// RIEN NE S'ACHÈTE : aucun lien vers une boutique, aucun ajout à la liste de
+// courses — et pas de félicitations : une ligne dit ce qui vient de s'ouvrir.
 
+import { useState } from "react";
+import { declarer, remettre, rendre } from "../db/acquisitions";
 import { useCatalogue, useSemaine } from "../db/hooks";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
-import { Depliant, LienBouton, Note, Pile, Section, Titre, Vide } from "../ui/kit";
-import { creneauDeLaFiche, vueSavoirFaire, type LignePasEncore } from "./savoirFaire.vue";
+import { Annulable, Bouton, Depliant, LienBouton, Note, Pile, Rangee, Section, Titre, Vide, type Fait } from "../ui/kit";
+import { creneauDeLaFiche, GESTE_RENDRE, vueSavoirFaire, type LigneAcquise, type LignePasEncore } from "./savoirFaire.vue";
 import type { Jeu } from "../model/jeu";
 
 export function SavoirFaire() {
   const { catalogue } = useCatalogue();
   const { jeu } = useSemaine(catalogue);
+  const [fait, setFait] = useState<Fait | null>(null);
   if (!catalogue || !jeu) return null;
   const vue = vueSavoirFaire(catalogue);
+
+  const acquerir = async (l: LignePasEncore) => {
+    await declarer(l.id);
+    setFait({ texte: l.apresGeste, annuler: () => rendre([l.id]) });
+  };
+  const ne = async (l: LigneAcquise) => {
+    const rendues = await rendre(l.emporte);
+    setFait({ texte: `${l.titre} : plus compté.`, annuler: () => remettre(rendues) });
+  };
   return (
     <Corps plat>
       <Pile>
@@ -23,8 +38,19 @@ export function SavoirFaire() {
         <Section titre="On a, on sait faire">
           {vue.acquis.length ? (
             <ul className="k-pile" data-espace="s">
-              {vue.acquis.map((t) => (
-                <li key={t}>{t}</li>
+              {vue.acquis.map((a) => (
+                <li key={a.id}>
+                  {a.rendable ? (
+                    <Rangee>
+                      <span>{ditAcquis(a)}</span>
+                      <Bouton variante="discret" nom={`${GESTE_RENDRE} : ${a.titre}`} onClick={() => void ne(a)}>
+                        {GESTE_RENDRE}
+                      </Bouton>
+                    </Rangee>
+                  ) : (
+                    ditAcquis(a)
+                  )}
+                </li>
               ))}
             </ul>
           ) : (
@@ -33,18 +59,37 @@ export function SavoirFaire() {
         </Section>
         <Section titre="Pas encore">
           {vue.pasEncore.length ? (
-            vue.pasEncore.map((l) => <Ligne key={l.id} l={l} jeu={jeu} />)
+            vue.pasEncore.map((l) => <Ligne key={l.id} l={l} jeu={jeu} acquerir={() => void acquerir(l)} />)
           ) : (
             <Vide>Rien de plus à ouvrir pour le moment.</Vide>
           )}
         </Section>
       </Pile>
+      <Annulable fait={fait} onFini={() => setFait(null)} />
     </Corps>
   );
 }
 
-function Ligne({ l, jeu }: { l: LignePasEncore; jeu: Jeu }) {
+/** « Bouillon maison — rend meilleures 9 recettes ». */
+const ditAcquis = (a: LigneAcquise): string => (a.mieux ? `${a.titre} — ${a.mieux}` : a.titre);
+
+/** Une ligne « Pas encore » : le dépliant d'avant, et sous lui le geste. */
+function Ligne({ l, jeu, acquerir }: { l: LignePasEncore; jeu: Jeu; acquerir: () => void }) {
   const detail = [l.genre, l.ouvre, l.cout].filter(Boolean).join(" · ");
+  return (
+    <Pile espace="s">
+      <CeQuIlOuvre l={l} jeu={jeu} detail={detail} />
+      <Rangee>
+        <Bouton inactif={!!l.raison} nom={`${l.geste} : ${l.titre}`} onClick={acquerir}>
+          {l.geste}
+        </Bouton>
+        {l.raison ? <Note>{l.raison}</Note> : null}
+      </Rangee>
+    </Pile>
+  );
+}
+
+function CeQuIlOuvre({ l, jeu, detail }: { l: LignePasEncore; jeu: Jeu; detail: string }) {
   // Une recette, un lien vers sa fiche. Une fenêtre sans aucun créneau n'a pas de
   // fiche à ouvrir : la recette ne s'y affiche pas plutôt que de s'y lire sans lien.
   const liens = (rs: { id: string; titre: string }[]) =>
@@ -59,7 +104,6 @@ function Ligne({ l, jeu }: { l: LignePasEncore; jeu: Jeu }) {
   return (
     <Depliant titre={l.titre} detail={detail}>
       <Pile espace="s">
-        {l.dAbord ? <Note>{l.dAbord}</Note> : null}
         {l.acte ? <Note>On sait le faire quand on sait : {l.acte}.</Note> : null}
         {l.recettes.length ? (
           <Section titre="Recettes ouvertes">{liens(l.recettes)}</Section>
