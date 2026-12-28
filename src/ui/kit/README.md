@@ -13,7 +13,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Bouton` | Un geste. `primaire` pour LE geste de l'écran, `secondaire` pour une autre voie, `discret` pour le reste. |
 | `LienBouton` | Aller ailleurs, avec l'allure d'un bouton. |
 | `Feuille` | Une saisie ou un choix qui monte du bas, puis se referme. |
-| `Depliant` | Ce qu'on ne montre pas d'abord, et qui s'ouvre sur place. `discret` en bas d'écran. |
+| `Depliant` | Ce qu'on ne montre pas d'abord, et qui s'ouvre sur place. `discret` en bas d'écran. `geste` : ce qu'on fait de cette ligne, dans son cadre (une carte). Sans rien dedans, ni flèche ni toucher. |
 | `Annulable` | « C'est fait — Annuler », après un geste qui coûterait à refaire. Un par écran. |
 | `BarreDAction` | Le geste de l'écran, collé sous le pouce d'une liste qui défile. |
 | `Pied` | Le geste d'un écran plein, sous ce qui défile (la fiche, le guide). |
@@ -32,7 +32,7 @@ d'« Organic » (`src/styles/organic.css`). Base UI ne s'importe nulle part aill
 | `Jauge` | Un remplissage en pourcentage avec un repère, ou prolongé d'un second remplissage plus pâle (`puis` : ce qui est fait, puis ce qui est à faire), décoratif. |
 | `Titre` | Le titre de l'écran. Un seul de niveau 1. |
 | `Section` | Un bloc nommé, avec au plus un geste au bout du titre. |
-| `Note` | Une phrase d'accompagnement. |
+| `Note` | Une phrase d'accompagnement. `annonce` quand elle répond à un geste : elle se dit, et se montre si elle tombait sous le bord. |
 | `Vide` | Rien à montrer : ce qu'il y aurait ici, et comment l'y mettre. |
 | `Pile` | L'espace entre des blocs superposés : `s`, `m`, `l`. |
 | `Partage` | Deux gestes de même poids, à parts égales. |

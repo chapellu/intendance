@@ -9,7 +9,19 @@ import type { Catalogue, Noeud } from "../model/types";
 import type { CleCreneau } from "../nav/routes";
 import { creneauDeLecture } from "./repertoire.vue";
 import { avecDeclarations } from "../model/acquisitions";
-import { creneauDeLaFiche, genreEnClair, phraseAmeliore, phraseCout, phraseOuverte, phraseOuvre, poidsDuPas, vueSavoirFaire } from "./savoirFaire.vue";
+import {
+  creneauDeLaFiche,
+  enPlace,
+  genreEnClair,
+  phraseAmeliore,
+  phraseCout,
+  phraseNote,
+  phraseOuverte,
+  phraseOuvre,
+  phraseRetrait,
+  poidsDuPas,
+  vueSavoirFaire,
+} from "./savoirFaire.vue";
 
 const noeud = (o: Partial<Noeud> & { id: string }): Noeud => ({
   titre: o.id,
@@ -43,20 +55,25 @@ describe("les phrases", () => {
     expect(genreEnClair("savoir-faire")).toBe("un savoir-faire");
   });
   test("la fourchette et ce que ça ouvre", () => {
-    expect(phraseCout({ min: 20, max: 30 })).toBe("environ 20–30 €");
-    expect(phraseCout({ min: 15, max: 15 })).toBe("environ 15 €");
+    expect(phraseCout({ min: 20, max: 30 })).toBe("environ 20–\u206030\u00a0€");
+    expect(phraseCout({ min: 15, max: 15 })).toBe("environ 15\u00a0€");
     expect(phraseCout(null)).toBeNull();
     expect(phraseOuvre(1, [])).toBe("ouvre 1 recette");
-    expect(phraseOuvre(4, ["sous vide"])).toBe("ouvre 4 recettes, garde sous vide");
-    expect(phraseOuvre(0, ["sous vide"])).toBe("garde sous vide");
+    expect(phraseOuvre(4, ["sous vide"])).toBe("ouvre 4 recettes, pour conserver sous vide");
+    expect(phraseOuvre(0, ["sous vide", "séché"])).toBe("pour conserver sous vide ou séché");
   });
   test("ce qui vient de s'ouvrir, en une ligne", () => {
     const r = (t: string) => ({ titre: t });
-    expect(phraseOuverte([r("A"), r("B"), r("C"), r("D")], [], [])).toBe("4 recettes de plus, dont A, B");
-    expect(phraseOuverte([r("A")], [], [])).toBe("1 recette de plus : A");
-    expect(phraseOuverte([], ["en lacto-fermentation"], [])).toBe("Se garde aussi en lacto-fermentation");
-    expect(phraseOuverte([], [], ["Stériliser"])).toBe("Se déclare maintenant : Stériliser");
-    expect(phraseOuverte([], [], [])).toBe("Rien de plus ne s’ouvre pour l’instant.");
+    expect(phraseOuverte([r("A"), r("B"), r("C"), r("D")], [])).toBe("4 recettes de plus, dont A, B");
+    expect(phraseOuverte([r("A")], [])).toBe("1 recette de plus : A");
+    expect(phraseOuverte([], ["Stériliser"])).toBe("Se déclare maintenant : Stériliser");
+    expect(phraseOuverte([], [])).toBe("");
+  });
+  test("la réponse nomme d'abord ce qu'on vient de toucher", () => {
+    expect(phraseNote("Bocaux", "Se déclare maintenant : Stériliser")).toBe("Bocaux : noté. Se déclare maintenant : Stériliser.");
+    expect(phraseNote("Déshydrateur", "")).toBe("Déshydrateur : noté.");
+    expect(phraseRetrait("Déshydrateur", [])).toBe("Déshydrateur : retiré.");
+    expect(phraseRetrait("Bocaux", ["A", "B"])).toBe("Bocaux : retiré. Retiré aussi, car cela en dépend : A, B.");
   });
 });
 
@@ -85,12 +102,12 @@ describe("la vue", () => {
       ["On l’a", null],
       ["On sait faire", "D'abord : Bocaux."],
     ]);
-    expect(vue.pasEncore[0]!.apresGeste).toBe("1 recette de plus : Plat p1 ; se déclare maintenant : Stériliser");
+    expect(vue.pasEncore[0]!.apresGeste).toBe("Bocaux : noté. 1 recette de plus : Plat p1 ; se déclare maintenant : Stériliser.");
   });
 
   test("un outil dit son titre, son genre, ce qu'il ouvre et son coût", () => {
     const b = vue.pasEncore[0]!;
-    expect(b).toMatchObject({ genre: "un outil", ouvre: "ouvre 1 recette", cout: "environ 10–40 €", dAbord: null, acte: null });
+    expect(b).toMatchObject({ genre: "un outil", ouvre: "ouvre 1 recette", cout: "environ 10–\u206040\u00a0€", dAbord: null, acte: null });
     expect(b.recettes).toEqual([{ id: "p1", titre: "Plat p1" }]);
   });
 
@@ -145,22 +162,102 @@ describe("un outil qui n'ouvre rien seul, mais vient d'abord", () => {
     [plat("p", ["lacto"])],
   );
 
-  test("il se montre après ce qui ouvre, et se déclare", () => {
+  test("il se montre avant ce qui l'attend, et se déclare", () => {
     const vue = vueSavoirFaire(cat);
     expect(vue.pasEncore.map((l) => [l.titre, l.ouvre, l.raison])).toEqual([
+      ["Bocaux", "sert à : Lacto-fermenter", null],
       ["Lacto-fermenter", "ouvre 1 recette", "D'abord : Bocaux."],
-      ["Bocaux", "sert d’abord à : Lacto-fermenter", null],
     ]);
-    expect(vue.pasEncore[1]!.apresGeste).toBe("Se déclare maintenant : Lacto-fermenter");
+    expect(vue.pasEncore[0]!.apresGeste).toBe("Bocaux : noté. Se déclare maintenant : Lacto-fermenter.");
   });
 
-  test("déclaré, il passe dans « On a » et se rend ; rendre emporte ce qui tient dessus", () => {
+  test("déclaré, il passe dans « On a » et se rend ; rendre emporte ce qui tient dessus, et le dit", () => {
     const apres = vueSavoirFaire(avecDeclarations(cat, [{ noeud: "bocaux", le: "2026-12-28" }, { noeud: "lacto", le: "2026-12-28" }]));
     expect(apres.pasEncore).toEqual([]);
     expect(apres.acquis).toEqual([
-      { id: "bocaux", titre: "Bocaux", rendable: true, emporte: ["bocaux", "lacto"] },
-      { id: "lacto", titre: "Lacto-fermenter", rendable: true, emporte: ["lacto"] },
+      {
+        id: "bocaux",
+        titre: "Bocaux",
+        rendable: true,
+        emporte: ["bocaux", "lacto"],
+        geste: "On ne l’a plus",
+        apresGeste: "Bocaux : retiré. Retiré aussi, car cela en dépend : Lacto-fermenter.",
+      },
+      {
+        id: "lacto",
+        titre: "Lacto-fermenter",
+        rendable: true,
+        emporte: ["lacto"],
+        geste: "On ne le fait plus",
+        apresGeste: "Lacto-fermenter : retiré.",
+      },
     ]);
+  });
+});
+
+describe("l'ordre de « Pas encore »", () => {
+  const sf = (id: string, prerequis: string[], o: Partial<Noeud> = {}) => noeud({ id, titre: id, genre: "savoir-faire", prerequis, ...o });
+  const ordre = (noeuds: Noeud[], plats: ReturnType<typeof plat>[]) => vueSavoirFaire(catalogue(noeuds, plats)).pasEncore.map((l) => l.id);
+
+  test("ce qui sert aux repas, puis ce qui se déclare, et ce qui attend sous son dernier préalable", () => {
+    expect(
+      ordre(
+        [
+          noeud({ id: "bocaux", capacites: [] }),
+          noeud({ id: "cocotte", capacites: [] }),
+          sf("les-deux", ["cocotte", "bocaux"]),
+          sf("un-seul", ["bocaux"]),
+          noeud({ id: "gaufrier" }),
+        ],
+        // « les-deux » ouvre le plus : grisé, il ne passe pas devant pour autant.
+        [plat("p1", ["les-deux"]), plat("p2", ["les-deux"]), plat("p3", ["les-deux"]), plat("p4", ["un-seul"]), plat("p5", ["gaufrier"])],
+      ),
+    ).toEqual(["gaufrier", "bocaux", "un-seul", "cocotte", "les-deux"]);
+  });
+
+  test("un préalable qui attend lui-même passe avant ce qu'il ouvre", () => {
+    expect(
+      ordre([sf("c", ["b"]), sf("b", ["a"], { capacites: [] }), noeud({ id: "a", capacites: [] })], [plat("p", ["c"])]),
+    ).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("rien ne bouge sous le doigt", () => {
+  const cat = catalogue(
+    [
+      noeud({ id: "bocaux", titre: "Bocaux", capacites: [] }),
+      noeud({ id: "lacto", titre: "Lacto-fermenter", genre: "savoir-faire", prerequis: ["bocaux"] }),
+      noeud({ id: "gaufrier", titre: "Gaufrier" }),
+    ],
+    [plat("p", ["lacto"]), plat("q", ["gaufrier"])],
+  );
+  const le = "2026-12-28";
+  const vue = (...ids: string[]) => vueSavoirFaire(avecDeclarations(cat, ids.map((noeud) => ({ noeud, le }))));
+
+  test("une ligne déclarée garde sa place, et celle qui l'attendait s'ouvre à la sienne", () => {
+    const { acquis, pasEncore } = enPlace(vue(), vue("bocaux"));
+    expect(acquis).toEqual([]);
+    expect(pasEncore.map((l) => [l.ligne.id, l.notee?.emporte ?? null, l.ligne.raison])).toEqual([
+      ["gaufrier", null, null],
+      ["bocaux", ["bocaux"], null],
+      ["lacto", null, null],
+    ]);
+  });
+
+  test("une ligne rendue aussi, avec ce qu'elle emporte ; ce qui en dépend ne se reprend pas sans elle", () => {
+    const { acquis, pasEncore } = enPlace(vue("bocaux", "lacto"), vue());
+    expect(acquis.map((l) => [l.ligne.id, l.rendue, l.raison])).toEqual([
+      ["bocaux", true, null],
+      ["lacto", true, "D'abord : Bocaux."],
+    ]);
+    expect(acquis[0]!.ligne.apresGeste).toBe("Bocaux : retiré. Retiré aussi, car cela en dépend : Lacto-fermenter.");
+    expect(pasEncore.map((l) => l.ligne.id)).toEqual(["gaufrier"]);
+  });
+
+  test("en revenant, tout est rangé", () => {
+    const v = vue("bocaux");
+    expect(enPlace(v, v).acquis.map((l) => [l.ligne.id, l.rendue])).toEqual([["bocaux", false]]);
+    expect(enPlace(v, v).pasEncore.map((l) => [l.ligne.id, l.ligne.raison])).toEqual([["lacto", null], ["gaufrier", null]]);
   });
 });
 
@@ -172,6 +269,28 @@ describe("le foyer réel", () => {
     for (const n of vrai.noeuds)
       if (!n.acquis && montres.has(n.id)) for (const p of n.prerequis) expect(montres.has(p) || vrai.noeuds.find((x) => x.id === p)!.acquis).toBe(true);
     expect(montres.has("bocaux-a-joint")).toBe(true);
+  });
+
+  test("les premières lignes servent aux repas, et tout ce qui attend suit son préalable", () => {
+    const { pasEncore } = vueSavoirFaire(vrai);
+    const rang = pasEncore.map((l) => (l.raison ? "attend" : l.recettes.length || l.ameliore.length ? "sert" : "se déclare"));
+    const sert = vrai.noeuds.filter((n) => !n.acquis && n.remplace).map((n) => n.id);
+    expect(sert.length).toBeGreaterThan(0);
+    expect(pasEncore.slice(0, sert.length).map((l) => l.id).sort()).toEqual(sert.sort());
+    expect(rang.lastIndexOf("sert")).toBeLessThan(rang.indexOf("se déclare"));
+    const place = new Map(pasEncore.map((l, i) => [l.id, i]));
+    for (const n of vrai.noeuds)
+      for (const p of n.prerequis) if (place.has(n.id) && place.has(p)) expect(place.get(p)!).toBeLessThan(place.get(n.id)!);
+  });
+
+  test("aucune phrase n'annonce ce que l'app ne fait pas : une conservation dit à quoi elle sert, et « noté »", () => {
+    const cons = vueSavoirFaire(vrai).pasEncore.filter((l) => /conserver/.test(l.ouvre));
+    expect(cons.length).toBeGreaterThan(0);
+    for (const l of cons) {
+      expect(l.ouvre).toMatch(/^pour conserver /);
+      const prets = avecDeclarations(vrai, vrai.noeuds.find((n) => n.id === l.id)!.prerequis.map((noeud) => ({ noeud, le: "2026-12-28" })));
+      expect(vueSavoirFaire(prets).pasEncore.find((x) => x.id === l.id)!.apresGeste).toBe(`${l.titre} : noté.`);
+    }
   });
 });
 
@@ -256,9 +375,19 @@ describe("ce qu'un savoir-faire améliore", () => {
   test("« On sait faire » dit les recettes rendues meilleures, et déclaré, il se rend", () => {
     const [l] = vueSavoirFaire(cat([sf], plats)).pasEncore;
     expect(l).toMatchObject({ geste: "On sait faire", raison: null });
-    expect(l!.apresGeste).toBe("Rend meilleures 7 recettes, dont Plat pa, Plat pb");
-    expect(phraseOuverte([], [], [], [{ titre: "A" }])).toBe("Rend meilleure 1 recette : A");
+    expect(l!.apresGeste).toBe("Bouillon : noté. Rend meilleures 7 recettes, dont Plat pa, Plat pb.");
+    expect(phraseOuverte([], [], [{ titre: "A" }])).toBe("Rend meilleure 1 recette : A");
     const vue = vueSavoirFaire({ ...cat([sf], plats), noeuds: [{ ...sf, acquis: true, declareLe: "2026-12-28" }] });
-    expect(vue.acquis).toEqual([{ id: "sf", titre: "Bouillon", mieux: "rend meilleures 7 recettes", rendable: true, emporte: ["sf"] }]);
+    expect(vue.acquis).toEqual([
+      {
+        id: "sf",
+        titre: "Bouillon",
+        mieux: "rend meilleures 7 recettes",
+        rendable: true,
+        emporte: ["sf"],
+        geste: "On ne le fait plus",
+        apresGeste: "Bouillon : retiré.",
+      },
+    ]);
   });
 });

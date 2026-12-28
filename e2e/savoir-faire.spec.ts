@@ -16,6 +16,50 @@ async function ouvrir(page: Page) {
   });
 }
 
+/** Ses deux sections, et la carte d'une ligne. */
+const sections = (page: Page) => ({
+  onA: page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) }),
+  pasEncore: page.locator("section", { has: page.getByRole("heading", { name: "Pas encore" }) }),
+});
+const carte = (page: Page, titre: string) =>
+  page.locator(".k-depliant", { has: page.getByRole("button", { name: new RegExp(`^On .* : ${titre}$`) }) });
+
+const enBase = (page: Page, ecrire: { store: string; ligne: object }[]) =>
+  page.evaluate(
+    (ecrire) =>
+      new Promise<void>((ok, ko) => {
+        const r = indexedDB.open("intendance");
+        r.onsuccess = () => {
+          const t = r.result.transaction(ecrire.map((e) => e.store), "readwrite");
+          for (const e of ecrire) t.objectStore(e.store).put(e.ligne);
+          t.oncomplete = () => {
+            r.result.close();
+            ok();
+          };
+          t.onerror = () => ko(t.error);
+        };
+        r.onerror = () => ko(r.error);
+      }),
+    ecrire,
+  );
+const lire = (page: Page, store: string) =>
+  page.evaluate(
+    (store) =>
+      new Promise<Record<string, unknown>[]>((ok, ko) => {
+        const r = indexedDB.open("intendance");
+        r.onsuccess = () => {
+          const q = r.result.transaction(store).objectStore(store).getAll();
+          q.onsuccess = () => {
+            r.result.close();
+            ok(q.result as Record<string, unknown>[]);
+          };
+          q.onerror = () => ko(q.error);
+        };
+        r.onerror = () => ko(r.error);
+      }),
+    store,
+  );
+
 async function rienQuiSeCompte(page: Page) {
   await expect(page.getByRole("link", { name: /acheter|boutique/i })).toHaveCount(0);
   await expect(page.locator("progress, [role=progressbar]")).toHaveCount(0);
@@ -32,8 +76,8 @@ test("le répertoire mène à ce qu'on sait faire : ce qu'on a, puis ce qui manq
 
   const ligne = page.locator(".k-depliant").first();
   await expect(ligne).toContainText(/un outil|un savoir-faire/);
-  await expect(ligne).toContainText(/ouvre|garde|rend meilleure/);
-  await ligne.getByRole("button").click();
+  await expect(ligne).toContainText(/ouvre|pour conserver|rend meilleure/);
+  await ligne.getByRole("button").first().click();
   await expect(ligne.locator(".k-depliant-corps")).toBeVisible();
   await rienQuiSeCompte(page);
 });
@@ -45,12 +89,135 @@ test("un outil qui n'ouvre rien seul se déclare, et ouvre le savoir-faire qui l
   await expect(page.getByText("D'abord : Bocaux à joint caoutchouc.")).toBeVisible();
 
   await page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Se déclare maintenant : Lacto-fermenter un légume/);
-  await expect(page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) })).toContainText(
-    "Bocaux à joint caoutchouc",
+  // Ce qu'on vient de toucher d'abord, puis ce que cela ouvre.
+  await expect(page.getByRole("status")).toHaveText(
+    "Bocaux à joint caoutchouc : noté. Se déclare maintenant : Lacto-fermenter un légume.",
   );
   await expect(sf).toBeEnabled();
   await rienQuiSeCompte(page);
+  // Un savoir-faire de conservation ne change rien ailleurs : il est noté, c'est tout.
+  await sf.click();
+  await expect(carte(page, "Lacto-fermenter un légume").getByRole("status")).toHaveText("Lacto-fermenter un légume : noté.");
+
+  // En revenant, les deux sont rangés dans « On a ».
+  await ouvrir(page);
+  const { onA, pasEncore } = sections(page);
+  await expect(onA).toContainText("Bocaux à joint caoutchouc");
+  await expect(onA).toContainText("Lacto-fermenter un légume");
+  await expect(pasEncore.getByRole("button", { name: /: (Bocaux|Lacto)/ })).toHaveCount(0);
+
+  // RENDRE L'OUTIL NOMME CE QU'IL EMPORTE, et « Annuler » rend les deux.
+  await expect(page.getByRole("button", { name: "On ne le fait plus : Lacto-fermenter un légume" })).toBeEnabled();
+  await page.getByRole("button", { name: "On ne l’a plus : Bocaux à joint caoutchouc" }).click();
+  await expect(carte(page, "Bocaux à joint caoutchouc").getByRole("status")).toHaveText(
+    "Bocaux à joint caoutchouc : retiré. Retiré aussi, car cela en dépend : Lacto-fermenter un légume.",
+  );
+  await expect.poll(() => declares(page)).toEqual([]);
+  await page.getByRole("button", { name: "Annuler : Bocaux à joint caoutchouc" }).click();
+  await expect.poll(() => declares(page)).toEqual(["bocaux-a-joint", "lacto-fermentation"]);
+});
+
+/** Ce que la base tient pour déclaré. */
+const declares = async (page: Page) => (await lire(page, "acquisitions")).map((a) => a["noeud"]).sort();
+
+test("d'abord ce qui sert aux repas ; le geste est dans la carte, et une carte vide ne s'ouvre pas", async ({ page }) => {
+  await ouvrir(page);
+  const cartes = sections(page).pasEncore.locator(".k-depliant");
+  const gestes = page.getByRole("button", { name: /^(On l’a|On sait faire) : / });
+  // Les deux premières lignes sont « fait maison », et leur bouton répond.
+  await expect(cartes.nth(0)).toContainText("Bouillon maison");
+  await expect(cartes.nth(1)).toContainText("Pâte feuilletée maison");
+  for (const n of [0, 1, 2]) await expect(gestes.nth(n)).toBeEnabled();
+  // Chaque carte porte son geste ; ce qui attend dit pourquoi, juste sous son préalable.
+  await expect(cartes.getByRole("button", { name: /^(On l’a|On sait faire) : / })).toHaveCount(await cartes.count());
+  await expect(cartes.nth(2)).toContainText("Bocaux à joint caoutchouc");
+  await expect(cartes.nth(3)).toContainText("D'abord : Bocaux à joint caoutchouc.");
+
+  for (const titre of ["Bocaux à joint caoutchouc", "Autocuiseur", "Machine sous vide", "Déshydrateur"]) {
+    await expect(carte(page, titre).getByRole("button")).toHaveCount(1);
+    await expect(carte(page, titre).locator(".k-chevron")).toHaveCount(0);
+  }
+  await expect(cartes.nth(0).locator(".k-chevron")).toHaveCount(1);
+});
+
+test("annuler un outil après avoir déclaré ce qui en dépend : les deux partent, et l'écran le dit", async ({ page }) => {
+  await ouvrir(page);
+  const sf = page.getByRole("button", { name: "On sait faire : Lacto-fermenter un légume" });
+  await page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" }).click();
+  await sf.click();
+  await expect.poll(() => declares(page)).toEqual(["bocaux-a-joint", "lacto-fermentation"]);
+  await page.getByRole("button", { name: "Annuler : Bocaux à joint caoutchouc" }).click();
+  await expect.poll(() => declares(page)).toEqual([]);
+  await expect(carte(page, "Bocaux à joint caoutchouc").getByRole("status")).toHaveText(
+    "Bocaux à joint caoutchouc : retiré. Retiré aussi, car cela en dépend : Lacto-fermenter un légume.",
+  );
+  await expect(page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" })).toBeEnabled();
+  // La ligne qui en dépendait attend de nouveau, et ne se dit plus notée.
+  await expect(sf).toBeDisabled();
+  await expect(carte(page, "Lacto-fermenter un légume")).toContainText("D'abord : Bocaux à joint caoutchouc.");
+  await expect(carte(page, "Lacto-fermenter un légume").getByRole("status")).toHaveCount(0);
+});
+
+test("touchée tout en bas de l'écran, une ligne montre quand même sa réponse", async ({ page }) => {
+  await ouvrir(page);
+  const b = page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" });
+  // Le bouton au ras de la barre : sa réponse tombe dessous.
+  await b.evaluate((e) => e.scrollIntoView({ block: "end" }));
+  await b.tap();
+  const reponse = page.getByRole("status");
+  await expect(reponse).toContainText("Bocaux à joint caoutchouc : noté.");
+  await expect(reponse).toBeInViewport({ ratio: 1 });
+  const bas = await page.locator(".co-corps").evaluate((e) => e.getBoundingClientRect().bottom);
+  await expect.poll(() => reponse.evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bas);
+});
+
+test.describe("un double toucher ne fait qu'une chose", () => {
+  /** Deux touchers au même endroit de l'écran, comme un doigt qui rebondit. */
+  async function deuxFois(page: Page, nom: string, ms: number) {
+    const b = page.getByRole("button", { name: nom });
+    await b.scrollIntoViewIfNeeded();
+    const avant = (await b.boundingBox())!;
+    const [x, y] = [avant.x + avant.width / 2, avant.y + avant.height / 2];
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(ms);
+    // Le bouton n'a pas bougé d'un pixel, et s'est tu.
+    expect(await b.boundingBox()).toEqual(avant);
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(800);
+    await expect(b).toBeDisabled();
+  }
+
+  for (const ms of [80, 200, 400])
+    test(`à ${ms} ms : un outil déclaré, un outil rendu`, async ({ page }) => {
+      await ouvrir(page);
+      await deuxFois(page, "On l’a : Bocaux à joint caoutchouc", ms);
+      expect(await declares(page)).toEqual(["bocaux-a-joint"]);
+      await page.getByRole("button", { name: "On l’a : Autocuiseur" }).click();
+      await expect.poll(() => declares(page)).toEqual(["autocuiseur", "bocaux-a-joint"]);
+
+      await ouvrir(page);
+      await deuxFois(page, "On ne l’a plus : Bocaux à joint caoutchouc", ms);
+      expect(await declares(page)).toEqual(["autocuiseur"]);
+      // Le deuxième toucher n'a pas effacé de quoi annuler le premier.
+      await page.getByRole("button", { name: "Annuler : Bocaux à joint caoutchouc" }).click();
+      await expect.poll(() => declares(page)).toEqual(["autocuiseur", "bocaux-a-joint"]);
+    });
+
+  test("deux clics avant que l'écran ait répondu : un seul retrait, et il s'annule", async ({ page }) => {
+    await ouvrir(page);
+    await page.getByRole("button", { name: "On l’a : Bocaux à joint caoutchouc" }).click();
+    await expect.poll(() => declares(page)).toEqual(["bocaux-a-joint"]);
+    await ouvrir(page);
+    // UN TÉLÉPHONE LENT : le bouton n'est pas encore grisé quand le second arrive.
+    await page.getByRole("button", { name: "On ne l’a plus : Bocaux à joint caoutchouc" }).evaluate((e: HTMLElement) => {
+      e.click();
+      e.click();
+    });
+    await expect.poll(() => declares(page)).toEqual([]);
+    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "Annuler : Bocaux à joint caoutchouc" }).click();
+    await expect.poll(() => declares(page)).toEqual(["bocaux-a-joint"]);
+  });
 });
 
 test("la pastille que porte le répertoire se tait ici", async ({ page }) => {
@@ -122,18 +289,13 @@ test.describe("un outil qu'on n'a pas encore", () => {
     return l;
   }
 
-  const sections = (page: Page) => ({
-    onA: page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) }),
-    pasEncore: page.locator("section", { has: page.getByRole("heading", { name: "Pas encore" }) }),
-  });
-
   test("il se déplie sur ses recettes, et chacune ouvre sa fiche", async ({ page }) => {
     await ouvrir(page);
     const ligne = page.locator(".k-depliant", { hasText: "Gaufrier" });
     await expect(ligne).toContainText("un outil");
     await expect(ligne).toContainText(/ouvre \d+ recettes?/);
-    await expect(ligne).toContainText(/environ \d+–\d+ €/);
-    await ligne.getByRole("button").click();
+    await expect(ligne).toContainText(/environ \d+–\u2060\d+\u00a0€/);
+    await ligne.getByRole("button").first().click();
 
     const recette = ligne.locator(".k-depliant-corps").getByRole("link").first();
     const titre = (await recette.innerText()).trim();
@@ -151,11 +313,13 @@ test.describe("un outil qu'on n'a pas encore", () => {
     const { onA, pasEncore } = sections(page);
     await expect(onA).not.toContainText("Gaufrier");
     await page.getByRole("button", { name: "On l’a : Gaufrier" }).click();
-    // Sans rechargement : la ligne change de section, une ligne dit ce qui s'ouvre.
+    // La ligne reste sous le doigt et répond ; en revenant, elle a changé de section.
+    await expect(page.getByRole("status")).toHaveText(/^Gaufrier : noté\. \d+ recettes? de plus(, dont | : )/);
+    await expect(page.getByRole("status")).not.toHaveText(/bravo|félicit|!/i);
+    await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(1);
+    await ouvrir(page);
     await expect(onA).toContainText("Gaufrier");
     await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(0);
-    await expect(page.getByRole("status")).toHaveText(/^\d+ recettes? de plus(, dont | : )/);
-    await expect(page.getByRole("status")).not.toHaveText(/bravo|félicit|!/i);
 
     // APRÈS : le guide nomme le gaufrier, le répertoire ne dit plus rien.
     const outil = await etapeDuGaufrier(page);
@@ -166,6 +330,8 @@ test.describe("un outil qu'on n'a pas encore", () => {
     // ET LE RETRAIT LA REND NON CUISINABLE, comme avant le geste.
     await ouvrir(page);
     await page.getByRole("button", { name: "On ne l’a plus : Gaufrier" }).click();
+    await expect(page.getByRole("status")).toHaveText("Gaufrier : retiré.");
+    await ouvrir(page);
     await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(1);
     await expect(onA).not.toContainText("Gaufrier");
     await expect(await etapeDuGaufrier(page)).toHaveText(/aucune solution avec l’équipement du foyer/);
@@ -175,11 +341,42 @@ test.describe("un outil qu'on n'a pas encore", () => {
   test("« Annuler » défait le geste", async ({ page }) => {
     await ouvrir(page);
     const { onA, pasEncore } = sections(page);
-    await page.getByRole("button", { name: "On l’a : Gaufrier" }).click();
-    await expect(onA).toContainText("Gaufrier");
-    await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+    const geste = page.getByRole("button", { name: "On l’a : Gaufrier" });
+    await geste.click();
+    await expect(geste).toBeDisabled();
+    await expect.poll(() => declares(page)).toEqual(["gaufrier"]);
+    await page.getByRole("button", { name: "Annuler : Gaufrier" }).click();
+    await expect(geste).toBeEnabled();
+    await expect(page.getByRole("status")).toHaveCount(0);
+    expect(await declares(page)).toEqual([]);
+    await ouvrir(page);
     await expect(pasEncore.locator(".k-depliant", { hasText: "Gaufrier" })).toHaveCount(1);
     await expect(onA).not.toContainText("Gaufrier");
+  });
+
+  test("un repas posé dont on rend l'outil : la fiche le dit avant le guide", async ({ page }) => {
+    const jour = aujourdhuiISO();
+    await ouvrir(page);
+    await page.getByRole("button", { name: "On l’a : Gaufrier" }).click();
+    await expect.poll(() => declares(page)).toEqual(["gaufrier"]);
+    await enBase(page, [{ store: "creneaux", ligne: { cle: `${jour}|diner`, jour, repas: "diner", plat: PLAT.id, parts: 4, maj: Date.now() } }]);
+    await page.reload();
+    await attendreLApp(page);
+    const fiche = async () => {
+      await page.goto(`/#/cuisine/cuisiner/${jour}/diner`);
+      await expect(page.locator(".co-fiche-tete .t")).toHaveText(PLAT.titre, { timeout: 30_000 });
+      await expect(page.locator(".co-ing")).toBeVisible();
+    };
+    await fiche();
+    await expect(page.getByText(/il faut :/i)).toHaveCount(0);
+
+    await ouvrir(page);
+    await page.getByRole("button", { name: "On ne l’a plus : Gaufrier" }).click();
+    await expect.poll(() => declares(page)).toEqual([]);
+    await fiche();
+    await expect(page.getByText("Il faut : gaufrier.")).toBeVisible();
+    // Le repas reste posé.
+    expect(await lire(page, "creneaux")).toEqual([expect.objectContaining({ plat: PLAT.id, parts: 4 })]);
   });
 
   test("rien ne se compte, rien ne s'achète", async ({ page }) => {
@@ -192,7 +389,7 @@ test("un savoir-faire qui améliore le dit, et sans lui la fiche ne propose rien
   await ouvrir(page);
   const ligne = page.locator(".k-depliant", { hasText: "Bouillon maison" });
   await expect(ligne).toContainText(/rend meilleures \d+ recettes/);
-  await ligne.getByRole("button").click();
+  await ligne.getByRole("button").first().click();
   const recette = ligne.locator(".k-depliant-corps").getByRole("link").first();
   const titre = (await recette.innerText()).trim();
   await recette.click();
@@ -312,45 +509,9 @@ test.describe("« On sait faire » mène à « fait maison »", () => {
   // LE VRAI CATALOGUE, sans rien truquer : ni le bouillon ni la pâte n'y sont
   // acquis, et c'est le doigt sur « Ce qu'on sait faire » qui les ouvre.
   const CAS = [
-    { nom: "Bouillon maison", plat: "veloute-de-courgettes", ligne: /cube de bouillon.* : d’où/, lot: "bouillon-legumes-maison", unite: "cl", boite: 150, parts: null, dit: "Bouillon de légumes maison : 50 cl", reste: 100 },
-    { nom: "Pâte feuilletée maison", plat: "tarte-tomates-meme", ligne: /pâte.* : d’où/i, lot: "pate-feuilletee-maison", unite: "pièce", boite: 2, parts: 6, dit: /Pâte feuilletée.* : 1,5 pièce/, reste: 0.5 },
+    { nom: "Bouillon maison", plat: "veloute-de-courgettes", ligne: /cube de bouillon.* : d’où/, lot: "bouillon-legumes-maison", unite: "cl", boite: 150, parts: null, dit: "Bouillon de légumes maison : 50 cl", reste: 100, achat: /bouillon/i, frais: /courgette/i },
+    { nom: "Pâte feuilletée maison", plat: "tarte-tomates-meme", ligne: /pâte.* : d’où/i, lot: "pate-feuilletee-maison", unite: "pièce", boite: 2, parts: 6, dit: /Pâte feuilletée.* : 1,5 pièce/, reste: 0.5, achat: /p[âa]te feuillet[ée]e/i, frais: /tomate/i },
   ];
-
-  const enBase = (page: Page, ecrire: { store: string; ligne: object }[]) =>
-    page.evaluate(
-      (ecrire) =>
-        new Promise<void>((ok, ko) => {
-          const r = indexedDB.open("intendance");
-          r.onsuccess = () => {
-            const t = r.result.transaction(ecrire.map((e) => e.store), "readwrite");
-            for (const e of ecrire) t.objectStore(e.store).put(e.ligne);
-            t.oncomplete = () => {
-              r.result.close();
-              ok();
-            };
-            t.onerror = () => ko(t.error);
-          };
-          r.onerror = () => ko(r.error);
-        }),
-      ecrire,
-    );
-  const lire = (page: Page, store: string) =>
-    page.evaluate(
-      (store) =>
-        new Promise<Record<string, unknown>[]>((ok, ko) => {
-          const r = indexedDB.open("intendance");
-          r.onsuccess = () => {
-            const q = r.result.transaction(store).objectStore(store).getAll();
-            q.onsuccess = () => {
-              r.result.close();
-              ok(q.result as Record<string, unknown>[]);
-            };
-            q.onerror = () => ko(q.error);
-          };
-          r.onerror = () => ko(r.error);
-        }),
-      store,
-    );
 
   for (const c of CAS)
     test(`${c.nom} : le geste ouvre la ligne, la cuisson prend la boîte, « On ne l’a plus » referme`, async ({ page }) => {
@@ -381,9 +542,8 @@ test.describe("« On sait faire » mène à « fait maison »", () => {
 
       await ouvrir(page);
       await page.getByRole("button", { name: `On sait faire : ${c.nom}` }).click();
-      await expect(page.getByRole("status")).toHaveText(/^Rend meilleures? \d+ recettes?( :|, dont)/);
-      const onA = page.locator("section", { has: page.getByRole("heading", { name: "On a, on sait faire" }) });
-      await expect(onA).toContainText(`${c.nom} — rend meilleure`);
+      await expect(page.getByRole("status")).toHaveText(new RegExp(`^${c.nom} : noté\\. Rend meilleures? \\d+ recettes?( :|, dont)`));
+      const { onA } = sections(page);
 
       // APRÈS : « fait maison » d'un doigt, et les parts qu'on cuisine.
       await fiche();
@@ -392,19 +552,32 @@ test.describe("« On sait faire » mène à « fait maison »", () => {
       if (c.parts) await page.getByRole("group", { name: "parts à cuisiner" }).getByRole("textbox").fill(String(c.parts));
       await expect(ing).toContainText(c.dit);
 
+      // La boîte est là : les courses n'achètent pas le produit tout prêt.
+      const alaListe = async () => {
+        await page.goto("/#/cuisine/courses");
+        // Le frais du même repas : tant qu'il n'y est pas, la liste n'est pas calculée.
+        await expect(page.locator(".co-corps").getByText(c.frais).first()).toBeVisible({ timeout: 30_000 });
+        return page.locator(".co-corps").getByText(c.achat);
+      };
+      await expect(await alaListe()).toHaveCount(0);
+
       // RENDU : la ligne se referme, le repas posé reste entier.
       await ouvrir(page);
-      await page.getByRole("button", { name: `On ne l’a plus : ${c.nom}` }).click();
-      await expect(onA).not.toContainText(c.nom);
+      await expect(carte(page, c.nom)).toContainText("rend meilleure");
+      await page.getByRole("button", { name: `On ne le fait plus : ${c.nom}` }).click();
+      await expect(carte(page, c.nom).getByRole("status")).toHaveText(`${c.nom} : retiré.`);
       await fiche();
       await expect(dou).toHaveCount(0);
       await expect(page.getByText("fait maison")).toHaveCount(0);
       expect(await lire(page, "creneaux")).toEqual([expect.objectContaining({ plat: c.plat, parts: 4 })]);
+      // ET LA LIGNE REVIENT À L'ACHAT : la liste de courses la reprend.
+      await expect((await alaListe()).first()).toBeVisible();
 
       // REPRIS : le repas se souvient de son choix, et la cuisson prend sa part.
       await ouvrir(page);
+      await expect(onA).not.toContainText(c.nom);
       await page.getByRole("button", { name: `On sait faire : ${c.nom}` }).click();
-      await expect(onA).toContainText(c.nom);
+      await expect(carte(page, c.nom).getByRole("status")).toContainText("noté");
       await fiche();
       await expect(dou.getByRole("radio", { name: "fait maison" })).toBeChecked();
       await expect(ing).toContainText(c.dit);

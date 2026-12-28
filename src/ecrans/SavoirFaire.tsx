@@ -1,71 +1,111 @@
 // Écran « Ce qu'on sait faire ». Ce que le foyer possède, et ce que chaque nœud
 // encore fermé ouvrirait. Voir `savoirFaire.vue.ts`.
 //
-// UNE SEULE CHOSE S'ENREGISTRE ICI : « On l'a », « On sait faire », « On ne
-// l'a plus » (`db/acquisitions.ts`). Le catalogue relu par `useCatalogue` porte
-// aussitôt la déclaration, donc la ligne change de section sans rechargement.
+// UNE SEULE CHOSE S'ENREGISTRE ICI : « On l'a », « On sait faire », et leur
+// contraire (`db/acquisitions.ts`). Le catalogue relu par `useCatalogue` porte
+// aussitôt la déclaration ; la LIGNE, elle, reste où elle est jusqu'à ce qu'on
+// quitte l'écran (`enPlace`), avec ce qui vient de s'ouvrir et de quoi annuler.
 // RIEN NE S'ACHÈTE : aucun lien vers une boutique, aucun ajout à la liste de
 // courses — et pas de félicitations : une ligne dit ce qui vient de s'ouvrir.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { declarer, remettre, rendre } from "../db/acquisitions";
 import { useCatalogue, useSemaine } from "../db/hooks";
+import type { Jeu } from "../model/jeu";
 import { chemin } from "../nav/routes";
 import { Corps } from "../ui/Coquille";
-import { Annulable, Bouton, Depliant, LienBouton, Note, Pile, Rangee, Section, Titre, Vide, type Fait } from "../ui/kit";
-import { creneauDeLaFiche, GESTE_RENDRE, vueSavoirFaire, type LigneAcquise, type LignePasEncore } from "./savoirFaire.vue";
-import type { Jeu } from "../model/jeu";
+import { Bouton, Depliant, LienBouton, Note, Pile, Rangee, Section, Titre, Vide } from "../ui/kit";
+import { creneauDeLaFiche, enPlace, phraseNote, vueSavoirFaire, type LigneAcquise, type LignePasEncore, type VueSavoirFaire } from "./savoirFaire.vue";
+
+/** Ce que l'écran répond sous une ligne, et de quoi défaire un retrait. */
+interface Reponse {
+  texte: string;
+  remettre?: () => Promise<void>;
+}
 
 export function SavoirFaire() {
   const { catalogue } = useCatalogue();
   const { jeu } = useSemaine(catalogue);
-  const [fait, setFait] = useState<Fait | null>(null);
+  const [depart, setDepart] = useState<VueSavoirFaire | null>(null);
+  const [reponses, setReponses] = useState<Readonly<Record<string, Reponse>>>({});
   if (!catalogue || !jeu) return null;
   const vue = vueSavoirFaire(catalogue);
+  if (!depart) setDepart(vue);
+  const { acquis, pasEncore } = enPlace(depart ?? vue, vue);
 
+  /** `ids` se taisent, `id` répond. */
+  const repondre = (id: string, reponse: Reponse | null, ids: readonly string[] = []) =>
+    setReponses((r) => ({
+      ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== id && !ids.includes(k))),
+      ...(reponse ? { [id]: reponse } : {}),
+    }));
   const acquerir = async (l: LignePasEncore) => {
     await declarer(l.id);
-    setFait({ texte: l.apresGeste, annuler: () => rendre([l.id]) });
+    repondre(l.id, { texte: l.apresGeste });
   };
-  const ne = async (l: LigneAcquise) => {
+  const retirer = async (l: LigneAcquise) => {
     const rendues = await rendre(l.emporte);
-    setFait({ texte: `${l.titre} : plus compté.`, annuler: () => remettre(rendues) });
+    // Le deuxième toucher d'un double ne trouve plus rien : garder de quoi annuler le premier.
+    if (rendues.length) repondre(l.id, { texte: l.apresGeste ?? "", remettre: () => remettre(rendues) }, l.emporte);
   };
+  /** « Annuler » un « On l'a » : muet, sauf s'il emporte ce qu'on a déclaré depuis. */
+  const reprendre = async (l: LigneAcquise) => {
+    await rendre(l.emporte);
+    repondre(l.id, l.emporte.length > 1 ? { texte: l.apresGeste ?? "" } : null, l.emporte);
+  };
+  const rendables = acquis.filter((a) => a.ligne.rendable);
+
   return (
     <Corps plat>
       <Pile>
         <Titre>Ce qu’on sait faire</Titre>
         <Section titre="On a, on sait faire">
-          {vue.acquis.length ? (
+          {acquis.length ? null : <Vide>Rien de noté pour l’instant.</Vide>}
+          {acquis.length > rendables.length ? (
             <ul className="k-pile" data-espace="s">
-              {vue.acquis.map((a) => (
-                <li key={a.id}>
-                  {a.rendable ? (
-                    <Rangee>
-                      <span>{ditAcquis(a)}</span>
-                      <Bouton variante="discret" nom={`${GESTE_RENDRE} : ${a.titre}`} onClick={() => void ne(a)}>
-                        {GESTE_RENDRE}
-                      </Bouton>
-                    </Rangee>
-                  ) : (
-                    ditAcquis(a)
-                  )}
-                </li>
-              ))}
+              {acquis.map(({ ligne }) => (ligne.rendable ? null : <li key={ligne.id}>{ditAcquis(ligne)}</li>))}
             </ul>
-          ) : (
-            <Vide>Rien de noté pour l’instant.</Vide>
-          )}
+          ) : null}
+          {rendables.map(({ ligne, rendue, raison }) => {
+            const reponse = reponses[ligne.id];
+            return (
+              <Carte
+                key={ligne.id}
+                titre={ligne.titre}
+                detail={ligne.mieux}
+                geste={ligne.geste ?? ""}
+                raison={rendue ? raison : null}
+                fait={rendue}
+                dit={rendue ? (reponse?.texte ?? ligne.apresGeste) : undefined}
+                agir={() => retirer(ligne)}
+                annuler={
+                  rendue && !raison && reponse?.remettre
+                    ? () => reponse.remettre!().then(() => repondre(ligne.id, null))
+                    : undefined
+                }
+              />
+            );
+          })}
         </Section>
         <Section titre="Pas encore">
-          {vue.pasEncore.length ? (
-            vue.pasEncore.map((l) => <Ligne key={l.id} l={l} jeu={jeu} acquerir={() => void acquerir(l)} />)
-          ) : (
-            <Vide>Rien de plus à ouvrir pour le moment.</Vide>
-          )}
+          {pasEncore.map(({ ligne, notee }) => (
+            <Carte
+              key={ligne.id}
+              titre={ligne.titre}
+              detail={[ligne.genre, ligne.ouvre, ligne.cout].filter(Boolean).join(" · ")}
+              geste={ligne.geste}
+              raison={notee ? null : ligne.raison}
+              fait={!!notee}
+              dit={reponses[ligne.id]?.texte ?? (notee ? phraseNote(ligne.titre, "") : undefined)}
+              agir={() => acquerir(ligne)}
+              annuler={notee?.rendable ? () => reprendre(notee) : undefined}
+            >
+              {contenu(ligne, jeu)}
+            </Carte>
+          ))}
+          {pasEncore.length ? null : <Vide>Rien de plus à ouvrir pour le moment.</Vide>}
         </Section>
       </Pile>
-      <Annulable fait={fait} onFini={() => setFait(null)} />
     </Corps>
   );
 }
@@ -73,44 +113,85 @@ export function SavoirFaire() {
 /** « Bouillon maison — rend meilleures 9 recettes ». */
 const ditAcquis = (a: LigneAcquise): string => (a.mieux ? `${a.titre} — ${a.mieux}` : a.titre);
 
-/** Une ligne « Pas encore » : le dépliant d'avant, et sous lui le geste. */
-function Ligne({ l, jeu, acquerir }: { l: LignePasEncore; jeu: Jeu; acquerir: () => void }) {
-  const detail = [l.genre, l.ouvre, l.cout].filter(Boolean).join(" · ");
+/**
+ * Une ligne et son geste, dans le même cadre.
+ *
+ * LE BOUTON NE CHANGE NI DE PLACE NI DE LARGEUR une fois touché : il se grise, et
+ * « Annuler » vient après lui. Un deuxième toucher, même rapide, tombe sur un bouton
+ * qui ne fait plus rien — ni sur la ligne suivante, ni sur « Annuler ».
+ */
+function Carte({
+  titre,
+  detail,
+  geste,
+  raison,
+  fait,
+  dit,
+  agir,
+  annuler,
+  children,
+}: {
+  titre: string;
+  detail: string | undefined;
+  geste: string;
+  /** Pourquoi le geste est inactif. */
+  raison: string | null;
+  fait: boolean;
+  /** La réponse au geste. */
+  dit: string | undefined;
+  agir: () => Promise<void>;
+  annuler: (() => Promise<void>) | undefined;
+  children?: ReactNode;
+}) {
   return (
-    <Pile espace="s">
-      <CeQuIlOuvre l={l} jeu={jeu} detail={detail} />
-      <Rangee>
-        <Bouton inactif={!!l.raison} nom={`${l.geste} : ${l.titre}`} onClick={acquerir}>
-          {l.geste}
-        </Bouton>
-        {l.raison ? <Note>{l.raison}</Note> : null}
-      </Rangee>
-    </Pile>
+    <Depliant
+      titre={titre}
+      {...(detail ? { detail } : {})}
+      geste={
+        <>
+          <Rangee>
+            <Bouton inactif={fait || !!raison} nom={`${geste} : ${titre}`} onClick={() => void agir()}>
+              {geste}
+            </Bouton>
+            {annuler ? (
+              <Bouton variante="discret" nom={`Annuler : ${titre}`} onClick={() => void annuler()}>
+                Annuler
+              </Bouton>
+            ) : null}
+            {raison ? <Note>{raison}</Note> : null}
+          </Rangee>
+          {dit ? <Note annonce>{dit}</Note> : null}
+        </>
+      }
+    >
+      {children}
+    </Depliant>
   );
 }
 
-function CeQuIlOuvre({ l, jeu, detail }: { l: LignePasEncore; jeu: Jeu; detail: string }) {
+/** Ce qu'on lit en ouvrant la ligne, ou rien : elle ne s'ouvre alors pas. */
+function contenu(l: LignePasEncore, jeu: Jeu): ReactNode {
   // Une recette, un lien vers sa fiche. Une fenêtre sans aucun créneau n'a pas de
   // fiche à ouvrir : la recette ne s'y affiche pas plutôt que de s'y lire sans lien.
   const liens = (rs: { id: string; titre: string }[]) =>
-    rs.map((r) => {
+    rs.flatMap((r) => {
       const creneau = creneauDeLaFiche(jeu, r.id);
-      return creneau ? (
-        <LienBouton key={r.id} variante="discret" href={chemin({ ecran: "cuisiner", creneau, plat: r.id })}>
-          {r.titre}
-        </LienBouton>
-      ) : null;
+      return creneau
+        ? [
+            <LienBouton key={r.id} variante="discret" href={chemin({ ecran: "cuisiner", creneau, plat: r.id })}>
+              {r.titre}
+            </LienBouton>,
+          ]
+        : [];
     });
+  const ouvertes = liens(l.recettes);
+  const meilleures = liens(l.ameliore);
+  if (!l.acte && !ouvertes.length && !meilleures.length) return null;
   return (
-    <Depliant titre={l.titre} detail={detail}>
-      <Pile espace="s">
-        {l.acte ? <Note>On sait le faire quand on sait : {l.acte}.</Note> : null}
-        {l.recettes.length ? (
-          <Section titre="Recettes ouvertes">{liens(l.recettes)}</Section>
-        ) : null}
-        {l.ameliore.length ? <Section titre="Recettes rendues meilleures">{liens(l.ameliore)}</Section> : null}
-        {l.conservations.length ? <Note>Conservations : {l.conservations.join(", ")}.</Note> : null}
-      </Pile>
-    </Depliant>
+    <Pile espace="s">
+      {l.acte ? <Note>On sait le faire quand on sait : {l.acte}.</Note> : null}
+      {ouvertes.length ? <Section titre="Recettes ouvertes">{ouvertes}</Section> : null}
+      {meilleures.length ? <Section titre="Recettes rendues meilleures">{meilleures}</Section> : null}
+    </Pile>
   );
 }
