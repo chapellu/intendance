@@ -13,19 +13,25 @@ import {
   accepterMenu,
   accepterPasCeMidi,
   accepterPlusDe,
+  accepterSansRecette,
   accepterRestesFinis,
   accepterStock,
   noterFait,
   refuser,
 } from "../db/boite";
-import type { LotStock } from "../db/schema";
+import { annulerEvenement } from "../db/journal";
+import { base, type LotStock } from "../db/schema";
 import { REPAS_DIT, ditLe, jourDit, titreDe, type ArticlePropose, type Proposition } from "../model/boite";
 import type { Calcul } from "../model/calcul";
 import type { Jeu } from "../model/jeu";
 import type { Evenement, Rejeu } from "../model/journal";
 import { chemin } from "../nav/routes";
-import { Bouton, Choix, LienBouton, Note, Pile, Rangee } from "../ui/kit";
+import { Bouton, Choix, LienBouton, Note, Pile, Puce, Recherche, Rangee, type Fait } from "../ui/kit";
+import { nomLisible } from "../ui/noms";
 import {
+  chercherAuStock,
+  denreesDuPlatDit,
+  denreesDuStock,
   lignesDArticles,
   lotsFinis,
   phraseDesRestes,
@@ -34,6 +40,9 @@ import {
   planDuMidiSaute,
   planDuPlusDe,
   planDuStock,
+  phraseDesPrises,
+  repasHorsCatalogue,
+  type DenreeDuStock,
   type LigneDArticle,
   type OuVaLeReste,
   type PlanDeCuisson,
@@ -51,6 +60,8 @@ export interface Cuisine {
   stock: readonly LotStock[];
   resolu: (a: { nom: string; ingredient?: string }) => Resolu;
   aujourdhui: string;
+  /** Dit ce qui vient d'être écrit, et le défait : la carte, elle, a disparu. */
+  annonce?: (fait: Fait) => void;
 }
 
 type De<T extends Proposition["type"]> = Extract<Proposition, { type: T }>;
@@ -268,13 +279,11 @@ function CarteCuisson({ p, c, g }: { p: De<"cuisson">; c: Cuisine; g: Geste }) {
       {p.note ? <Note>{p.note}</Note> : null}
       {plan && !plan.deja ? (
         <Cuisson p={p} plan={plan} c={c} g={g} />
+      ) : !plan ? (
+        <CuissonLibre p={p} c={c} g={g} maintenant={maintenant} />
       ) : (
         <>
-          <Note>
-            {plan
-              ? `Déjà noté ${jourDit(plan.jour, c.aujourdhui)}.`
-              : "Ce n’est pas une recette de l’app : rien ne sort du stock. Ce qui est fini peut se dire à Claude, ou se corriger dans Stock."}
-          </Note>
+          <Note>Déjà noté {jourDit(plan.jour, c.aujourdhui)}.</Note>
           <Gestes p={p} g={g} />
         </>
       )}
@@ -309,6 +318,71 @@ function Cuisson({ p, plan, c, g }: { p: De<"cuisson">; plan: PlanDeCuisson; c: 
           Recette
         </LienBouton>
       </Gestes>
+    </>
+  );
+}
+
+/**
+ * Un plat qui n'est pas une recette de l'app : on touche ce qui a servi, et le
+ * repas se note comme « On mange ça » — il occupe son créneau et décompte le
+ * stock. Les mots du plat proposent des denrées, sans les cocher.
+ */
+function CuissonLibre({ p, c, g, maintenant }: { p: De<"cuisson">; c: Cuisine; g: Geste; maintenant: Date }) {
+  const { catalogue } = c.jeu;
+  const [choisies, setChoisies] = useState<ReadonlySet<string>>(new Set());
+  const [q, setQ] = useState("");
+  const quand = repasHorsCatalogue(p, { catalogue, evts: c.evts, maintenant });
+  const stock = denreesDuStock(catalogue, c.evts, c.rejeu, c.aujourdhui);
+  if (quand.deja)
+    return (
+      <>
+        <Note>Déjà noté {jourDit(quand.jour, c.aujourdhui)}, {REPAS_DIT[quand.repas]}.</Note>
+        <Gestes p={p} g={g} />
+      </>
+    );
+  const proposees = denreesDuPlatDit(stock, p.plat);
+  const trouvees = chercherAuStock(stock, q);
+  const vues = new Map<string, DenreeDuStock>();
+  for (const d of [...proposees, ...stock.filter((d) => choisies.has(d.id)), ...trouvees]) vues.set(d.id, d);
+  const bascule = (id: string) =>
+    setChoisies((avant) => {
+      const apres = new Set(avant);
+      if (!apres.delete(id)) apres.add(id);
+      return apres;
+    });
+  const prises = stock.filter((d) => choisies.has(d.id));
+  return (
+    <>
+      <Note>Qu’est-ce qui a servi ?</Note>
+      {vues.size ? (
+        <Rangee>
+          {[...vues.values()].map((d) => (
+            <Puce key={d.id} allumee={choisies.has(d.id)} onClick={() => bascule(d.id)}>
+              {d.nom}
+            </Puce>
+          ))}
+        </Rangee>
+      ) : null}
+      <Recherche nom="Chercher au stock" invite="Chercher une denrée du stock" valeur={q} onChange={setQ} />
+      <Note>
+        {prises.length
+          ? `${pluriel(quand.parts, "part")} ${REPAS_DIT[quand.repas]} : ${prises.map((d) => d.nom).join(", ")} sortent du stock.`
+          : "Rien ne sortira du stock : le repas occupe son créneau, sans rien débiter."}
+      </Note>
+      <Gestes
+        p={p}
+        g={g}
+        nom="Noter le repas"
+        faire={async () => {
+          const r = await accepterSansRecette(p.id, catalogue, { denrees: prises.map((d) => ({ id: d.id, nom: d.nom })) }, quand);
+          if (!r) return false;
+          c.annonce?.({
+            texte: `Noté : ${p.plat} — ${phraseDesPrises(r.prises, (id) => nomLisible(catalogue, id))}`,
+            annuler: () => annulerEvenement(base, r.id),
+          });
+          return true;
+        }}
+      />
     </>
   );
 }

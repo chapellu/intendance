@@ -197,9 +197,11 @@ test("toute la cuisine : le stock, le menu et la cuisson s'écrivent d'un doigt,
   await cuit.getByRole("button", { name: "Noter la cuisson" }).click();
   await expect(cuit).toHaveCount(0);
 
-  // Hors catalogue : rien à décompter, la carte le dit et se range.
-  await expect(carte("raclette")).toContainText("Ce n’est pas une recette de l’app");
-  await carte("raclette").getByRole("button", { name: "C’est noté" }).click();
+  // Hors catalogue : la carte demande ce qui a servi ; sans rien toucher, le
+  // repas se note quand même, sans rien débiter.
+  await expect(carte("raclette")).toContainText("Qu’est-ce qui a servi ?");
+  await expect(carte("raclette")).toContainText("Rien ne sortira du stock");
+  await carte("raclette").getByRole("button", { name: "Noter le repas" }).click();
   await expect(page.getByText("Rien en attente.")).toBeVisible();
 
   // La boîte relit ce que les doigts viennent d'écrire.
@@ -214,6 +216,74 @@ test("toute la cuisine : le stock, le menu et la cuisson s'écrivent d'un doigt,
       };
     })
     .toMatchObject({ oeufs: { reste: "3 œufs", ou: "au frigo" }, soirs: ["cuisine", "a-cuisiner", "dehors"], dahl: "au frigo" });
+});
+
+test("un repas hors catalogue se note en touchant ce qui a servi, et se défait", async ({ page }) => {
+  const tete = { par: "Claude", creeeLe: Date.now(), statut: "en-attente" };
+  const jour = new Date();
+  const iso = `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, "0")}-${String(jour.getDate()).padStart(2, "0")}`;
+  const propositions = [
+    { ...tete, id: "p-libre", type: "cuisson", plat: "ratatouille au thon", jour: iso, repas: "diner", dit: "on a fait une ratatouille au thon" },
+  ];
+  type Cuisine = { stock: { id: string; reste: string }[]; menu: { jour: string; repas: string; etat: string }[] };
+  const cuisines: Cuisine[] = [];
+  const accuses: string[] = [];
+  await page.route("**/prive/references.json", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route("**/api/boite/**", async (r: Route) => {
+    const req = r.request();
+    const chemin = new URL(req.url()).pathname;
+    if (chemin === "/api/boite/cuisine") {
+      cuisines.push(req.postDataJSON());
+      return r.fulfill({ json: { ok: true } });
+    }
+    const m = /^\/api\/boite\/propositions\/(.+)$/.exec(chemin);
+    if (m) {
+      accuses.push(m[1]!);
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({ json: { maintenant: Date.now(), propositions: propositions.filter((p) => !accuses.includes(p.id)) } });
+  });
+  await page.goto("/#/cuisine/claude");
+  await attendreLApp(page);
+  await page.getByLabel("Clé de ce téléphone").fill(CLE);
+  await page.getByRole("button", { name: "Allumer Claude" }).click();
+
+  const carte = page.getByTestId("claude-carte");
+  await expect(carte).toContainText("Qu’est-ce qui a servi ?");
+  await expect(carte).not.toContainText("rien ne sort du stock");
+  // Proposées d'après les mots du plat, jamais cochées d'office.
+  const ratatouille = carte.getByRole("button", { name: "ratatouille en boîte" });
+  const thon = carte.getByRole("button", { name: "thon en boîte" });
+  await expect(ratatouille).toHaveAttribute("aria-pressed", "false");
+  await expect(thon).toHaveAttribute("aria-pressed", "false");
+  await expect(carte).toContainText("Rien ne sortira du stock");
+
+  const avant = () => cuisines.at(-1)?.stock;
+  await expect.poll(avant).toBeTruthy();
+  const reste = (id: string) => avant()!.find((x) => x.id === id)?.reste;
+  const [r0, t0] = [reste("ratatouille-boite"), reste("thon-boite")];
+
+  await ratatouille.click();
+  await thon.click();
+  await carte.getByRole("button", { name: "Noter le repas" }).click();
+  await expect(page.getByTestId("claude-carte")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("1 ratatouille en boîte, 1 thon en boîte");
+
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => [reste("ratatouille-boite"), reste("thon-boite")]).not.toEqual([r0, t0]);
+
+  // Le dîner du jour passe pour fait (dans un autre onglet : celui-ci garde son « Annuler »).
+  const ailleurs = await page.context().newPage();
+  await ailleurs.goto("/#/cuisine/ce-soir");
+  await expect(ailleurs.getByText("Le dîner de ce soir est fait.")).toBeVisible();
+
+  // Se défait comme « On mange ça » : le stock revient, le dîner redevient libre.
+  await page.getByRole("status").getByRole("button", { name: "Annuler" }).click();
+  await ailleurs.reload();
+  await expect(ailleurs.getByText("Le dîner de ce soir est fait.")).toHaveCount(0);
+  await ailleurs.close();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => [reste("ratatouille-boite"), reste("thon-boite")]).toEqual([r0, t0]);
 });
 
 test("un envoi raté repart la minute d'après, sans qu'on touche à rien", async ({ page }) => {
