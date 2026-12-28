@@ -7355,7 +7355,7 @@ Dit le 27/12, devant le placard : des spaghetti ajoutés se lisaient en double, 
 - [x] « Partager mon stock avec Claude » : le texte passe par la feuille de partage du téléphone, ou se copie
 - [x] La liste de courses dit la sorte (T225)
 - [x] Les tickets disent la sorte (T226)
-- [ ] L'année simulée n'a pas été relancée depuis T220 : à faire avant de se fier à ses chiffres
+- [x] L'année simulée relancée (T230)
 
 ## T225 — La liste de courses dit la sorte et l'unité
 
@@ -7419,3 +7419,30 @@ Vu le 27/12, un jour sans courses : « Aucun dîner ne se fait ce soir » devant
 - [x] Un repas sans recette ne se décompte pas du stock : « il en manque ? » dit ce qu'on a fini. Fait : « On mange ça » écrit un événement `sansRecette` (ni plat ni cuisson), rejoué comme une cuisson, qui occupe le créneau et s'annule (annonce, ou bouton sur l'écran fait). Règle de débit (tête de `depannage.ts`) : une unité par denrée comptée à l'unité ; `FECULENT_G × parts` pour un féculent pesé ; le lot entier pour un féculent non pesé
 - [x] Le fromage et les légumes surgelés ne partent plus en entier : un lot pesé perd `FROMAGE_G` (20 g) / `LEGUME_G` (75 g) × parts, jamais plus que ce qui reste, et reste entamé ; non pesé (rentré sans poids, même si le fond dit la taille du paquet), il s'ouvre au premier repas et se finit au suivant (`entame` dans la prise). Conserves, bocaux, poisson et féculents : règle inchangée ; un ancien `{ ingredient }` se rejoue à l'identique
 - [ ] Le jambon et les œufs n'y entrent pas : deux tranches ne nourrissent pas la table, et le compte n'est pas toujours en pièces
+
+## T230 — L'année simulée, relancée
+
+Huit trimestres (deux graines, foyer parfait et réaliste) et une année entière.
+
+- [x] Le téléphone simulé se rallume le matin : sans ce réveil, un midi sur huit ouvrait « Ce repas n'est plus là ». Un défaut du banc, pas de l'app
+- [x] Le banc compte les pots comme l'app : vingt-quatre pots valent six packs
+- [x] Un sachet que nulle recette ne nomme se comptait 750 fois au prix d'un : la dépense simulée d'avant était fausse
+- [x] Elle a trouvé une régression de T225 avant sa fusion : des pots rentrés par la liste sautaient la ration du jour. Corrigée, les manques reviennent au niveau d'avant
+
+Une année entière : aucun plantage, aucun soir sans rien, 98 % des dîners par l'app (foyer parfait). Ce qu'un trimestre ne montrait pas :
+
+- [x] D'avril à fin mai, la banane est le seul fruit de la semaine : la pomme sort de saison fin mars, la pêche et l'abricot n'entrent qu'en juin
+- [ ] Les trois quarts du gaspillage sont des denrées de garde, d'abord les carottes, les pommes de terre et les oignons : le fond remonte plus haut que ce qui se mange (carottes et pommes de terre baissées en T231 ; restent les oignons)
+
+## T231 — Moins de réserves, plus de fruits
+
+Décidé le 27/12, d'après l'année simulée (T230).
+
+- [x] Carottes et pommes de terre remontent à 1,5 kg au lieu de 2,5 ; toujours 1 kg au moins
+- [x] La pomme de garde s'achète jusqu'en mai ; les fraises de mai à juillet, le melon de juin à septembre, avec les pêches et les abricots
+- [x] Le goûter prend d'abord le fruit le plus fragile, 150 g quel qu'il soit
+- [x] Vérifié sur une année simulée, avec et sans : goûters sans fruit 113 → 65 (avril et mai : 54 → 10), carottes et pommes de terre jetées 25 → 15 kg
+- [x] Les pêches au demi-kilo : au kilo, l'été en jetait trois fois plus sans mieux garnir les goûters
+- [ ] Le melon se jette encore un peu : l'année simulée ne le mange ni en entrée ni au dîner, à revoir à l'usage
+- [ ] De novembre à mars, encore 40 goûters sans fruit, souvent la veille des courses
+- [ ] Les cerises n'y sont pas : le noyau

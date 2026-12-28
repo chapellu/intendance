@@ -451,6 +451,25 @@ describe("T144 — le fruit de la semaine", () => {
     expect(fruitsDeLaSemaine(catalogue, r(), 7).some((x) => x.ingredient === "pommes")).toBe(false);
   });
 
+  // T231 — l'année simulée : d'avril à début juin, rien que des bananes.
+  test("chaque mois a un fruit de saison pour le goûter, et le printemps passe de la pomme à la fraise", () => {
+    const de = (mois: number) => fruitsDeLaSemaine(catalogue, r(), mois).map((x) => x.ingredient);
+    for (let mois = 1; mois <= 12; mois++) expect(de(mois).filter((x) => x !== "banane"), `mois ${mois}`).not.toEqual([]);
+    expect(de(4)).toContain("pommes");
+    expect(de(5)).toEqual(expect.arrayContaining(["pommes", "fraises"]));
+    expect(de(7)).toEqual(expect.arrayContaining(["fraises", "abricots", "peches", "melon"]));
+  });
+
+  test("le goûter prend le fruit le plus fragile : des fraises et des pommes, ce sont les fraises qui partent", () => {
+    const entree: Evenement = {
+      sorte: "entree", jour: "2026-10-25", saisi: "2026-10-25", maj: 1,
+      lignes: ["fraises", "pommes"].map((ingredient) => ({ ingredient, unites: 1, parUnite: { amount: 1000, unit: "g" }, zone: null, etat: "frais" as const })),
+    };
+    const l = rejouer(catalogue, [entree], contexte(catalogue), "2026-10-26").parIngredient;
+    expect(l.get("fraises")!.grammes).toBeLessThan(1000);
+    expect(l.get("pommes")!.grammes).toBe(1000);
+  });
+
   test("en juin, les poires se taisent ; la banane, d'import, reste", () => {
     const l = fruitsDeLaSemaine(catalogue, r(), 6).map((x) => x.ingredient);
     expect(l).toContain("banane");

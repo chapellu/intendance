@@ -27,6 +27,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { lireCatalogue } from "../src/model/catalogue";
 import { contexte, rejouer } from "../src/model/journal";
 import { unitesReelles } from "../src/model/plancherGardeManger";
+import { contenuDUnite } from "../src/model/paquet";
 
 const OUT = process.argv[2];
 const JSON_OUT = process.argv.includes("--json");
@@ -84,7 +85,9 @@ for (const f of fichiers) {
   for (const d of fond) {
     const id = alias(d.ingredient);
     const e = r.parIngredient.get(id) ?? r.vus.get(id) ?? null;
-    const app = unitesReelles(e);
+    // Vingt-quatre pots valent six packs, pas vingt-quatre (T224) : l'app les
+    // convertit de même pour son plancher.
+    const app = unitesReelles(e, contenuDUnite(d.unite ?? ""), cat.rayons.pieces?.[id]?.grammes);
     const vrai = reelFond?.[id] ?? (reel[id] ?? 0) / parUnite(id, d.unite ?? "");
     const x = parId.get(id) ?? { croitATort: 0, oublie: 0, semaines: 0 };
     x.semaines++;
