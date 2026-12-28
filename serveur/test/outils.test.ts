@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { direLeMenu, type CuisineRecue } from "../src/cuisine.js";
-import { BORNES } from "../src/outils.js";
+import { BORNES, resumer } from "../src/outils.js";
 import { aujourdhui, decaler, lireJour } from "../src/jours.js";
 import { cuisine, ecouter, JETON_DEV, type Montee, monter } from "./aide.js";
 
@@ -262,6 +262,42 @@ describe("les outils", () => {
       expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-99"] })).texte).toContain("Ref inconnue");
       expect((await appeler(c, "proposer_reste_fini", { refs: ["lot-7", "lot-7"] })).texte).toContain("fini : soupe de courge");
       expect(m.boite.lu.propositions).toMatchObject([{ type: "restes-finis", restes: [{ ref: "lot-7", nom: "soupe de courge" }] }]);
+    });
+
+    it("proposer_cuisson garde les denrées dites, et refuse « avec » à côté d'une recette", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_cuisson", { plat: "riz aux œufs", avec: [{ nom: "riz" }, { nom: "œufs" }] });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toContain("denrées dites : riz, œufs");
+      expect(m.boite.lu.propositions[0]).toMatchObject({ type: "cuisson", avec: [{ nom: "riz" }, { nom: "œufs" }] });
+      expect(m.boite.lu.propositions[0]).not.toHaveProperty("recette");
+      const les2 = await appeler(c, "proposer_cuisson", { plat: "lasagnes", recette: "lasagnes", avec: [{ nom: "riz" }] });
+      expect(les2.erreur).toBe(true);
+      expect(les2.texte).toContain("« recette » et « avec »");
+      expect(m.boite.lu.propositions).toHaveLength(1);
+      const trop = await appeler(c, "proposer_cuisson", { plat: "x", avec: Array.from({ length: BORNES.articles + 1 }, (_, i) => ({ nom: `d${i}` })) });
+      expect(trop.erreur).toBe(true);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
+    it("proposer_cuisson transmet la quantité dite, à part du nom, et n'en ajoute pas", async () => {
+      const { c, m } = await avecCuisine();
+      const r = await appeler(c, "proposer_cuisson", {
+        plat: "riz, œufs et thon",
+        avec: [{ nom: "riz" }, { nom: "œufs", quantite: 2 }, { nom: "thon", quantite: 1, unite: "boîte" }],
+      });
+      expect(r.erreur).toBe(false);
+      expect(r.texte).toContain("denrées dites : riz, 2 œufs, 1 boîte thon");
+      const p = m.boite.lu.propositions[0] as { avec?: unknown };
+      expect(p.avec).toEqual([{ nom: "riz" }, { nom: "œufs", quantite: 2 }, { nom: "thon", quantite: 1, unite: "boîte" }]);
+      for (const x of [{ nom: "œufs", quantite: 0 }, { nom: "œufs", quantite: 10_001 }, { nom: "x".repeat(BORNES.texte + 1) }, { quantite: 2 }])
+        expect((await appeler(c, "proposer_cuisson", { plat: "x", avec: [x] })).erreur, JSON.stringify(x)).toBe(true);
+      expect(m.boite.lu.propositions).toHaveLength(1);
+    });
+
+    it("une proposition d'avant les quantités, de simples noms, se relit", () => {
+      const p = { type: "cuisson" as const, plat: "riz aux œufs", jour: "2026-12-27", avec: ["riz", "œufs"] };
+      expect(resumer(p)).toContain("denrées dites : riz, œufs");
     });
 
     it("proposer_cuisson garde ce qui a été dit du reste", async () => {

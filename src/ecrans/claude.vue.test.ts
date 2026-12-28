@@ -6,7 +6,7 @@ import type { LotStock } from "../db/schema";
 import { nomDuType } from "../model/typesLisibles";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
 import { hydraterStock } from "../db/stock";
-import { cuisinePourLaBoite, type CaseProposee, type Proposition } from "../model/boite";
+import { cuisinePourLaBoite, type CaseProposee, type DenreeDite, type Proposition } from "../model/boite";
 import { calculer } from "../model/calcul";
 import { lireCatalogue } from "../model/catalogue";
 import { creerJeu, SAUTE, type Jeu } from "../model/jeu";
@@ -19,10 +19,12 @@ import type { Catalogue } from "../model/types";
 import {
   chercherAuStock,
   cuisineAEnvoyer,
+  denreesDites,
   denreesDuPlatDit,
   denreesDuStock,
   lignesDArticles,
   lotsFinis,
+  nomEtDose,
   phraseDesRestes,
   planDeCuisson,
   planDuMenu,
@@ -375,6 +377,90 @@ describe("un repas dit, hors catalogue", () => {
     expect(chercherAuStock(stock(), "")).toEqual([]);
   });
 
+  test("les denrées dites : trouvées comme les remplacements, les inconnues dites à part", () => {
+    const { trouvees, absentes } = denreesDites(catalogue, stock(), ["œufs", "pates", "caviar", "Pesto"].map((nom) => ({ nom })), m.rejeu);
+    expect(trouvees.map((d) => d.id).sort()).toEqual(["oeufs", "pates", "pesto"]);
+    expect(absentes).toEqual(["caviar"]);
+    expect(denreesDites(catalogue, stock(), [], m.rejeu)).toEqual({ trouvees: [], aPreciser: [], absentes: [] });
+  });
+
+  describe("les mots dits, et ce que la carte en fait", () => {
+    // Le relevé du catalogue porte déjà : riz entamé, deux boîtes de thon, pommes de terre, compote.
+    const evts = [
+      "oeufs", "lait-coco", "haricots-rouges", "haricots-blancs", "courgettes", "courgettes-surgelees",
+      "epinards-surgeles", "poulet-filets-congeles", "jambon-cru", "yaourt-nature", "pates",
+    ].map((id) => entree(id, 1));
+    const n = monde({ evts });
+    const auStock = denreesDuStock(catalogue, evts, n.rejeu, "2026-10-19");
+    /** Ce que la carte montre : « [x] » coché, « [ ] » proposé, « ∅ » pas au stock. */
+    const carte = (...avec: (string | DenreeDite)[]): string => {
+      const r = denreesDites(catalogue, auStock, avec.map((x) => (typeof x === "string" ? { nom: x } : x)), n.rejeu);
+      return [
+        ...r.trouvees.map((d) => `[x] ${nomEtDose(d.nom, d.dose)}`),
+        ...r.aPreciser.flatMap((x) => x.denrees.map((d) => `[ ] ${nomEtDose(d.nom, d.dose)}`)),
+        ...r.absentes.map((x) => `∅ ${x}`),
+      ].join(", ");
+    };
+
+    test.each([
+      ["deux œufs", "[x] œufs × 2"],
+      ["œufs (3)", "[x] œufs × 3"],
+      ["œufs x2", "[x] œufs × 2"],
+      ["une demi-douzaine d'œufs", "[x] œufs × 6"],
+      ["thon", "[x] thon en boîte"],
+      ["thon (1 boîte)", "[x] thon en boîte × 1"],
+      ["deux boîtes de thon", "[x] thon en boîte × 2"],
+      ["thon à l'huile d'olive", "[x] thon en boîte"],
+      ["200 g de riz", "[x] riz · 200 g"],
+      ["riz", "[x] riz"],
+      ["épinards", "[x] épinards surgelés"],
+      ["trois tranches de jambon cru", "[x] jambon cru · 45 g"],
+    ])("« %s » : coché, avec la quantité dite", (dit, attendu) => expect(carte(dit)).toBe(attendu));
+
+    test.each([
+      ["reste de riz", "∅ reste de riz"],
+      ["un reste de riz", "∅ un reste de riz"],
+      ["riz (reste)", "∅ riz (reste)"],
+      ["riz cuit", "∅ riz cuit"],
+      ["pomme", "∅ pomme"],
+      ["deux pommes", "∅ deux pommes"],
+      ["lait", "∅ lait"],
+      ["caviar", "∅ caviar"],
+    ])("« %s » : un faux ami n'est ni coché ni proposé", (dit, attendu) => expect(carte(dit)).toBe(attendu));
+
+    test.each([
+      ["courgettes", "[ ] courgettes, [ ] courgettes (surgelées)"],
+      ["haricots", "[ ] haricots blancs, [ ] haricots rouges, [ ] pousses de haricot mungo"],
+      ["spaghetti", "[ ] pâtes"],
+      ["jambon", "[ ] jambon cru"],
+      ["poulet", "[ ] filets de poulet (congelés)"],
+      ["deux yaourts", "[ ] yaourt nature × 2"],
+    ])("« %s » : plusieurs possibles, ou de loin, proposé sans être coché", (dit, attendu) => expect(carte(dit)).toBe(attendu));
+
+    test("la quantité à part, comme le serveur la transmet", () => {
+      expect(carte({ nom: "riz" }, { nom: "œufs", quantite: 2 }, { nom: "thon", quantite: 1, unite: "boîte" })).toBe(
+        "[x] riz, [x] œufs × 2, [x] thon en boîte × 1",
+      );
+      // Dite deux fois, elle ne compte qu'une.
+      expect(carte({ nom: "deux œufs", quantite: 2 }, { nom: "boîte de thon", quantite: 1 })).toBe("[x] œufs × 2, [x] thon en boîte × 1");
+      // Deux sortes de la même denrée s'ajoutent.
+      expect(carte("une boîte de thon au naturel", "une boîte de thon à l'huile d'olive")).toBe("[x] thon en boîte × 2");
+      // Le reste peut se cacher dans l'unité : ce n'est toujours pas le paquet.
+      expect(carte({ nom: "riz", quantite: 1, unite: "reste" })).toBe("∅ reste de riz");
+    });
+
+    test("ce qui ne se convertit pas garde la prise d'office ; jamais plus que le stock", () => {
+      expect(carte({ nom: "riz", quantite: 2, unite: "bols" })).toBe("[x] riz");
+      expect(carte({ nom: "œufs", quantite: 200, unite: "g" })).toBe("[x] œufs");
+      // Un nombre nu ne vaut pas un paquet d'un kilo.
+      expect(carte("un riz")).toBe("[x] riz");
+      expect(carte("une portion de riz")).toBe("[x] riz");
+      expect(carte("3 pommes de terre")).toBe("[x] pomme de terre");
+      expect(carte({ nom: "œufs", quantite: 60 })).toBe("[x] œufs × 6");
+      expect(carte("cinq boîtes de thon")).toBe("[x] thon en boîte × 2");
+    });
+  });
+
   test("le repas : celui qui est dit, sinon l'heure ; les parts dites, sinon celles du foyer", () => {
     const q = (p: Dite) => repasHorsCatalogue(p, { catalogue, evts: m.evts, maintenant: LUNDI });
     expect(q(dite())).toMatchObject({ jour: "2026-10-19", repas: "diner", parts: catalogue.foyer.parts, deja: false });
@@ -397,6 +483,7 @@ describe("un repas dit, hors catalogue", () => {
     expect(prises.map((x) => x.ingredient)).toEqual(["pates", "pesto"]);
     expect(phraseDesPrises([{ ingredient: "pesto" }], (id) => id)).toBe("1 pesto");
     expect(phraseDesPrises([{ ingredient: "pates", grammes: 120 }], () => "pâtes")).toBe("120 g de pâtes");
+    expect(phraseDesPrises([{ ingredient: "oeufs", pieces: 2 }, { ingredient: "creme", grammes: 200, ml: true }], (id) => id)).toBe("oeufs × 2, creme · 20 cl");
     expect(phraseDesPrises([], (id) => id)).toBe("rien du stock");
   });
 });

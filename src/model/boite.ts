@@ -17,6 +17,9 @@ export interface ArticlePropose {
   ingredient?: string;
 }
 
+/** Une denrée d'un repas sans recette : la quantité à part, si elle a été dite. */
+export type DenreeDite = Omit<ArticlePropose, "ingredient">;
+
 /** La ref d'un plat prêt, comme `lire_le_stock` la donne. */
 export const refDuLot = (id: number | string): string => `lot-${id}`;
 
@@ -47,6 +50,8 @@ export type ContenuPropose =
       repas?: Repas;
       jour: string;
       remplacements?: { de: string; par: string }[];
+      /** Hors catalogue : les denrées que le foyer a nommées. Exclusif avec `recette`. */
+      avec?: DenreeDite[];
       reste?: RestePropose;
       note?: string;
     }
@@ -181,6 +186,15 @@ export function lireProposition(v: unknown): Proposition | null {
             .filter((r): r is { de: string; par: string } => !!r)
             .slice(0, 20)
         : undefined;
+      // De simples noms, ou la quantité à part : le serveur et l'app ne se
+      // mettent pas à jour au même instant.
+      const avec = Array.isArray(p["avec"])
+        ? p["avec"]
+            .map((x) => lireArticle(typeof x === "string" ? { nom: x } : x))
+            .filter((x) => !!x)
+            .map(({ ingredient: _, ...x }): DenreeDite => x)
+            .slice(0, 20)
+        : undefined;
       return {
         ...tete,
         ...sans({
@@ -191,6 +205,7 @@ export function lireProposition(v: unknown): Proposition | null {
           parts: partsValides(p["parts"]),
           repas,
           remplacements: remp?.length ? remp : undefined,
+          avec: avec?.length ? avec : undefined,
           reste: reste === "frigo" || reste === "congelo" || reste === "rien" ? (reste as RestePropose) : undefined,
           note: txt(p["note"], 200),
         }),
