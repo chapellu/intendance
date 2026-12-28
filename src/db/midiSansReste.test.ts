@@ -89,6 +89,23 @@ describe("T206 — la ration se compte après le déjeuner, une fois", () => {
     expect(await oeufs()).toBeCloseTo(avantOeufs - 4 / 6);
   });
 
+  // T236 — la ration portait l'heure d'ouverture de l'app, et passait après.
+  test.each([
+    ["rentrés avant le déjeuner, elle en prend", 11, 1 - 4 / 6],
+    ["rentrés après le déjeuner, l'app rouverte plus tard : elle n'y touche pas", 14, 1],
+  ])("les œufs %s", async (_, heure, attendu) => {
+    const id = await journaliserEntree(
+      base,
+      [{ ingredient: "oeufs", unites: 1, parUnite: { amount: 6, unit: "pièce" }, zone: null, etat: "frais" }],
+      new Date(2026, 11, 28, heure),
+    );
+    await base.evenements.update(id, { maj: new Date(2026, 11, 28, heure).getTime() });
+    await consommerLesRoutines(base, catalogue, apres);
+    expect(await rations()).toHaveLength(1);
+    const e = rejouer(catalogue, await lireJournal(base), contexte(catalogue), LUNDI).parIngredient.get("oeufs");
+    expect(unitesReelles(e ?? null)).toBeCloseTo(attendu);
+  });
+
   test("un reste de deux parts : l'omelette ne compte que la part qui manque", async () => {
     await base.stock.add(reste("2-repas"));
     await consommerLesRoutines(base, catalogue, apres);

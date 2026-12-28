@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nginx
-          image: ghcr.io/chapellu/intendance:1aa91bcd727cffa264a2180ebd5dd0295806d912
+          image: ghcr.io/chapellu/intendance:eb5902364a20fe03386047dc8d92ed03a81c0623
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

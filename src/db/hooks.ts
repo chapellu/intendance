@@ -27,6 +27,8 @@ import type { Savoir } from "../model/scoring";
 import type { LigneAAcheter } from "../model/aAcheter";
 import type { AchatsDuProduit } from "../model/rythmeMaison";
 import { lireAAcheter } from "./aAcheter";
+import { lireRetraits } from "./retires";
+import type { Retrait } from "../model/retires";
 import { lireAchatsMaison } from "./achatsMaison";
 import { lireCourses } from "./courses";
 import { hydraterGardeManger } from "./gardeManger";
@@ -338,6 +340,11 @@ export function useCourses(): Map<string, EtatCourse> | undefined {
 /** T215 — les lignes posées à la main sur la liste, satisfaites ou non. */
 export function useAAcheter(): LigneAAcheter[] | undefined {
   return useLiveQuery(() => lireAAcheter(base), []);
+}
+
+/** Les articles retirés de la liste, par ingrédient — T237. */
+export function useRetraits(): Map<string, Retrait> | undefined {
+  return useLiveQuery(() => lireRetraits(base), []);
 }
 
 /** Le stock réel, vivant. */

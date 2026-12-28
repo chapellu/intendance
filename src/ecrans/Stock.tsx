@@ -81,6 +81,7 @@ import {
 } from "../ui/kit";
 import { SorteEtUnite, useSaisie } from "../ui/SorteEtUnite";
 import {
+  correspond,
   baisserPlancher,
   conseilDe,
   eteint,
@@ -641,11 +642,10 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
       geste={
         <Bouton
           variante="discret"
-          nom={ouvert ? "fermer les planchers du congélateur" : "en ajouter un au congélateur"}
-          ouvert={ouvert}
-          onClick={() => setOuvert(!ouvert)}
+          nom="en ajouter un au congélateur"
+          onClick={() => setOuvert(true)}
         >
-          {ouvert ? "Fermer" : "En ajouter"}
+          En ajouter
         </Bouton>
       }
     >
@@ -698,22 +698,16 @@ function Planchers({ vue }: { vue: PlanchersVue | null }) {
       {/* CE QUI N'EST PAS DANS LA LISTE NE VA PAS AU CONGÉLATEUR : un plancher
           compte des portions au tiroir. */}
       {ouvert ? (
-        <div className="co-espace">
-          <div className="nom">Sur quoi&nbsp;?</div>
-          {vue.libres.map((p) => (
-            <div key={p.type} className="co-lot">
-              <span className="corps">
-                <div className="nom">{p.nom}</div>
-                <div className="ou">
-                  {p.a} en stock · {p.refuse ? "déjà écarté · " : ""}
-                  {p.population === "apport" ? "de quoi accélérer un soir" : "un dîner d’avance"}
-                  {p.plats.length ? ` · ${p.plats.join(", ")}` : ""}
-                </div>
-              </span>
-              <Bouton onClick={() => void poserPlancher(base, p.type, 1)}>En garder 1</Bouton>
-            </div>
-          ))}
-        </div>
+        <SurQuoi
+          titre="À garder au congélo"
+          lignes={vue.libres.map((p) => ({
+            cle: p.type,
+            nom: p.nom,
+            detail: `${p.a} en stock · ${p.refuse ? "déjà écarté · " : ""}${p.population === "apport" ? "de quoi accélérer un soir" : "un dîner d’avance"}${p.plats.length ? ` · ${p.plats.join(", ")}` : ""}`,
+          }))}
+          suivre={(type) => poserPlancher(base, type, 1)}
+          onFerme={() => setOuvert(false)}
+        />
       ) : null}
     </Section>
   );
@@ -743,6 +737,59 @@ function EnPrendreMoins({ jeu, journal }: { jeu: Jeu; journal: Evenement[] | und
         </div>
       ))}
     </Section>
+  );
+}
+
+/**
+ * « En ajouter » : choisir ce qu'on veut suivre.
+ *
+ * T238 — UNE FEUILLE, PAS UNE LISTE SOUS LA LISTE. Elle s'ouvrait après tout ce
+ * qui est déjà suivi : avec quarante essentiels, plusieurs écrans plus bas, et le
+ * bouton semblait ne rien faire.
+ */
+function SurQuoi({
+  titre,
+  lignes,
+  suivre,
+  note,
+  onFerme,
+}: {
+  titre: string;
+  lignes: readonly { cle: string; nom: string; detail: string }[];
+  suivre: (cle: string) => Promise<void>;
+  note?: string;
+  onFerme: () => void;
+}) {
+  const [cherche, setCherche] = useState("");
+  const [ajoute, setAjoute] = useState<string | null>(null);
+  const vues = lignes.filter((l) => correspond([l.nom], cherche));
+  return (
+    <Feuille titre={titre} onFerme={onFerme}>
+      <Pile>
+        <Recherche nom="chercher quoi suivre" invite="Chercher…" valeur={cherche} onChange={setCherche} />
+        <div role="status">{ajoute ? <Note>{ajoute} : suivi, à en garder 1.</Note> : null}</div>
+        <div>
+          {vues.map((l) => (
+            <div key={l.cle} className="co-lot">
+              <span className="corps">
+                <div className="nom">{l.nom}</div>
+                <div className="ou">{l.detail}</div>
+              </span>
+              <Bouton
+                onClick={() => {
+                  setAjoute(l.nom);
+                  void suivre(l.cle);
+                }}
+              >
+                En garder 1
+              </Bouton>
+            </div>
+          ))}
+        </div>
+        {vues.length ? null : <Vide>{cherche ? "Rien de tel, ou c’est déjà suivi." : "Tout est déjà suivi."}</Vide>}
+        {note ? <Note>{note}</Note> : null}
+      </Pile>
+    </Feuille>
   );
 }
 
@@ -968,11 +1015,10 @@ function PlanchersDenrees({ vue }: { vue: PlanchersDenreesVue | null }) {
       geste={
         <Bouton
           variante="discret"
-          nom={ouvert ? "fermer les planchers du placard" : "en ajouter un au placard"}
-          ouvert={ouvert}
-          onClick={() => setOuvert(!ouvert)}
+          nom="en ajouter un au placard"
+          onClick={() => setOuvert(true)}
         >
-          {ouvert ? "Fermer" : "En ajouter"}
+          En ajouter
         </Bouton>
       }
     >
@@ -1026,26 +1072,21 @@ function PlanchersDenrees({ vue }: { vue: PlanchersDenreesVue | null }) {
       {vue.manquent ? <div className="geste">{vue.manquent}</div> : null}
 
       {ouvert ? (
-        <div className="co-espace">
-          <div className="nom">Sur quoi&nbsp;?</div>
-          {vue.libres.map((p) => (
-            <div key={p.ingredient} className="co-lot">
-              <span className="corps">
-                <div className="nom">{p.nom}</div>
-                <div className="ou">
-                  {p.usage === "apero" ? "pour l’apéro · " : ""}
-                  {p.a} en stock
-                </div>
-              </span>
-              <Bouton onClick={() => void poserPlancherDenree(base, p.ingredient, 1)}>En garder 1</Bouton>
-            </div>
-          ))}
-          {/* T46 — CE QUI EST INTERDIT SE NOMME. Un placard où quatre denrées
-              n'offrent pas le bouton, sans un mot, ressemble à une panne ; et la
-              raison est la partie intéressante, puisqu'elle vient de ce que
-              l'app peut honnêtement savoir. */}
-          {vue.ecartes ? <Note>Ne se suivent pas (l’app ne sait pas les compter)&nbsp;: {vue.ecartes}.</Note> : null}
-        </div>
+        // T46 — CE QUI EST INTERDIT SE NOMME. Un placard où quatre denrées
+        // n'offrent pas le bouton, sans un mot, ressemble à une panne ; et la
+        // raison est la partie intéressante, puisqu'elle vient de ce que l'app
+        // peut honnêtement savoir.
+        <SurQuoi
+          titre="À garder au placard"
+          lignes={vue.libres.map((p) => ({
+            cle: p.ingredient,
+            nom: p.nom,
+            detail: `${p.usage === "apero" ? "pour l’apéro · " : ""}${p.a} en stock`,
+          }))}
+          suivre={(id) => poserPlancherDenree(base, id, 1)}
+          onFerme={() => setOuvert(false)}
+          {...(vue.ecartes ? { note: `Ne se suivent pas (l’app ne sait pas les compter) : ${vue.ecartes}.` } : {})}
+        />
       ) : null}
     </Section>
   );

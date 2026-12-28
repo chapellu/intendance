@@ -27,7 +27,8 @@ import {
   viderCourses,
 } from "../db";
 import { annulerEvenement, observerIngredient } from "../db/journal";
-import { ajouterALaListe, redemander, remettreALaListe, retirerDeLaListe } from "../db/aAcheter";
+import { ajouterALaListe, redemander, remettreALaListe } from "../db/aAcheter";
+import { cesserDeGarder, remettreArticle, retirerArticle } from "../db/retires";
 import { lireAchatsTickets } from "../db/achatsTickets";
 import { useBudget } from "../db/budget";
 import { useCatalogue, useSemaine } from "../db/hooks";
@@ -54,7 +55,7 @@ import {
   type Article,
   type VueCourses,
 } from "./courses.vue";
-import { correspond, nomEtSorte, pluriel } from "./stock.vue";
+import { correspond, pluriel } from "./stock.vue";
 import { nomLisibleDe } from "../ui/noms";
 import { AjouterAuStock } from "../ui/Ajouter";
 import {
@@ -63,6 +64,7 @@ import {
   Bouton,
   Depliant,
   LienBouton,
+  Ligne as LigneDuKit,
   Note,
   Partage,
   Pile,
@@ -145,9 +147,23 @@ function Contenu({
     }
     void (a.rentre ? rentrer(base, a.cle, false) : cocher(base, a.cle, !a.coche));
   };
-  const retirer = (m: LigneAAcheter) => {
-    void retirerDeLaListe(base, m);
-    setDernier({ texte: `${nomEtSorte(m.nom, m.variete ?? "")} retiré de la liste`, annuler: () => remettreALaListe(base, m, m) });
+  // T237 — TOUTE LIGNE SE RETIRE. Un plat qui en a besoin ne l'interdit
+  // plus, il se dit : on peut en avoir sans que l'app le sache, ou s'en passer.
+  const retirer = (a: Article) => {
+    const n = a.ligne.n;
+    const defaire = retirerArticle(base, {
+      ingredient: a.ligne.id,
+      mains: a.mains ?? (a.aLaMain ? [a.aLaMain] : []),
+      ...(n > 0 ? { ligne: { cle: a.cle, qty: a.ligne.qty } } : {}),
+    });
+    setDernier({
+      texte: `${a.ligne.nom} : retiré de la liste${n > 0 ? `, ${pluriel(n, "plat")} en demande${n > 1 ? "nt" : ""}` : ""}`,
+      annuler: async () => (await defaire)(),
+    });
+  };
+  const nePlusGarder = (a: Article) => {
+    const defaire = cesserDeGarder(base, a.ligne.id);
+    setDernier({ texte: `${a.ligne.nom} : seulement quand un plat en demande`, annuler: async () => (await defaire)() });
   };
 
   // LES DEUX GESTES QUI EMPORTENT PLUSIEURS LIGNES D'UN COUP SE DÉFONT (T220) :
@@ -208,6 +224,7 @@ function Contenu({
   const filtre = cherche.trim().length > 0;
   const garde = (a: Article) => correspond([a.ligne.nom, nomLisibleDe(a.ligne.id)], cherche);
   const rangesVus = ranges.filter(garde);
+  const retiresVus = vue.retires.filter(garde);
   const aRegarder = restants.filter((a) => a.aVerifier && garde(a));
   const trouves = restants.filter(garde).length;
   const suggestions = restants.map((a) => ({
@@ -273,9 +290,10 @@ function Contenu({
                 : `Tout est pris · ${vue.coches} dans le sac`
               : `${pluriel(aPrendre.length, "article")} à acheter${vue.coches ? ` · ${vue.coches} dans le sac` : ""}`}
           {nonPris.length > aPrendre.length ? ` · ${nonPris.length - aPrendre.length} à vérifier, en bas` : ""}
+          {nonPris.length && !vue.retires.length ? ". Glissez une ligne vers la gauche pour la retirer." : ""}
         </Note>
 
-        {restants.length + ranges.length > 0 ? (
+        {restants.length + ranges.length + vue.retires.length > 0 ? (
           <Recherche
             nom="chercher un article de la liste"
             invite="Chercher dans la liste…"
@@ -283,13 +301,13 @@ function Contenu({
             onChange={setCherche}
           />
         ) : null}
-        {filtre && trouves + rangesVus.length === 0 ? (
+        {filtre && trouves + rangesVus.length + retiresVus.length === 0 ? (
           <div data-testid="courses-rien">
             <Vide>Rien de tel sur la liste. Il en faut ? « + À acheter ». Déjà acheté ? « + J’ai acheté ».</Vide>
           </div>
         ) : null}
 
-        {restants.length === 0 && ranges.length === 0 ? (
+        {restants.length + ranges.length + vue.retires.length === 0 ? (
           <Vide>Les plats prévus tiennent avec ce qu’il y a déjà.</Vide>
         ) : null}
 
@@ -305,10 +323,8 @@ function Contenu({
                     a={a}
                     refs={refs}
                     onClick={() => toucher(a)}
-                    // Seule une ligne que RIEN d'autre ne demande se retire : le ✕
-                    // d'un article dû à un plat ferait croire que le plat s'en passe.
-                    // Une sorte, elle, peut : le fond revient sans sorte (T225).
-                    {...(a.aLaMain && a.ligne.n === 0 && (!a.plancher || a.ligne.variete) ? { onRetirer: () => retirer(a.aLaMain!) } : {})}
+                    // Dans le sac, on le repose d'abord : un toucher suffit.
+                    {...(a.coche ? {} : { onRetirer: () => retirer(a) })}
                   />
                 ))}
               </div>
@@ -324,7 +340,7 @@ function Contenu({
             <Pile espace="m">
               {aRegarder.map((a) => (
                 <div key={a.cle} data-testid="a-verifier">
-                  <Ligne a={a} refs={refs} onClick={() => toucher(a)} />
+                  <Ligne a={a} refs={refs} onClick={() => toucher(a)} {...(a.coche ? {} : { onRetirer: () => retirer(a) })} />
                   {a.coche ? null : (
                     <Partage>
                       <Bouton variante="secondaire" onClick={() => repondre(a, Math.max(1, Math.ceil(a.plancher!.niveau)))}>J’en ai</Bouton>
@@ -335,6 +351,27 @@ function Contenu({
               ))}
             </Pile>
           </Section>
+        ) : null}
+
+        {/* T237 — RETIRÉ N'EST PAS PERDU : ce qui manque à un plat se retrouve ici.
+            Et ce que le fond redemanderait chaque semaine se tait pour de bon. */}
+        {retiresVus.length ? (
+          <Depliant discret titre={`Retirés de la liste (${retiresVus.length})`} force={filtre}>
+            <Note>Ils peuvent revenir dans une semaine, ou avant si un plat en demande plus.</Note>
+            <Pile espace="m">
+              {retiresVus.map((a) => (
+                <div key={a.cle} data-testid="retire">
+                  <LigneDuKit nom={a.ligne.nom} sous={raisonDeLArticle(a)} montant={quantiteDeLArticle(a.ligne)} />
+                  <Rangee>
+                    <Bouton variante="secondaire" onClick={() => void remettreArticle(base, a.ligne.id)}>Remettre</Bouton>
+                    {a.plancher && !a.plancher.sansPlancher ? (
+                      <Bouton variante="discret" onClick={() => nePlusGarder(a)}>Ne plus en garder d’avance</Bouton>
+                    ) : null}
+                  </Rangee>
+                </div>
+              ))}
+            </Pile>
+          </Depliant>
         ) : null}
 
         {rangesVus.length ? (
@@ -439,11 +476,14 @@ function Ligne({
     </button>
   );
   if (!onRetirer) return bouton;
+  // GLISSER VERS LA GAUCHE, comme un message du téléphone. C'est un défilement du
+  // navigateur (`.co-main`), pas un geste écrit ici : la page défile toujours de
+  // haut en bas, et le bouton s'atteint aussi au clavier et au lecteur d'écran.
   return (
     <div className="co-main">
       {bouton}
       <button className="co-retirer" aria-label={`retirer ${a.ligne.nom} de la liste`} onClick={onRetirer}>
-        ✕
+        Retirer
       </button>
     </div>
   );

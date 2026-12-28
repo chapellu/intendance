@@ -7487,3 +7487,22 @@ Demandé le 28/12 : changer la quantité sur la fiche, comme sur Marmiton.
 - [x] Cuisiné, le stock descend de ce qu'on a fait et les restes grossissent d'autant
 - [x] Un plat bâti sur un objet entier (un poulet) va de lot en lot
 - [ ] Des invités devant un plat qui se garde : la fiche compte la table habituelle, le surplus en restes. « Rien gardé » le corrige à la fin
+
+## T236 — Le midi à son heure
+
+Vu le 28/12 : un parcours de bout en bout, vert le matin, rouge l'après-midi.
+
+- [x] La ration du midi sans reste portait l'heure d'ouverture de l'app : les œufs rentrés après le déjeuner étaient comptés mangés à midi
+
+## T237 — Retirer un article de la liste
+
+Demandé le 28/12, avec le geste des messages du téléphone.
+
+- [x] Toute ligne se glisse vers la gauche et découvre « Retirer » ; le geste s'annule
+- [x] Retiré, l'article se tait une semaine. Il revient avant si un plat en demande plus, ou si on le redemande à la main
+- [x] « Retirés de la liste », en bas, le remet, ou cesse d'en garder d'avance
+- [x] Le cockpit compte la même liste ; la copie pour le drive et Claude aussi
+
+## T238 — « En ajouter » ne faisait rien
+
+- [x] La liste des denrées à suivre s'ouvrait sous tout ce qui est déjà suivi, hors de vue. C'est une feuille, avec une recherche
