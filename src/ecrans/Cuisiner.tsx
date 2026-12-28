@@ -27,7 +27,7 @@ import {
   useObjets,
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
-import { facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
+import { quantiteACuire, type Calcul } from "../model/calcul";
 import { estUneFournee, lotsEnBoites, platDuSoir, titrePose } from "../model/repas";
 import { joue, type Jeu } from "../model/jeu";
 import { heureDe } from "../model/heures";
@@ -58,6 +58,8 @@ import {
   montrerMiseEnPlace,
   outilDe,
   phraseAussi,
+  mesureDeLaFiche,
+  phraseDesParts,
   phraseDuRole,
   pourLire,
   provenanceIngredient,
@@ -175,11 +177,7 @@ function Fiche({
   const clesM = steps.map((s) => cleMinuteur(creneau.jour, creneau.repas, p.id, s.id));
   const etape = Math.min(range, Math.max(0, steps.length - 1));
 
-  const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
-  const f = (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts);
-  // T142 — le midi de demain, mis de côté ce soir : compris dans `parts`, et
-  // c'est la sortie qui le range.
-  const midi = (i >= 0 && !lecture ? jeu.midi?.[i] : null) ?? 0;
+  const { parts, midi, f } = mesureDeLaFiche(jeu, calc, i, p, lecture);
   const pSoir = platDuSoir(p, midi);
 
   /**
@@ -325,6 +323,7 @@ function Fiche({
         i={i}
         p={p}
         parts={parts}
+        midi={midi}
         f={f}
         jeu={jeu}
         choix={choix}
@@ -359,6 +358,7 @@ function Fiche({
         i={i}
         p={p}
         parts={parts}
+        midi={midi}
         f={f}
         jeu={jeu}
         choix={choix}
@@ -384,7 +384,7 @@ function Fiche({
     return (
       <>
         {tete}
-        <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} />
+        <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} />
         <Pied>
           <Bouton large onClick={() => setIngr(false)}>
             Revenir à l’étape {etape + 1}
@@ -457,6 +457,7 @@ function Preparer({
   i,
   p,
   parts,
+  midi,
   f,
   jeu,
   choix,
@@ -469,6 +470,7 @@ function Preparer({
   i: number;
   p: Plat;
   parts: number;
+  midi: number;
   f: number;
   jeu: Jeu;
   choix: Readonly<Record<string, string>>;
@@ -491,7 +493,7 @@ function Preparer({
           <span>{muet.long}</span>
         </div>
       ) : null}
-      <Ingredients p={p} parts={parts} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir}>
+      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir}>
         {m.rien ? null : (
           <div className="co-mep">
             <Section titre="Pour ranger à la fin">
@@ -827,6 +829,7 @@ const LA = new Set(["en stock", "au garde-manger", "déjà là"]);
 function Ingredients({
   p,
   parts,
+  midi = 0,
   f,
   jeu,
   i,
@@ -843,6 +846,8 @@ function Ingredients({
   i: number;
   p: Plat;
   parts: number;
+  /** T142 — les parts mises de côté pour demain midi, comprises dans `parts`. */
+  midi?: number;
   f: number;
   // LE JEU, ET PLUS LE SEUL CATALOGUE : la provenance d'un ingrédient dépend de
   // ce qu'il reste au garde-manger, que le rejeu du journal repose sur le jeu.
@@ -875,11 +880,11 @@ function Ingredients({
         <span>
           {produit > parts + 0.05 ? (
             <>
-              <b>Recette entière : {fmt(produit)} parts</b> pour {fmt(parts)} ce soir{garde ? " — le reste se garde" : ""}.{" "}
+              <b>Recette entière : {fmt(produit)} parts.</b> {phraseDesParts(parts, midi, garde)}{" "}
             </>
           ) : (
             <>
-              <b>Pour {fmt(parts)} parts.</b>{" "}
+              <b>Pour {fmt(parts)} parts.</b> {midi ? phraseDesParts(parts, midi, false) : null}{" "}
             </>
           )}
           {/* LE RÔLE, DANS LA LIGNE QUI PORTE DÉJÀ LES PARTS, parce que c'est

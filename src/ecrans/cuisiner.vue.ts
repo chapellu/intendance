@@ -8,7 +8,7 @@
 
 import { POIDS_PIECE } from "../model/unites";
 import { retenir } from "../model/remplacants";
-import { commeIngredient, echelleTexte, quantiteACuire } from "../model/calcul";
+import { commeIngredient, echelleTexte, facteurAffiche, quantiteACuire, type Calcul } from "../model/calcul";
 import { dejaLaPour, ROLES, type Choix, type Jeu } from "../model/jeu";
 import type { Catalogue, Espace, Etape, Foyer, Ingredient, Outil, Plat } from "../model/types";
 import { fmt } from "../ui/format";
@@ -545,6 +545,37 @@ export function sansRecette(plat: Plat): SansRecette | null {
  */
 export function pourLire(platUrl: string | undefined, pose: Choix): boolean {
   return platUrl !== undefined && platUrl !== pose;
+}
+
+/**
+ * Pour combien on cuisine, dont demain midi, et le facteur de la recette — T232.
+ *
+ * LIRE UN AUTRE PLAT NE LUI PRÊTE PAS LES PARTS DU PLAT PRÉVU. « Je lance ça »
+ * agrandit le dîner de trois parts pour demain midi ; ouvrir ensuite la fiche
+ * d'un velouté disait « pour 5,5 ce soir » à une table de 2,5, au facteur du
+ * plat prévu — et le cuisiner notait 5,5 parts mangées. Le midi mis de côté
+ * reste à son plat.
+ */
+export function mesureDeLaFiche(
+  jeu: Pick<Jeu, "parts" | "midi" | "catalogue">,
+  calc: Pick<Calcul, "facteurs">,
+  i: number,
+  p: Plat,
+  lecture: boolean,
+): { parts: number; midi: number; f: number } {
+  const midi = (i >= 0 ? jeu.midi?.[i] : null) ?? 0;
+  const parts = (i >= 0 ? jeu.parts[i] : undefined) ?? jeu.catalogue.foyer.parts;
+  if (lecture) {
+    const table = parts - midi;
+    return { parts: table, midi: 0, f: facteurAffiche(p, table) };
+  }
+  return { parts, midi, f: (i >= 0 ? calc.facteurs[i] : undefined) || facteurAffiche(p, parts) };
+}
+
+/** « 2,5 à table, 3 pour demain midi ; le reste se garde. » */
+export function phraseDesParts(parts: number, midi: number, garde: boolean): string {
+  const table = midi ? `${fmt(parts - midi)} à table, ${fmt(midi)} pour demain midi` : `${fmt(parts)} à table`;
+  return `${table}${garde ? " ; le reste se garde" : ""}.`;
 }
 
 /**

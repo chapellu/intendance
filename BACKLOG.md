@@ -7446,3 +7446,16 @@ Décidé le 27/12, d'après l'année simulée (T230).
 - [ ] Le melon se jette encore un peu : l'année simulée ne le mange ni en entrée ni au dîner, à revoir à l'usage
 - [ ] De novembre à mars, encore 40 goûters sans fruit, souvent la veille des courses
 - [ ] Les cerises n'y sont pas : le noyau
+
+## T232 — Un déjeuner qui en est un, et des parts qui comptent juste
+
+Vu au téléphone les 27 et 28/12.
+
+- [x] « Pour 5,5 ce soir » à une table de 2,5 : lire un autre plat lui prêtait les parts et le facteur du plat prévu, demain midi compris. Le cuisiner notait 5,5 parts mangées
+- [x] La fiche du plat prévu sépare la table et demain midi
+- [x] Au midi, ce qui se fait en une demi-heure passe d'abord : l'écran proposait une tarte d'une heure et un mijoté
+- [x] Un reste ou un plat sans rien qui tienne au corps dit avec quoi le compléter, parmi ce qui est là
+- [x] Une quarantaine de plats faisables sans courses se cachaient sous « Voir plus », titre « Avec des courses ». Deux boutons, qui disent ce qu'ils cachent
+- [x] Cinq gâteaux sucrés se proposaient au dîner, faute de créneau
+- [ ] Le cockpit et « Repas » ne nomment pas toujours le même déjeuner : deux classements
+- [ ] Ce qui complète un reste ne se décompte pas du stock

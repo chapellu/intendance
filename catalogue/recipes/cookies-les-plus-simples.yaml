@@ -15,7 +15,8 @@
 recipe:
   id: cookies-les-plus-simples
   title: Les cookies les plus simples du monde
-  format: cake
+  # T232 — un dessert : sans créneau dit, il se proposait au dîner.
+  creneaux: [dessert]
   lang: fr
   source:
     author: Marie Chioca
