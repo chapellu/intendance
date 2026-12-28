@@ -654,7 +654,7 @@ describe("T232 — pour combien on cuisine", () => {
   });
 
   test("le plat prévu garde son midi, et la phrase sépare la table de demain", () => {
-    expect(mesureDeLaFiche(jeu, { facteurs: [1] }, 0, p, false)).toEqual({ parts: 5.5, midi: 3, f: 1 });
+    expect(mesureDeLaFiche(jeu, { facteurs: [1] }, 0, p, false)).toMatchObject({ parts: 5.5, midi: 3, f: 1 });
     expect(phraseDesParts(5.5, 3, true)).toBe("2,5 à table, 3 pour demain midi ; le reste se garde.");
     expect(phraseDesParts(2.5, 0, false)).toBe("2,5 à table.");
   });

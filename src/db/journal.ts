@@ -7,7 +7,7 @@
 // qu'on ne découvre qu'un mois plus tard, devant un congélateur qui ne
 // ressemble pas à l'écran.
 
-import { facteur } from "../model/calcul";
+import { facteurRegle } from "../model/calcul";
 import { accepte, bandRepas } from "../model/depot";
 import { contexte, rejouer, SACS, type Constat, type Evenement, type EvtCuisine, type EvtDevenir, type EvtPrecision, type EvtSansRecette, type LigneEntree, type PriseSansRecette } from "../model/journal";
 import { prisesDuRepas, type Depannage } from "../model/depannage";
@@ -48,6 +48,8 @@ export interface Cuisson {
   plat: Plat;
   /** Les parts au moment de cuisiner. Figées ici, jamais relues du foyer. */
   parts: number;
+  /** T235 — les parts cuisinées, quand la fiche les a réglées. */
+  cuisinees?: number | null;
   /**
    * T142 — les parts mises de côté pour le déjeuner de demain, COMPRISES dans
    * `parts` : la table en mange `parts − midi`. L'appelant passe le plat déjà
@@ -111,7 +113,7 @@ export interface Cuisson {
  */
 export async function journaliserCuisson(
   base: Base,
-  { jour, repas, plat, parts, rangement, sortie, rienGarde = false, remplacements, foyer, midi = 0, horsCreneau = false }: Cuisson,
+  { jour, repas, plat, parts, cuisinees, rangement, sortie, rienGarde = false, remplacements, foyer, midi = 0, horsCreneau = false }: Cuisson,
   aujourdhui = new Date(),
 ): Promise<number> {
   const saisi = jourISO(aujourdhui);
@@ -164,7 +166,7 @@ export async function journaliserCuisson(
     const rang = (l: LotStock) => (estNomme(l) ? 0 : reserves.has(String(l.id)) ? 2 : 1);
     // T153 — AU FACTEUR DE LA FICHE (T152) : des burgers pour 2,5 parts se
     // font en lot entier, et prennent leurs 400 g de lentilles, pas 250.
-    const fAcc = plat.portions > 0 ? facteur(plat, parts) : 1;
+    const fAcc = plat.portions > 0 ? facteurRegle(plat, parts, cuisinees) : 1;
     for (const acc of plat.accepts) {
       const candidats = (acc.type ? parType : servables)
         .filter((l) => !consomme.has(l.id!) && accepte({ type: l.type, kind: l.kind }, acc))
@@ -242,7 +244,7 @@ export async function journaliserCuisson(
       ? rangement
       : rienGarde
         ? []
-        : defaut(plat, parts, foyer ?? { parts, mangeurs: [] }, midi);
+        : defaut(plat, parts, foyer ?? { parts, mangeurs: [] }, midi, cuisinees);
     for (const r of aRanger) {
       const e = plat.emits[r.emit];
       if (!e) continue;
@@ -294,6 +296,7 @@ export async function journaliserCuisson(
     }
     const evt: EvtCuisine = {
       sorte: "cuisine", jour, saisi, repas, plat: plat.id, parts, maj,
+      ...(cuisinees ? { cuisinees } : {}),
       ...(sacs ? { sacs } : {}),
       ...(sortie ? { sortie } : {}),
       ...(remplacements && Object.keys(remplacements).length ? { remplacements } : {}),
@@ -317,8 +320,8 @@ export async function journaliserCuisson(
  *
  * (L'EFFET 2 AUSSI, DEPUIS T153 : un `accepts` prend au même facteur.)
  */
-const defaut = (plat: Plat, parts: number, foyer: Pick<Foyer, "parts" | "mangeurs">, midi = 0): RangementLot[] =>
-  restesApresTable(plat, facteur(plat, parts), parts - midi, foyer).map(({ emit, repas, qty }) => {
+const defaut = (plat: Plat, parts: number, foyer: Pick<Foyer, "parts" | "mangeurs">, midi = 0, cuisinees?: number | null): RangementLot[] =>
+  restesApresTable(plat, facteurRegle(plat, parts, cuisinees), parts - midi, foyer).map(({ emit, repas, qty }) => {
     const e = plat.emits[emit]!;
     return {
       emit,

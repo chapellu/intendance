@@ -155,6 +155,9 @@ export interface Jeu {
   /** Par créneau, le lot nommé pour ce repas (`DecisionCreneau.lot`), et le plat
    *  qui le prend. `null` : le plat prend ce que le dépôt lui sert. */
   lots?: ((LotVise & { plat: string }) | null)[];
+  /** T235 — par créneau, combien de parts en cuisiner, quand un doigt l'a dit pour
+   *  ce plat. `null` : la taille habituelle (`facteur`). */
+  aCuisiner?: ({ plat: string; parts: number } | null)[];
   /** Les parts se règlent PAR REPAS, pas une fois pour la semaine. Un dîner
    *  avec des amis, un midi tout seul et une gamelle à prévoir n'ont pas la
    *  même taille, et c'est la taille qui commande le panier et les restes. */
@@ -231,6 +234,7 @@ export function creerJeu(catalogue: Catalogue, nJours = 7, aujourdhui = new Date
     dejaLa: Array<DejaLa | null>(creneaux.length).fill(null),
     midi: Array<number | null>(creneaux.length).fill(null),
     deLaVeille: Array<string | null>(creneaux.length).fill(null),
+    aCuisiner: Array<{ plat: string; parts: number } | null>(creneaux.length).fill(null),
     lots: Array<null>(creneaux.length).fill(null),
     parts: Array<number>(creneaux.length).fill(catalogue.foyer.parts),
     // On démarre sur le premier créneau réellement choisi : personne ne pioche

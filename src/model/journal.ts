@@ -35,7 +35,7 @@
 // s'il reste de la bolognaise, alors qu'il suffit d'ouvrir le tiroir.
 
 import { repartir, retenir } from "./remplacants";
-import { facteur } from "./calcul";
+import { facteurRegle } from "./calcul";
 import { enUniteDeCompte, POIDS_PIECE } from "./unites";
 import type {
   Catalogue, Denree, Espace, Etat, Plat, Quantite, RepasId,
@@ -100,6 +100,9 @@ export interface EvtCuisine extends Commun {
    * changer rétroactivement ce qui a été mangé.
    */
   parts: number;
+  /** T235 — les parts cuisinées, quand la fiche les a réglées ; `parts` reste ce
+   *  que la table et demain midi mangent. Absent : la taille habituelle. */
+  cuisinees?: number;
   /**
    * La proposition de rangement a-t-elle été suivie — T99.
    *
@@ -1355,7 +1358,7 @@ export function rejouer(
       // six, la moitié des cookies, 62 % d'un dîner pour quatre —, et la farine
       // dérivait d'un sac par mois (année simulée n° 9), le beurre des
       // fournées aussi. Une ration de routine (`parts = portions`) n'y change rien.
-      const f = plat.portions > 0 ? facteur(plat, e.parts) : 1;
+      const f = plat.portions > 0 ? facteurRegle(plat, e.parts, e.cuisinees) : 1;
       // T167 — LA FARINE QU'ON A PRISE, PAS CELLE QUE LA RECETTE NOMME : le
       // choix de la fiche s'il y en a un, sinon ce qui a un lot. Et un fond
       // pesé qui ne suffit pas se complète avec l'option suivante (`repartir`).

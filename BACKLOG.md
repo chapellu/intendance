@@ -7477,3 +7477,13 @@ Vu au téléphone le 28/12 : la liste redemandait ce qu'il y avait déjà.
 - [x] Le cockpit nomme la première carte du midi de « Repas » ; son classement à part a disparu
 - [x] Le midi de « Repas » ne reprend plus le plat du dîner (T217 ne valait que pour le cockpit)
 - [x] Au midi, ce qui se fait avec le stock passe d'abord, même un jour de courses
+
+## T235 — Combien de parts ?
+
+Demandé le 28/12 : changer la quantité sur la fiche, comme sur Marmiton.
+
+- [x] « − n + » en tête de la fiche, avant de cuisiner : les ingrédients, les étapes et le récipient suivent
+- [x] Sur le plat prévu, le réglage reste, et la liste de courses achète pour cette quantité
+- [x] Cuisiné, le stock descend de ce qu'on a fait et les restes grossissent d'autant
+- [x] Un plat bâti sur un objet entier (un poulet) va de lot en lot
+- [ ] Des invités devant un plat qui se garde : la fiche compte la table habituelle, le surplus en restes. « Rien gardé » le corrige à la fin

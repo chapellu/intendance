@@ -104,6 +104,14 @@ export function facteur(plat: Plat, besoin: number): number {
   return facteurLot(plat, garde && besoin < plat.portions ? 1 : besoin / plat.portions);
 }
 
+/**
+ * T235 — le facteur quand un doigt a dit combien en cuisiner. « Pour 8 » veut dire
+ * huit parts, pas « le lot entier de la recette » ; seul un plat bâti sur un objet
+ * entier (un poulet) reste à l'entier.
+ */
+export const facteurRegle = (plat: Plat, parts: number, cuisinees?: number | null): number =>
+  cuisinees && plat.portions > 0 ? facteurLot(plat, cuisinees / plat.portions) : facteur(plat, parts);
+
 /** Exposé pour la fiche recette : elle doit pouvoir montrer les vraies
  *  quantités d'un plat qui n'est pas encore joué. */
 export const facteurAffiche = (plat: Plat, parts: number): number => facteur(plat, parts);
@@ -449,7 +457,8 @@ export function calculer(
     const ici: ReadonlySet<string> = deja.length ? new Set([...gardeManger, ...deja]) : gardeManger;
 
     const besoin = parts[i] ?? catalogue.foyer.parts;
-    const f = facteur(p, besoin);
+    const regle = jeu.aCuisiner?.[i];
+    const f = facteurRegle(p, besoin, regle?.plat === rid ? regle.parts : null);
     facteurs[i] = f;
     const lignes = [...p.ingredients];
     if (plein && p.sansReste) lignes.push(...p.sansReste.ingredients);
