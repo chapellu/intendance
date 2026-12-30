@@ -1,7 +1,7 @@
 // Ce que le catalogue de composants promet à l'écran — T217.
 
 import { expect, test } from "@playwright/test";
-import { attendreLApp } from "./parcours";
+import { attendreLApp, jourDeCoursesISO } from "./parcours";
 
 test("une feuille prend le focus, se ferme à Échap et rend le focus au bouton", async ({ page }) => {
   await page.goto("/#/cuisine/stock");
@@ -53,4 +53,34 @@ test("tout ce qui se touche sur les écrans du quotidien fait la taille d'un pou
       )
       .toEqual([]);
   }
+});
+
+// Le déjeuner proposé arrive une ou deux secondes APRÈS l'écran : le tour
+// ci-dessus, content dès qu'il ne voit rien de petit, passait le plus souvent
+// avant lui. Ici l'heure est posée, le stock est vide, et on attend le lien.
+test("le lien du déjeuner, qui arrive après les autres, fait aussi la taille d'un pouce", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${jourDeCoursesISO()}T08:00:00`));
+  await page.goto("/#/cockpit");
+  await attendreLApp(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((ok, ko) => {
+        const r = indexedDB.open("intendance");
+        r.onsuccess = () => {
+          const t = r.result.transaction("stock", "readwrite");
+          t.objectStore("stock").clear();
+          t.oncomplete = () => { r.result.close(); ok(); };
+          t.onerror = () => ko(t.error);
+        };
+        r.onerror = () => ko(r.error);
+      }),
+  );
+  await page.reload();
+  await attendreLApp(page);
+  const lien = page.locator('.co-note[data-repas="dejeuner"] a');
+  await expect(lien).toBeVisible({ timeout: 30_000 });
+  // Ligne par ligne : un titre long se plie en deux, et la boîte entière ferait
+  // passer une ligne trop basse.
+  const lignes = await lien.evaluate((a) => [...a.getClientRects()].map((r) => r.height));
+  expect(Math.min(...lignes)).toBeGreaterThanOrEqual(44);
 });
