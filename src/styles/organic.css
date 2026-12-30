@@ -860,7 +860,7 @@ a.co-apercu { color: inherit; text-decoration: none; }
 .co-tache.question { flex-direction: column; align-items: stretch; }
 .co-repas { display: flex; flex-direction: column; }
 /* Le lien reste dans sa phrase ; c'est sa marge intérieure qui fait la place du pouce. */
-.co-repas a { padding-block: var(--space-3); color: inherit; }
+.co-repas a { padding-block: calc((44px - 1em) / 2); color: inherit; }
 .co-tache .p {
   flex: none; font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
   text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
