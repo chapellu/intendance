@@ -15,7 +15,7 @@ import { cleDuCreneau, indexDuCreneau } from "../db/semaine";
 import { cleCreneau, jourISO, type LotStock } from "../db/schema";
 import type { ArticleResolu } from "../db/boite";
 import { caseDite, quantiteDite, refDuLot, type ArticlePropose, type CaseProposee, type CuisineBrute, type DenreeDite, type Proposition, type Repas } from "../model/boite";
-import { facteurAffiche, type Calcul } from "../model/calcul";
+import { facteurAffiche, prisesMaison, type Calcul } from "../model/calcul";
 import { prisesDuRepas } from "../model/depannage";
 import { ceQuiEstIci, estLa, suffitAuStock } from "../model/ici";
 import { estUneRation, faitUnRepas, joue, lotVise, SAUTE, type Jeu } from "../model/jeu";
@@ -645,7 +645,9 @@ export function planDeCuisson(
   const { remplacements, ignores } = lireRemplacements(catalogue, plat, p.remplacements ?? []);
 
   const pour = (ou: OuVaLeReste): Cuisson => {
-    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements,
+    // Dit de loin, c'est le même repas : ses lignes faites maison prennent leur boîte.
+    const maison = surSonCreneau ? prisesMaison(jeu, i, plat) : null;
+    const commun = { jour, repas, plat: pSoir, parts, midi, horsCreneau, remplacements, maison,
       // T235 — la taille réglée sur la fiche, quand Claude n'a pas dit la sienne.
       ...(!p.parts && surSonCreneau && jeu.aCuisiner?.[i]?.plat === plat.id ? { cuisinees: jeu.aCuisiner[i]!.parts } : {}),
       foyer: catalogue.foyer };

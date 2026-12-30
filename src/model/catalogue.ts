@@ -20,7 +20,7 @@ import type {
   Accept, Cadre, DecorDuPlan, Mur, PlanCuisine, RangementDuPlan, TeinteDecor, TeinteRangement,
   Accompagnement, Agression, Catalogue, Denree, DomaineNoeud, GenreNoeud, Emit, EmitKind, Espace, Etape, Etat,
   FamilleDeGarde, Fond, Format, Forme, Foyer, GardeManger, Ingredient, LigneStock, Nature, Outil,
-  MidiSansReste, Noeud, MaillonChaine, Plat, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
+  MidiSansReste, Noeud, MaillonChaine, Plat, Remplacement, Provenance, Quantite, Rattrapage, Role, Routine, Routines, Saisons, Source, Urgence, Usage, Zone,
 } from "./types";
 
 const ESPACES: readonly Espace[] = ["frigo", "congelo", "placard"];
@@ -416,6 +416,18 @@ function outils(v: unknown, ou: string): Record<string, Outil> {
   return table;
 }
 
+function remplacement(v: unknown, ou: string): Remplacement {
+  const r = obj(v, ou);
+  const pour: Record<string, Quantite> = {};
+  for (const [u, brut] of Object.entries(obj(r["pour"], `${ou}.pour`))) {
+    const q = obj(brut, `${ou}.pour.${u}`);
+    const amount = nombre(q["amount"], `${ou}.pour.${u}.amount`);
+    if (amount <= 0) throw new CatalogueInvalide(`${ou}.pour.${u}.amount`, "une quantité positive", amount);
+    pour[u] = { amount, unit: texte(q["unit"], `${ou}.pour.${u}.unit`) };
+  }
+  return { ingredient: texte(r["ingredient"], `${ou}.ingredient`), base: texte(r["base"], `${ou}.base`), pour };
+}
+
 /**
  * Les nœuds, validés à la frontière : un genre, un domaine, un prérequis ou une
  * capacité inconnus font échouer le chargement en disant OÙ. Un prérequis qui
@@ -442,6 +454,7 @@ function noeuds(v: unknown, ou: string, capacites: ReadonlySet<string>): Noeud[]
       cout,
       acte: texte(o["acte"], `${ou}[${i}].acte`),
       acquis: booleen(o["acquis"], `${ou}[${i}].acquis`),
+      ...(o["remplace"] != null ? { remplace: remplacement(o["remplace"], `${ou}[${i}].remplace`) } : {}),
     };
   });
   const ids = new Set<string>();
@@ -960,6 +973,12 @@ export function lireCatalogue(brut: unknown): Catalogue {
   // pas savoir si l'autre existe. Un dîner du fond qui ne désigne aucun plat
   // ne s'afficherait nulle part ; une denrée qui vise une famille inconnue
   // perdrait son conseil sans le dire.
+  // Un savoir-faire qui remplace un ingrédient par une base que le catalogue
+  // n'a pas ferait proposer « fait maison » sans rien à cuisiner.
+  lesNoeuds.forEach((n, i) => {
+    if (n.remplace && !vus.has(n.remplace.base))
+      throw new CatalogueInvalide(`noeuds[${i}].remplace.base`, "l'id d'une recette du catalogue", n.remplace.base);
+  });
   for (const d of leFond.diners)
     if (!vus.has(d.plat)) throw new CatalogueInvalide("fond.diners", "l'id d'un plat", d.plat);
   const idsFamilles = new Set(familles.map((f) => f.id));

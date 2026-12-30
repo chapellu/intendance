@@ -13,8 +13,9 @@
 
 import { retenir } from "./remplacants";
 import { enUniteDeCompte } from "./unites";
-import { bandRepas, Depot, horlogesDu, qteDe, type LigneDepot, type Prise } from "./depot";
-import { dateDe, dejaLaPour, joue, lotsReserves, lotVise, type Jeu } from "./jeu";
+import { bandRepas, Depot, horlogesDu, qteDe, type Horloges, type LigneDepot, type Prise } from "./depot";
+import { dateDe, dejaLaPour, joue, lotsReserves, lotVise, maisonPour, type Jeu } from "./jeu";
+import { enBase, maisons } from "./noeuds";
 import { boitesDeLaLigne, boitesDuCatalogue, phraseBoites, type Boite } from "./paquet";
 import { platDuSoir } from "./restes";
 import type {
@@ -307,6 +308,55 @@ export interface BilanEspace {
   deborde: boolean;
 }
 
+/**
+ * Une ligne achetée qu'un repas remplace par sa base maison (`DecisionCreneau.maison`).
+ * `stock` : la base est déjà là, boîte du congélo ou reste du frigo ; `a-preparer` :
+ * un lot de la base entre dans la semaine, ses ingrédients au panier.
+ */
+export interface LigneMaison {
+  creneau: number;
+  /** L'id d'achat remplacé, alias résolu. */
+  ingredient: string;
+  /** La recette de base. */
+  base: string;
+  depuis: "stock" | "a-preparer";
+}
+
+/** Ce qu'une ligne faite maison prend à sa base, pour UNE fois la recette. */
+export interface BesoinMaison {
+  /** L'id d'achat remplacé, alias résolu. */
+  ingredient: string;
+  /** Le type de la base : ce que porte la boîte. */
+  type: string;
+  qty: Quantite;
+}
+
+/** Ce que la cuisson retire des boîtes maison, et sur quelles horloges : une
+ *  boîte du frigo que la projection refuse, la cuisson ne la prend pas non plus. */
+export interface PrisesMaison {
+  besoins: readonly BesoinMaison[];
+  horloges: Horloges;
+}
+
+/**
+ * Le repas du créneau `i`, cuisiné : ce que ses lignes « fait maison » prennent,
+ * ou `null` quand il n'en a aucune. La même lecture que `calculer` — un savoir-
+ * faire acquis, une unité qui se convertit —, sans laquelle le choix dort.
+ */
+export function prisesMaison(jeu: Jeu, i: number, plat: Plat): PrisesMaison | null {
+  const { catalogue } = jeu;
+  const voulues = new Set(maisonPour(jeu, i, plat.id));
+  if (!voulues.size) return null;
+  const lesMaisons = maisons(catalogue);
+  const besoins = plat.ingredients.flatMap((x): BesoinMaison[] => {
+    const id = alias(catalogue, x.id);
+    const m = !x.base && voulues.has(id) ? lesMaisons.get(id) : undefined;
+    const qty = m && enBase(m, x.qty, x.unit);
+    return m && qty ? [{ ingredient: id, type: m.lot.type, qty }] : [];
+  });
+  return besoins.length ? { besoins, horloges: horlogesDu(catalogue) } : null;
+}
+
 export interface Calcul {
   panier: Map<string, LignePanier>;
   /**
@@ -322,6 +372,8 @@ export interface Calcul {
    *  `garde-manger` (il en reste, quantité inconnue — quatre boîtes de maïs). */
   aVerifier: Map<string, { nom: string; prov: Provenance }>;
   chaine: LigneChaine[];
+  /** Les lignes qu'un repas fait maison, et d'où sort la base. */
+  maison: LigneMaison[];
   pleinTarif: PleinTarif[];
   manques: Manque[];
   partis: LotParti[];
@@ -400,6 +452,7 @@ export function calculer(
     catalogue.gardeManger.denrees.filter((d) => d.industriel).map((d) => alias(catalogue, d.ingredient)),
   );
   const chaine: LigneChaine[] = [];
+  const maison: LigneMaison[] = [];
   const pleinTarif: PleinTarif[] = [];
   const manques: Manque[] = [];
   const partis: LotParti[] = [];
@@ -463,7 +516,54 @@ export function calculer(
     const lignes = [...p.ingredients];
     if (plein && p.sansReste) lignes.push(...p.sansReste.ingredients);
 
-    const auPanier = (ligne: Ingredient, echelleLigne: number) => {
+    // « FAIT MAISON » : ce que le doigt a choisi, si un savoir-faire acquis
+    // remplace encore l'ingrédient. Sans lui `lesMaisons` est vide et la ligne
+    // suit son chemin d'avant, au centime près.
+    const voulues = new Set(maisonPour(jeu, i, rid));
+    const lesMaisons = voulues.size ? maisons(catalogue) : null;
+    // Ce que ces bases emploient, remplaçants compris : le plat n'est plus seul à
+    // y prendre, et ses carottes « déjà là » se recomptent avec celles du bouillon.
+    const partages = new Set(
+      [...voulues].flatMap((id) => lesMaisons?.get(id)?.base.ingredients ?? [])
+        .flatMap((x) => [x.id, ...(x.remplacants ?? []).map((r) => r.id)])
+        .map((id) => alias(catalogue, id)),
+    );
+    const faitMaison = (ligne: Ingredient, echelleLigne: number): boolean => {
+      const cid = alias(catalogue, ligne.id);
+      const m = voulues.has(cid) ? lesMaisons?.get(cid) : undefined;
+      const besoin = m && enBase(m, ligne.qty * echelleLigne, ligne.unit);
+      if (!m || !besoin) return false;
+      const acc: Accept = { type: m.lot.type, kind: null, requis: false, qty: besoin, mere: null };
+      // D'ABORD LE STOCK : une boîte de cette base au congélo ou au frigo se
+      // prend avant qu'on en cuisine une autre.
+      const pr = depot.prelever(acc, date, visee);
+      if (pr.trouve)
+        chaine.push({
+          creneau: i, type: pr.out!.type, depuis: pr.out!.from, age: pr.age,
+          fraction: fractionDeLaPrise(depot, pr, date), pris: pr.pris, unite: pr.unite,
+          manque: pr.manque, recit: pr.raconte(), refs: pr.sources.flatMap((s) => s.ligne.ref ?? []),
+        });
+      const manque = pr.trouve ? pr.manque : besoin.amount;
+      let lots = 0;
+      if (manque > 1e-9) {
+        // PUIS UN LOT, qui entre dans la semaine comme toute base : ses
+        // ingrédients au panier, sa sortie au dépôt — ce que ce repas n'en prend
+        // pas reste pour le suivant.
+        lots = Math.ceil(manque / m.lot.qty.amount - 1e-9);
+        for (const l of m.base.ingredients) auPanier(l, lots, true);
+        depot.ajouter(
+          { ...m.lot, qty: { amount: m.lot.qty.amount * lots, unit: m.lot.qty.unit } },
+          { born: date, source: m.base.id, location: "frigo" },
+        );
+        depot.prelever({ ...acc, qty: { amount: manque, unit: besoin.unit } }, date, visee);
+      }
+      maison.push({ creneau: i, ingredient: cid, base: m.base.id, depuis: lots ? "a-preparer" : "stock" });
+      provenances.chaine = (provenances.chaine ?? 0) + 1;
+      return true;
+    };
+
+    const auPanier = (ligne: Ingredient, echelleLigne: number, sansMaison = false) => {
+      if (!sansMaison && faitMaison(ligne, echelleLigne)) return;
       // T167 — LA FARINE D'ÉPEAUTRE AU PLACARD FAIT LE PAIN : la ligne prend
       // ce qui est là avant de racheter ce que la recette nomme d'abord.
       const r = retenir(
@@ -500,9 +600,10 @@ export function calculer(
       const besoinDeLaLigne = u.qty * echelleLigne;
       const entier = boitesDeLaLigne(boite, besoinDeLaLigne, u.unit)?.quantite ?? echelle(u.qty, u.unit, echelleLigne);
       // T233 — « IL Y EN A » N'EST PAS « IL Y EN A ASSEZ » : ce qui manque va au
-      // panier. Ce que la carte a tenu pour là (`deja`) l'était en quantité.
-      const manque =
-        prov === "garde-manger" && !industriels.has(cid) && !deja.includes(cid) ? puiser(cid, besoinDeLaLigne, u.unit) : 0;
+      // panier. Ce que la carte a tenu pour là (`deja`) l'était en quantité, pour
+      // le plat seul : ce qu'une base maison y prend aussi se compte.
+      const tenu = deja.includes(cid) && !partages.has(cid);
+      const manque = prov === "garde-manger" && !industriels.has(cid) && !tenu ? puiser(cid, besoinDeLaLigne, u.unit) : 0;
       const dite: Provenance = manque > 0 ? "courses" : prov;
       provenances[dite] = (provenances[dite] ?? 0) + 1;
       // T143 — UN INDUSTRIEL NE S'ACHÈTE PLUS. La recette le finit s'il est là
@@ -546,7 +647,7 @@ export function calculer(
   });
 
   return {
-    panier, couverts, aVerifier, chaine, pleinTarif, manques, partis, provenances, facteurs, depot,
+    panier, couverts, aVerifier, chaine, maison, pleinTarif, manques, partis, provenances, facteurs, depot,
     stockage: bilanStockage(jeu, choix, jetes, facteurs, depot, cuisines),
   };
 }

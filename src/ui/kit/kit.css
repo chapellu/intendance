@@ -2,6 +2,7 @@
    dur : `garde.test.ts` le vérifie. */
 .k-titre { margin: 0; }
 .k-note { margin: 0; }
+.k-annonce { scroll-margin-block: var(--space-4); }
 .k-section-titre { font-family: var(--font-body); line-height: 1.55; margin: 0; }
 
 .k-pile { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -10,6 +11,7 @@
 /* L'espace vient de la pile : les listes du système portent leur marge entre
    voisins, qui s'y ajouterait. */
 .k-pile.k-pile > * { margin-block: 0; }
+ul.k-pile { list-style: none; margin: 0; padding: 0; }
 
 .k-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
@@ -79,6 +81,18 @@
 .k-depliant-titre { text-align: left; white-space: normal; }
 .k-depliant-detail { display: block; font-weight: 400; color: var(--color-neutral-700); }
 .k-depliant-corps { padding-top: var(--space-3); }
+/* La carte : le geste d'une ligne est dans son cadre, sous ce qu'elle dit. Il
+   flottait entre deux lignes, et rien ne disait laquelle il touchait. */
+.k-depliant-carte {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+}
+.k-depliant-carte > .btn { padding-inline: 0; color: inherit; text-align: left; }
+/* Rien à ouvrir : la même allure, sans rien promettre au doigt. */
+.k-depliant-lu.k-depliant-lu { min-height: 0; background: none; cursor: default; }
+.k-depliant-carte > .k-depliant-corps { padding: 0; }
+.k-depliant-carte .k-depliant-corps .btn { justify-content: flex-start; padding-inline: 0; text-align: left; }
 
 @media (prefers-reduced-motion: reduce) {
   .k-chevron { transition: none; }

@@ -19,6 +19,7 @@
 // PAS DE SEMAINE PLANIFIÉE. Le foyer la refuse (#66) : chaque fonction ici
 // répond à « aujourd'hui » ou à « demain midi », jamais à « mardi prochain ».
 
+import { outilsQuiManquent } from "./acquisitions";
 import { bandRepas, Depot, horlogesDu, type LotInitial } from "./depot";
 import { HEURE } from "./heures";
 import { joue, lotVise, type Jeu, type LotVise } from "./jeu";
@@ -712,9 +713,11 @@ export function fourneeAProposer(
     (catalogue.fond?.denrees ?? []).filter((d) => d.hebdo).map((d) => catalogue.rayons.aliases[d.ingredient] ?? d.ingredient),
   );
 
+  // UNE FOURNÉE SANS SON OUTIL NE SE PROPOSE PAS : des gaufres sans gaufrier.
+  const manquants = outilsQuiManquent(catalogue);
   const candidats = (repas: "gouter" | "petit-dejeuner") =>
     catalogue.plats
-      .filter((p) => routineNourrie(catalogue, p) === repas)
+      .filter((p) => routineNourrie(catalogue, p) === repas && !manquants(p).length)
       .map((p) => {
         const manque = manqueDeLaFournee(catalogue, p, iciPourLaFournee(catalogue, p, ici, auDelaDuGouter));
         return {

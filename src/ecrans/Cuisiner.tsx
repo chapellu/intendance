@@ -14,9 +14,10 @@
 // Port de `apps/proto-shell/comptoir.js` (`ecranCuisine`).
 
 import { useEffect, useState, type ReactNode } from "react";
-import { cleCreneau, cleDuCreneau, indexDuCreneau } from "../db";
+import { cleCreneau, cleDuCreneau, faireMaison, indexDuCreneau } from "../db";
 import { reglerCuisine } from "../db/semaine";
 import { useCatalogue, usePlacard, useSemaine } from "../db/hooks";
+import { outilDeclare, outilsQuiManquent, outilsQuiManquentALEtape } from "../model/acquisitions";
 import { dejaCuisine, jeNenAiPlus, journaliserCuisson, observerPoids, type RangementLot } from "../db/journal";
 import {
   cleEtape,
@@ -28,7 +29,7 @@ import {
   useObjets,
 } from "../db/reglages";
 import { base, jourISO } from "../db/schema";
-import { quantiteACuire, type Calcul } from "../model/calcul";
+import { prisesMaison, quantiteACuire, type Calcul } from "../model/calcul";
 import { estUneFournee, lotsEnBoites, platDuSoir, titrePose } from "../model/repas";
 import { joue, type Jeu } from "../model/jeu";
 import { heureDe } from "../model/heures";
@@ -43,6 +44,7 @@ import { AjouterAuStock } from "../ui/Ajouter";
 import { nomCourt, nomDeLOriginal, options, repartir } from "../model/remplacants";
 import { Bouton, Choix, Compteur, Note, Pied, Pile, Rangee, Section } from "../ui/kit";
 import { nomEspace } from "../ui/phrases";
+import { phraseIlFaut } from "./repertoire.vue";
 import {
   aArmer,
   aSortir,
@@ -56,7 +58,9 @@ import {
   miseEnPlace,
   minuteursAilleurs,
   ligneAvecRemplacant,
+  maisonDeLaLigne,
   montrerMiseEnPlace,
+  AUCUN_OUTIL,
   outilDe,
   phraseAussi,
   mesureDeLaFiche,
@@ -64,6 +68,7 @@ import {
   phraseDuRole,
   pourLire,
   provenanceIngredient,
+  type Provenance,
   resteCourt,
   quantitesDeLEtape,
   sansRecette,
@@ -236,6 +241,7 @@ function Fiche({
       sortie: marque,
       rienGarde,
       remplacements: choix,
+      maison: prisesMaison(jeu, i, p),
       foyer: jeu.catalogue.foyer,
     });
     return "note" as const;
@@ -335,6 +341,7 @@ function Fiche({
         midi={midi}
         f={f}
         jeu={jeu}
+        calc={calc}
         choix={choix}
         choisir={choisir}
         regle={cuisinees !== null}
@@ -372,6 +379,7 @@ function Fiche({
         midi={midi}
         f={f}
         jeu={jeu}
+        calc={calc}
         choix={choix}
         choisir={choisir}
         regle={cuisinees !== null}
@@ -397,7 +405,7 @@ function Fiche({
     return (
       <>
         {tete}
-        <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} />
+        <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} choix={choix} choisir={choisir} calc={calc} />
         <Pied>
           <Bouton large onClick={() => setIngr(false)}>
             Revenir à l’étape {etape + 1}
@@ -473,12 +481,14 @@ function Preparer({
   midi,
   f,
   jeu,
+  calc,
   choix,
   choisir,
   regle,
   regler,
   geste,
 }: {
+  calc: Calcul;
   /** « Revenir » quand on est allé voir ; « Sortir » quand on cuisine. */
   retour: "Revenir" | "Sortir";
   /** Le créneau de la fiche — pour ce que la carte de 15 h disait là. */
@@ -497,6 +507,9 @@ function Preparer({
 }) {
   const m = miseEnPlace(p, parts, f, jeu.catalogue.foyer);
   const muet = sansRecette(p);
+  // CE QUI MANQUE SE DIT ICI, PAS À L'ÉTAPE 3 DU GUIDE. Un repas posé reste posé
+  // quand on rend l'outil (« Ce qu'on sait faire ») : c'est la fiche qui prévient.
+  const ilFaut = phraseIlFaut(outilsQuiManquent(jeu.catalogue)(p));
   return (
     <>
       <Tete retour={retour} titre={(jeu.choix[i] === p.id && titrePose(jeu, i)) || p.titre}>
@@ -505,13 +518,9 @@ function Preparer({
       {/* LA FICHE LE DIT AVANT LA LISTE, PAS APRÈS — la plainte du 14/09, « tu
           m'as encore fourni une recette sans étapes ». Un écran qui se tait sur
           ce qui lui manque se lit comme un écran cassé. */}
-      {muet ? (
-        <div className="co-sansrecette">
-          <Icone nom="info" />
-          <span>{muet.long}</span>
-        </div>
-      ) : null}
-      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} regle={regle} regler={regler}>
+      {muet ? <Avis>{muet.long}</Avis> : null}
+      {ilFaut ? <Avis>{ilFaut.replace(/^i/, "I")}.</Avis> : null}
+      <Ingredients p={p} parts={parts} midi={midi} f={f} jeu={jeu} i={i} tient={m.recipient} choix={choix} choisir={choisir} calc={calc} regle={regle} regler={regler}>
         {m.rien ? null : (
           <div className="co-mep">
             <Section titre="Pour ranger à la fin">
@@ -540,6 +549,14 @@ function Preparer({
     </>
   );
 }
+
+/** Ce que la fiche dit avant sa liste : ce qui lui manque. */
+const Avis = ({ children }: { children: ReactNode }) => (
+  <div className="co-sansrecette">
+    <Icone nom="info" />
+    <span>{children}</span>
+  </div>
+);
 
 /** Les lignes « à ranger » identiques, comptées une fois. */
 function regrouper<L extends { location: unknown; quantite: string; boites: string | null }>(
@@ -854,10 +871,13 @@ function Ingredients({
   tient,
   choix = {},
   choisir,
+  calc,
   regle = false,
   regler,
   children,
 }: {
+  /** Le calcul de la semaine : d'où sort la base d'une ligne faite maison. */
+  calc?: Calcul;
   /** T167 — la farine prise, par `ref`, et le geste qui la change. */
   choix?: Readonly<Record<string, string>>;
   choisir?: (ref: string, id: string) => void;
@@ -966,7 +986,13 @@ function Ingredients({
       )}
       <div className="co-ing">
         {p.ingredients.map((x) => {
-          const prov = provenanceIngredient(jeu, x, { i, plat: p.id }, enStock, choix[x.ref]);
+          const maison = maisonDeLaLigne(jeu, i, p, x, f);
+          const faite = maison?.choisi ? calc?.maison.find((m) => m.creneau === i && m.ingredient === maison.id) : undefined;
+          // UNE LIGNE FAITE MAISON N'EST PLUS À ACHETER NI À VÉRIFIER : la base la
+          // remplace, prise au stock ou à préparer. Les remplaçants ne s'y mêlent pas.
+          const prov: Provenance = faite
+            ? { label: faite.depuis === "stock" ? "fait maison · du stock" : "fait maison · à préparer", acheter: false }
+            : provenanceIngredient(jeu, x, { i, plat: p.id }, enStock, choix[x.ref]);
           const pris = prov.avec?.id ?? x.id;
           // La quantité DU REMPLAÇANT : 3 c. à s. de miel pour 2 de sirop ; et
           // T198, en grammes quand la pièce sort d'un sachet surgelé.
@@ -989,7 +1015,7 @@ function Ingredients({
                 )
               : [];
           const complete = parts.length > 1;
-          const court = prov.acheter || complete
+          const court = prov.acheter || complete || faite
             ? null
             : resteCourt(placard?.parIngredient.get(jeu.catalogue.rayons.aliases[pris] ?? pris), {
                 qty: xq.qty * f,
@@ -1021,6 +1047,23 @@ function Ingredients({
                       </button>
                     ))}
                   </span>
+                ) : null}
+                {/* « FAIT MAISON », D'UN DOIGT, à côté de la ligne achetée : un
+                    savoir-faire acquis l'a rendu possible, et le choix se range
+                    sur ce repas. Muet sans lui. */}
+                {maison ? (
+                  <Choix
+                    nom={`${x.nom} : d’où`}
+                    valeur={maison.choisi ? "maison" : "achete"}
+                    choix={[
+                      { valeur: "achete", nom: "acheté" },
+                      { valeur: "maison", nom: "fait maison" },
+                    ]}
+                    onChange={(v) => void faireMaison(base, jeu, i, maison.id, v === "maison")}
+                  />
+                ) : null}
+                {faite && maison ? (
+                  <span className="co-complete">{`${maison.base} : ${fmt(maison.quantite.amount)} ${maison.quantite.unit}`}</span>
                 ) : null}
                 {complete ? (
                   <span className="co-complete">
@@ -1255,8 +1298,11 @@ function Guide({
   const { reste, total } = avancement(steps, etape);
   const chauffe = chauffeDe(e);
   // « Outil : four » sous « Chauffe : Four » dit deux fois la même chose.
-  const outilDit = outilDe(foyer, e);
-  const outil = outilDit && outilDit.texte.toLowerCase() === chauffe.nom.toLowerCase() ? null : outilDit;
+  // L'ÉTAPE QUI N'A PAS SON OUTIL LE DIT, avec les mots de `compile.py` — et un
+  // « On l'a » sur « Ce qu'on sait faire » la fait nommer l'outil déclaré.
+  const outilDit = outilDe(foyer, e) ?? (outilsQuiManquentALEtape(catalogue)(e).length ? AUCUN_OUTIL : null);
+  const outil =
+    outilDit && outilDit.texte.toLowerCase() === chauffe.nom.toLowerCase() && !outilDeclare(catalogue, e) ? null : outilDit;
   // Le minuteur demande DEUX conditions, et elles ne disent pas la même chose :
   // qu'il y ait une durée à compter, et que la compter serve à quelque chose.
   const avecMinuteur = e.minutes > 0 && minuteurUtile(e);

@@ -10,7 +10,7 @@
 // `plats` et `conservation`. Le jardin y branchera ses propres consommateurs
 // sur les mêmes `Noeud`, `chaines` et `capacitesNatives`.
 
-import type { Catalogue, Noeud } from "./types";
+import type { Catalogue, Emit, Noeud, Plat, Quantite, Remplacement } from "./types";
 
 export interface Ouverture {
   /** Les prérequis à acquérir d'abord (transitifs, le plus profond en tête).
@@ -20,15 +20,18 @@ export interface Ouverture {
   recettes: { id: string; titre: string }[];
   /** Les conservations qui se débloquent. */
   conservations: { id: string; label: string }[];
+  /** Les recettes que le nœud rend MEILLEURES sans les ouvrir : celles qui
+   *  emploient l'ingrédient acheté qu'il remplace (`Noeud.remplace`). */
+  ameliore: { id: string; titre: string }[];
   /** « d'abord : … » quand des prérequis manquent, sinon `null`. */
   dit: string | null;
 }
 
-const RIEN: Ouverture = { dAbord: [], recettes: [], conservations: [], dit: null };
+const RIEN: Ouverture = { dAbord: [], recettes: [], conservations: [], ameliore: [], dit: null };
 
 /** Les nœuds acquis dont tous les prérequis le sont aussi : un savoir-faire
  *  coché sans son outil ne compte pas. */
-function effectifs(noeuds: Noeud[], acquis: ReadonlySet<string>): Noeud[] {
+export function effectifs(noeuds: readonly Noeud[], acquis: ReadonlySet<string>): Noeud[] {
   const par = new Map(noeuds.map((n) => [n.id, n]));
   const memo = new Map<string, boolean>();
   const bon = (id: string): boolean => {
@@ -43,8 +46,10 @@ function effectifs(noeuds: Noeud[], acquis: ReadonlySet<string>): Noeud[] {
   return noeuds.filter((n) => bon(n.id));
 }
 
-/** Ce que le foyer sait faire, avec ces nœuds : un test par capacité. */
-function savoirFaire(catalogue: Catalogue, acquis: ReadonlySet<string>) {
+/** Ce que le foyer sait faire, avec ces nœuds : un test par capacité. Lu aussi
+ *  par `acquisitions.ts`, pour juger une recette faisable avec ce qui est
+ *  déclaré : une seule définition de « l'étape a son outil ». */
+export function savoirFaire(catalogue: Catalogue, acquis: ReadonlySet<string>) {
   const effectif = effectifs(catalogue.noeuds, acquis);
   const dispo = new Set(effectif.map((n) => n.id));
   const parNoeud = new Set(catalogue.noeuds.map((n) => n.id));
@@ -112,5 +117,66 @@ export function ceQuOuvre(
     .filter((c) => !avant.methode(c.besoin) && apres.methode(c.besoin))
     .map((c) => ({ id: c.id, label: c.label }));
 
-  return { ...RIEN, recettes, conservations };
+  return { ...RIEN, recettes, conservations, ameliore: recettesAmeliorees(noeud, catalogue) };
+}
+
+/* ───────────────────────────────────────────── ce qu'un savoir-faire améliore */
+
+// UN SAVOIR-FAIRE N'OUVRE PAS TOUJOURS : savoir faire un bouillon n'ouvre aucune
+// recette, il en rend meilleures — celles qui demandaient un cube. Ce que le
+// nœud remplace s'écrit une fois (`remplace`), et les recettes concernées se
+// retrouvent comme les recettes ouvertes : par calcul, jamais par liste.
+
+const alias = (catalogue: Catalogue, id: string): string => catalogue.rayons.aliases[id] ?? id;
+
+/** Les recettes qui emploient l'ingrédient acheté que `noeud` remplace. */
+export function recettesAmeliorees(noeud: Noeud, catalogue: Catalogue): { id: string; titre: string }[] {
+  const r = noeud.remplace;
+  if (!r) return [];
+  const cible = alias(catalogue, r.ingredient);
+  return catalogue.plats
+    .filter((p) => p.id !== r.base && p.steps.length > 0)
+    .filter((p) => p.ingredients.some((x) => alias(catalogue, x.id) === cible))
+    .map((p) => ({ id: p.id, titre: p.titre }));
+}
+
+/** Une base « fait maison » à portée : le savoir-faire acquis, sa recette, et ce
+ *  qu'elle sort en un lot. */
+export interface Maison {
+  noeud: Noeud;
+  remplace: Remplacement;
+  base: Plat;
+  /** La sortie de la base, chiffrée : un lot. */
+  lot: Emit & { qty: Quantite };
+}
+
+const MAISONS = new WeakMap<Catalogue, ReadonlyMap<string, Maison>>();
+
+/**
+ * Les « fait maison » possibles, par id d'achat (alias résolu) : un savoir-faire
+ * qui remplace un ingrédient, ACQUIS avec ses prérequis, dont la base existe et
+ * se chiffre. Rien d'autre n'en propose — sans le savoir-faire, la carte est
+ * vide et ni la fiche ni la liste de courses ne bougent.
+ */
+export function maisons(catalogue: Catalogue): ReadonlyMap<string, Maison> {
+  const connu = MAISONS.get(catalogue);
+  if (connu) return connu;
+  const res = new Map<string, Maison>();
+  const acquis = new Set(catalogue.noeuds.filter((n) => n.acquis).map((n) => n.id));
+  for (const n of effectifs(catalogue.noeuds, acquis)) {
+    if (!n.remplace) continue;
+    const base = catalogue.plats.find((p) => p.id === n.remplace!.base);
+    const lot = base?.emits.find((e) => e.kind === "base" && e.qty);
+    if (!base || !lot?.qty) continue;
+    res.set(alias(catalogue, n.remplace.ingredient), { noeud: n, remplace: n.remplace, base, lot: lot as Maison["lot"] });
+  }
+  MAISONS.set(catalogue, res);
+  return res;
+}
+
+/** Ce que `qty unit` de l'ingrédient acheté devient en base, ou `null` quand
+ *  l'unité de la ligne n'a pas de conversion. */
+export function enBase(m: Maison, qty: number, unit: string): Quantite | null {
+  const un = m.remplace.pour[unit];
+  return un ? { amount: un.amount * qty, unit: un.unit } : null;
 }

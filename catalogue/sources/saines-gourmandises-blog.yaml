@@ -2438,7 +2438,7 @@ recettes:
     titre: "La Cuisine des Grands Classiques, Ma version bio (suite et fin… pour le moment ;))"
     titre_a_revoir: true
     url: https://saines-gourmandises.fr/je-vous-apporte-la-carte-des-desserts/
-    catalogue_ids: [moka-chantilly-coco-cafe, oeufs-neige-caramel-agave, tarte-fine-pommes-gelee-coing]
+    catalogue_ids: [moka-chantilly-coco-cafe, oeufs-neige-caramel-agave, pate-feuilletee-maison, tarte-fine-pommes-gelee-coing]
     rendement: {n: 8, unite: parts}
     prep_min: 25
     cuisson_min: 25

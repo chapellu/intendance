@@ -179,9 +179,10 @@ describe("ce que le plat prend au placard", () => {
     // 2011 à 2014 (T196c), puis 44 avec ceux de 2015 à 2026 (T196c2),
     // puis 13 avec le reste du blog (T196d), puis 1 avec ses recettes
     // invitées (T196e). T198 en retire 2 : le gâteau au céleri-rave et le
-    // pain de mie à la machine, écartés.
+    // pain de mie à la machine, écartés. Puis 1 avec la pâte aux petits-suisses,
+    // base du savoir-faire « pâte feuilletée maison ».
     const mangeurs = catalogue.plats.filter((p) => ids(p).includes("farine-epeautre"));
-    expect(mangeurs).toHaveLength(104);
+    expect(mangeurs).toHaveLength(105);
   });
 
   test("un ingrédient cité deux fois ne compte qu'une", () => {

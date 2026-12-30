@@ -25,6 +25,7 @@
   "blinis-epeautre-son-avoine": "blinis d'épeautre au son d'avoine",
   "bolognaise-seitan-spaghettis": "spaghettis d'épeautre, bolognaise végétale au seitan",
   "bouillabaisse": "la fameuse bouillabaisse",
+  "bouillon-legumes-maison": "bouillon de légumes maison",
   "bouillon-os-boeuf": "bouillon d'os de bœuf",
   "bouillon-os-poisson": "bouillon d'arêtes de poisson",
   "bouillon-os-volaille": "bouillon d'os de volaille",
@@ -243,6 +244,7 @@
   "pate-brisee-portion": "pâte brisée",
   "pate-croute-saumon-fenouil": "pâté en croûte de saumon au fenouil",
   "pate-epatant-courgettes-pistou": "« pâté épatant » aux courgettes et pistou",
+  "pate-feuilletee-maison": "pâte feuilletée aux petits-suisses",
   "pate-vegetal": "pâté de lentilles",
   "pate-magique-bredele": "pâte « magique » pour bredele et petits sablés de Noël",
   "pate-tartiner-choco-noisette": "pâte à tartiner choco-noisettes maison",
@@ -8524,6 +8526,244 @@
     }
    ],
    "lotEntier": false,
+   "calibreMax": null,
+   "vaisselle": {
+    "id": "cocotte-7.5l",
+    "label": "cocotte 7,5 L",
+    "facteurMax": 1.5
+   },
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
+   "id": "bouillon-legumes-maison",
+   "titre": "Bouillon de légumes maison",
+   "minutes": 25,
+   "minutesSurPlace": 25,
+   "avanceMin": 25,
+   "anticipations": [],
+   "portions": 8,
+   "source": {
+    "auteur": "Marie Chioca",
+    "ouvrage": "« Fiskeboller (Norvège) », extrait de « Le monde entier en 80 recettes », Terre vivante, 12 octobre 2021",
+    "url": "https://www.terrevivante.org/contenu/fiskeboller-norvege/",
+    "saison": null
+   },
+   "apports": {
+    "proteine": "aucune",
+    "feculent": "aucun",
+    "legumes": [
+     "allium",
+     "racine"
+    ],
+    "profil": "soupe",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "poireau",
+     "ref": "poireau",
+     "nom": "poireau",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false,
+     "remplacants": [
+      {
+       "id": "poireaux-surgeles",
+       "nom": "poireaux émincés surgelés",
+       "ratio": 1
+      }
+     ]
+    },
+    {
+     "id": "oignon",
+     "ref": "oignon",
+     "nom": "oignon",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "carottes",
+     "ref": "carottes",
+     "nom": "carotte",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "persil",
+     "ref": "persil",
+     "nom": "tiges de persil",
+     "qty": 3,
+     "unit": "brin",
+     "base": false,
+     "assaisonnement": false,
+     "central": false,
+     "remplacants": [
+      {
+       "id": "herbes-surgelees",
+       "nom": "herbes ciselées surgelées",
+       "ratio": 1
+      }
+     ]
+    },
+    {
+     "id": "eau",
+     "ref": "eau",
+     "nom": "eau",
+     "qty": 2,
+     "unit": "l",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "sel",
+     "ref": "sel",
+     "nom": "sel (une cuillerée très rase)",
+     "qty": 1,
+     "unit": "c. à s.",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "clous-girofle",
+     "ref": "clous-girofle",
+     "nom": "clou de girofle",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "laurier",
+     "ref": "laurier",
+     "nom": "feuille de laurier",
+     "qty": 1,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    },
+    {
+     "id": "poivre",
+     "ref": "poivre",
+     "nom": "poivre",
+     "qty": 1,
+     "unit": "pincée",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    }
+   ],
+   "role": "base",
+   "format": null,
+   "avec": [],
+   "steps": [
+    {
+     "id": "emincer",
+     "action": "Émincer très finement le poireau, l'oignon, la carotte et les tiges de persil",
+     "minutes": 10,
+     "needs": [
+      "chop-coarse"
+     ],
+     "surveille": true,
+     "astuce": "C'est la finesse qui permet une cuisson aussi courte.",
+     "uses": [
+      "poireau",
+      "oignon",
+      "carottes",
+      "persil"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": "laver les légumes",
+     "enfantDes": 30,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "fremir",
+     "action": "Verser l'eau, ajouter le sel, le clou de girofle, le laurier et le poivre, et laisser frémir 10 min",
+     "minutes": 12,
+     "needs": [
+      "simmer-large"
+     ],
+     "surveille": false,
+     "astuce": null,
+     "uses": [
+      "eau",
+      "sel",
+      "clous-girofle",
+      "laurier",
+      "poivre"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "filtrer",
+     "action": "Filtrer, puis mettre en boîtes d'un demi-litre : l'équivalent d'un cube",
+     "minutes": 3,
+     "needs": [],
+     "surveille": true,
+     "astuce": "Les légumes de la passoire se mangent : la base d'une omelette, par exemple.",
+     "uses": [],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 13,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner",
+    "diner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [
+    {
+     "type": "bouillon-legumes-maison",
+     "kind": "base",
+     "qty": {
+      "amount": 200.0,
+      "unit": "cl"
+     },
+     "band": "3-repas",
+     "espace": "congelo",
+     "note": "50 cl remplacent un cube ; déjà salé, goûter avant de resaler le plat",
+     "gardeFrigo": 4,
+     "congelo": true,
+     "horsTable": true
+    }
+   ],
+   "lotEntier": true,
    "calibreMax": null,
    "vaisselle": {
     "id": "cocotte-7.5l",
@@ -83359,6 +83599,153 @@
    "cuisinable": true
   },
   {
+   "id": "pate-feuilletee-maison",
+   "titre": "Pâte feuilletée aux petits-suisses",
+   "minutes": 70,
+   "minutesSurPlace": 70,
+   "avanceMin": 70,
+   "anticipations": [],
+   "portions": 8,
+   "source": {
+    "auteur": "Marie Chioca",
+    "ouvrage": "« La Cuisine des Grands Classiques, ma version bio (suite et fin) », blog Saines Gourmandises, 12 septembre 2014",
+    "url": "https://saines-gourmandises.fr/je-vous-apporte-la-carte-des-desserts/",
+    "saison": null
+   },
+   "apports": {
+    "proteine": "aucune",
+    "feculent": "farine",
+    "legumes": [],
+    "profil": "four",
+    "origine": "francais"
+   },
+   "ingredients": [
+    {
+     "id": "farine-epeautre",
+     "ref": "farine-epeautre",
+     "nom": "farine bise ou complète de grand épeautre",
+     "qty": 180,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false,
+     "remplacants": [
+      {
+       "id": "farine-complete",
+       "nom": "farine T110",
+       "ratio": 1
+      }
+     ]
+    },
+    {
+     "id": "beurre",
+     "ref": "beurre",
+     "nom": "beurre mou",
+     "qty": 90,
+     "unit": "g",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "petits-suisses",
+     "ref": "petits-suisses",
+     "nom": "petits-suisses bien égouttés",
+     "qty": 3,
+     "unit": "pièce",
+     "base": false,
+     "assaisonnement": false,
+     "central": false
+    },
+    {
+     "id": "sel",
+     "ref": "sel",
+     "nom": "sel",
+     "qty": 1,
+     "unit": "pincée",
+     "base": false,
+     "assaisonnement": true,
+     "central": false
+    }
+   ],
+   "role": "base",
+   "format": null,
+   "avec": [],
+   "steps": [
+    {
+     "id": "ecraser",
+     "action": "Écraser entre les mains la farine, le sel, le beurre en petits morceaux et les petits-suisses",
+     "minutes": 7,
+     "needs": [],
+     "surveille": true,
+     "astuce": "Pour une tarte sucrée, ajouter 3 c. à s. de sucre.",
+     "uses": [
+      "farine-epeautre",
+      "sel",
+      "beurre",
+      "petits-suisses"
+     ],
+     "enParallele": null,
+     "attente": null,
+     "attenteRaison": null,
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": "écraser la pâte entre les mains",
+     "enfantDes": 30,
+     "porteAssaisonnement": false
+    },
+    {
+     "id": "reposer",
+     "action": "Former une boule dès que la pâte se tient, sans la pétrir davantage, la couvrir et la laisser une heure au frais",
+     "minutes": 3,
+     "needs": [],
+     "surveille": true,
+     "astuce": null,
+     "uses": [],
+     "enParallele": null,
+     "attente": 60,
+     "attenteRaison": "une heure au frais",
+     "attenteSouple": true,
+     "rattrapage": null,
+     "enfant": null,
+     "enfantDes": null,
+     "porteAssaisonnement": false
+    }
+   ],
+   "bebe": null,
+   "bebePrep": null,
+   "bebeApres": null,
+   "actifMin": 10,
+   "accepts": [],
+   "creneaux": [
+    "dejeuner",
+    "diner"
+   ],
+   "transportable": true,
+   "sansReste": null,
+   "emits": [
+    {
+     "type": "pate-feuilletee-maison",
+     "kind": "base",
+     "qty": {
+      "amount": 1.0,
+      "unit": "pièce"
+     },
+     "band": "1-repas",
+     "espace": "congelo",
+     "note": "un pâton, une tarte ; cuisson à 200 °C",
+     "gardeFrigo": 2,
+     "congelo": true,
+     "horsTable": true
+    }
+   ],
+   "lotEntier": true,
+   "calibreMax": null,
+   "vaisselle": null,
+   "gainChainage": 0,
+   "cuisinable": true
+  },
+  {
    "id": "pate-lentilles-noisette",
    "titre": "Pâté de lentilles à la noisette grillée",
    "minutes": 12,
@@ -130861,8 +131248,18 @@
    "capacites": [],
    "prerequis": [],
    "cout": null,
-   "acte": "tourner une détrempe en six tours et la voir gonfler au four, en couches nettes",
-   "acquis": false
+   "acte": "écraser le beurre dans la farine sans pétrir, et sortir du four une tarte au fond doré et feuilleté",
+   "acquis": false,
+   "remplace": {
+    "ingredient": "pate-feuilletee",
+    "base": "pate-feuilletee-maison",
+    "pour": {
+     "pièce": {
+      "amount": 1,
+      "unit": "pièce"
+     }
+    }
+   }
   },
   {
    "id": "bouillon-maison",
@@ -130873,7 +131270,21 @@
    "prerequis": [],
    "cout": null,
    "acte": "tirer un bouillon clair de parures et d'os, dégraissé, congelé en portions",
-   "acquis": false
+   "acquis": false,
+   "remplace": {
+    "ingredient": "bouillon-legumes",
+    "base": "bouillon-legumes-maison",
+    "pour": {
+     "pièce": {
+      "amount": 50,
+      "unit": "cl"
+     },
+     "l": {
+      "amount": 100,
+      "unit": "cl"
+     }
+    }
+   }
   }
  ],
  "chaines": {

@@ -6,7 +6,7 @@
 // serait une seconde occasion de les désaligner.
 
 import { cleCreneau, jourISO, type Base, type DecisionCreneau } from "./schema";
-import { creerJeu, type Choix, type Jeu, type LotVise } from "../model/jeu";
+import { creerJeu, joue, type Choix, type Jeu, type LotVise } from "../model/jeu";
 import type { Catalogue } from "../model/types";
 import { RESTE_DE_LA_VEILLE } from "../model/repas";
 
@@ -62,6 +62,7 @@ export function hydrater(jeu: Jeu, decisions: Map<string, DecisionCreneau>): Jeu
     if (jeu.midi) jeu.midi[i] = d.midi ?? null;
     if (jeu.deLaVeille) jeu.deLaVeille[i] = d.de ?? null;
     if (jeu.lots) jeu.lots[i] = d.lot && d.plat ? { plat: d.plat, ...d.lot } : null;
+    if (jeu.maison) jeu.maison[i] = d.maison?.length && d.plat ? { plat: d.plat, ids: d.maison } : null;
     if (jeu.aCuisiner) jeu.aCuisiner[i] = d.cuisine && d.plat ? { plat: d.plat, parts: d.cuisine } : null;
   });
   return jeu;
@@ -102,7 +103,37 @@ export async function poser(
   if (jeu.midi) jeu.midi[i] = null;
   if (jeu.deLaVeille) jeu.deLaVeille[i] = null;
   if (jeu.lots) jeu.lots[i] = lot && plat ? { plat, ...lot } : null;
+  if (jeu.maison) jeu.maison[i] = null;
   if (jeu.aCuisiner) jeu.aCuisiner[i] = null;
+}
+
+/**
+ * « Fait maison », d'un doigt, sur une ligne de la fiche. `oui` à `false` la
+ * rend au commerce. Le créneau doit porter un plat : c'est lui que le choix suit.
+ */
+export async function faireMaison(
+  base: Base,
+  jeu: Jeu,
+  i: number,
+  ingredient: string,
+  oui: boolean,
+): Promise<void> {
+  const cle = cleDuCreneau(jeu, i);
+  const plat = jeu.choix[i] ?? null;
+  if (!cle || !joue(plat)) throw new RangeError(`créneau ${i} sans plat : rien à faire maison`);
+  // UNE TRANSACTION, comme `reglerCuisine` : les deux gestes sont sur la même
+  // fiche, et deux doigts coup sur coup s'effaçaient l'un l'autre.
+  const ids = await base.transaction("rw", base.creneaux, async () => {
+    const existant = await base.creneaux.get(cle);
+    if (!existant) throw new RangeError(`créneau ${i} sans décision`);
+    const choisis = new Set(existant.plat === plat ? existant.maison ?? [] : []);
+    if (oui) choisis.add(ingredient);
+    else choisis.delete(ingredient);
+    const { maison: _, ...reste } = existant;
+    await base.creneaux.put({ ...reste, ...(choisis.size ? { maison: [...choisis] } : {}), maj: Date.now() });
+    return [...choisis];
+  });
+  if (jeu.maison) jeu.maison[i] = ids.length ? { plat, ids } : null;
 }
 
 /**
@@ -222,6 +253,7 @@ export async function reglerParts(
     ...(existant?.midi ? { midi: existant.midi } : {}),
     ...(existant?.de ? { de: existant.de } : {}),
     ...(existant?.lot ? { lot: existant.lot } : {}),
+    ...(existant?.maison ? { maison: existant.maison } : {}),
     ...(existant?.cuisine ? { cuisine: existant.cuisine } : {}),
     maj: Date.now(),
   });
@@ -261,6 +293,8 @@ export async function oublier(base: Base, jeu: Jeu, i: number): Promise<void> {
   jeu.parts[i] = jeu.catalogue.foyer.parts;
   jeu.dejaLa[i] = null;
   if (jeu.lots) jeu.lots[i] = null;
+  if (jeu.maison) jeu.maison[i] = null;
+  if (jeu.aCuisiner) jeu.aCuisiner[i] = null;
 }
 
 /**
@@ -288,6 +322,8 @@ export async function toutOublier(base: Base, jeu: Jeu): Promise<number> {
   jeu.choix.fill(null);
   jeu.dejaLa.fill(null);
   jeu.lots?.fill(null);
+  jeu.maison?.fill(null);
+  jeu.aCuisiner?.fill(null);
   jeu.parts.fill(jeu.catalogue.foyer.parts);
   return n;
 }

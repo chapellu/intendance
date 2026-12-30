@@ -120,6 +120,14 @@ export interface DecisionCreneau {
    */
   lot?: LotVise;
   /**
+   * LES LIGNES QUE CE REPAS FAIT MAISON : des ids d'achat (alias résolus), un
+   * doigt par ligne sur la fiche — « bouillon : fait maison ». Elles ne valent
+   * que si un savoir-faire acquis remplace encore l'ingrédient (`Noeud.remplace`) :
+   * sans lui, le champ dort et rien ne change. Suit le plat comme `lot`, et tombe
+   * avec lui. Optionnel et non indexé, donc sans migration.
+   */
+  maison?: string[];
+  /**
    * T235 — combien de parts en CUISINER, réglé sur la fiche. `parts` dit combien
    * on est à table ; ceci, la taille de la casserole. Suit le plat, tombe avec
    * lui. Absent : la taille habituelle. Non indexé, donc sans migration.
@@ -222,6 +230,21 @@ export interface Reglage {
   maj: number;
 }
 
+/**
+ * Un outil acquis ou un savoir-faire maîtrisé, DÉCLARÉ d'un doigt sur « Ce
+ * qu'on sait faire ». Le catalogue dit ce que le foyer possède d'après son
+ * équipement (`Noeud.acquis`) ; cette table dit ce que le foyer a ajouté
+ * depuis. Les deux s'additionnent (`model/acquisitions.ts`) — une ligne ici
+ * n'enlève jamais rien au catalogue.
+ */
+export interface Acquisition {
+  /** L'id du nœud (`Noeud.id`). */
+  noeud: string;
+  /** Le jour local du geste, `AAAA-MM-JJ`. */
+  le: string;
+  maj: number;
+}
+
 /* ──────────────────────────────────────────────────────────── les versions */
 
 // LA DISCIPLINE DES VERSIONS, écrite avant d'en avoir besoin.
@@ -239,7 +262,7 @@ export interface Reglage {
 // La v1 n'a pas d'`upgrade` : il ne s'exécuterait sur aucune base existante,
 // puisqu'il n'en existe aucune. Une migration vide écrite « pour la forme »
 // est une migration qu'on croit avoir testée.
-export const VERSION = 6;
+export const VERSION = 7;
 
 const SCHEMAS: Record<number, Record<string, string>> = {
   1: {
@@ -297,6 +320,12 @@ const SCHEMAS: Record<number, Record<string, string>> = {
   6: {
     exceptions: "cle",
   },
+  // v7 — LES ACQUISITIONS DÉCLARÉES : « On l'a », « On sait faire ». Table
+  // neuve, vide : pas d'`upgrade`. Une base v6 s'ouvre et la trouve vide, ce
+  // qui est exactement son état — rien de déclaré.
+  7: {
+    acquisitions: "noeud",
+  },
 };
 
 export class Base extends Dexie {
@@ -312,6 +341,7 @@ export class Base extends Dexie {
   operations!: EntityTable<OperationEnBase, "cle">;
   classements!: EntityTable<RegleClassement, "motif">;
   exceptions!: EntityTable<ExceptionClassement, "cle">;
+  acquisitions!: EntityTable<Acquisition, "noeud">;
 
   constructor(nom = "intendance") {
     super(nom);

@@ -1,0 +1,85 @@
+# Encodage structuré et reformulé d'une recette de Marie Chioca (extrait de « Le
+# monde entier en 80 recettes », publié par Terre vivante), selon le cadre de
+# licence de la carte #26 : le plat, les quantités et le procédé relèvent du
+# savoir-faire non protégeable ; sa prose et ses photos ne sont PAS reproduites.
+# Encodée le 2026-12-28.
+#
+# LA BASE QUE REMPLACE LE CUBE. L'extrait donne, pour cuire ses boulettes de
+# poisson, 2 l de bouillon : QUATRE CUBES, OU CECI. D'où un cube = 50 cl dans
+# `noeuds.yaml` (`remplace`). Des légumes hachés très fin, dix minutes de
+# frémissement, et l'on filtre.
+#
+# CE QUI DIFFÈRE DE LA PAGE :
+#   - une branche de céleri y figure, laissée de côté ici : l'autrice écrit
+#     ailleurs que la base d'un bouillon, c'est laurier, girofle, quelques
+#     légumes et un peu de sel (blog Saines Gourmandises, 26 février 2020) ;
+#   - elle sucre aussi l'eau, sans dose claire : non repris ;
+#   - la garde (`keeps`) n'y est pas dite : c'est celle des autres bouillons du
+#     catalogue.
+
+recipe:
+  id: bouillon-legumes-maison
+  title: Bouillon de légumes maison
+  role: base
+  lang: fr
+  source:
+    author: Marie Chioca
+    work: "« Fiskeboller (Norvège) », extrait de « Le monde entier en 80 recettes », Terre vivante, 12 octobre 2021"
+    url: https://www.terrevivante.org/contenu/fiskeboller-norvege/
+    source_id: chioca-monde-entier-80-recettes
+    encoding: étapes restructurées et reformulées ; ni prose ni photo d'origine
+  yields:
+    portions_eq: 8          # 2 l, soit quatre demi-litres
+  lot_entier: true
+  time_min_total: 25
+  active_min: 13
+
+  apports:
+    proteine: aucune
+    feculent: aucun
+    legumes: [allium, racine]
+    profil: soupe
+    origine: francais
+
+  ingredients:
+    - {id: poireau, name: "poireau", qty: 1, unit: pièce}
+    - {id: oignon, name: "oignon", qty: 1, unit: pièce}
+    - {id: carottes, name: "carotte", qty: 1, unit: pièce}
+    - {id: persil, name: "tiges de persil", qty: 3, unit: brin}
+    - {id: eau, name: "eau", qty: 2, unit: l}
+    - {id: sel, name: "sel (une cuillerée très rase)", qty: 1, unit: c. à s., seasoning: true}
+    - {id: clous-girofle, name: "clou de girofle", qty: 1, unit: pièce, seasoning: true}
+    - {id: laurier, name: "feuille de laurier", qty: 1, unit: pièce, seasoning: true}
+    - {id: poivre, name: "poivre", qty: 1, unit: pincée, seasoning: true}
+
+  steps:
+    - id: emincer
+      action: "Émincer très finement le poireau, l'oignon, la carotte et les tiges de persil"
+      astuce: "C'est la finesse qui permet une cuisson aussi courte."
+      needs: [chop-coarse]
+      uses: [poireau, oignon, carottes, persil]
+      time_min: 10
+      kid: {age_min_months: 30, task: "laver les légumes"}
+    - id: fremir
+      action: "Verser l'eau, ajouter le sel, le clou de girofle, le laurier et le poivre, et laisser frémir 10 min"
+      needs: [simmer-large]
+      uses: [eau, sel, clous-girofle, laurier, poivre]
+      time_min: 12
+      attended: false
+    - id: filtrer
+      action: "Filtrer, puis mettre en boîtes d'un demi-litre : l'équivalent d'un cube"
+      astuce: "Les légumes de la passoire se mangent : la base d'une omelette, par exemple."
+      needs: []
+      uses: []
+      time_min: 3
+
+  emits:
+    - kind: base
+      type: bouillon-legumes-maison
+      hors_table: true   # T108 — préparation : tout le lot est la base
+      qty_band: 3-repas
+      qty: {amount: 200, unit: cl}
+      keeps: {frigo_days: 4, congelo: true}
+      note: "50 cl remplacent un cube ; déjà salé, goûter avant de resaler le plat"
+
+  plan_b: []

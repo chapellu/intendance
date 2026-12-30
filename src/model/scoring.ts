@@ -16,6 +16,7 @@
 import { marque } from "./axe";
 import { articles, calculer, type LignePanier } from "./calcul";
 import { ecoulement, nom, type Ecoulable } from "./ecoulement";
+import { outilsQuiManquent } from "./acquisitions";
 import { aEcouler, placardDuPlat } from "./gardeManger";
 import { convient, estUneRation, faitUnRepas, joue, ROLES, type Choix, type Jeu } from "./jeu";
 import { contexte, type Rejeu } from "./journal";
@@ -202,7 +203,7 @@ export interface Ecart {
    * cette union parce que l'écran affiche les quatre de la même façon — ce sont
    * toutes des réponses à « pourquoi ne me l'a-t-on pas proposé ».
    */
-  cle: "deja" | "creneau" | "role" | "bloque" | "recent";
+  cle: "deja" | "creneau" | "role" | "bloque" | "recent" | "outil";
   /** Dit à la première personne de l'app, prêt à être affiché tel quel. */
   texte: string;
 }
@@ -286,6 +287,7 @@ export function comptoir(
     if (joue(rid) && !poses.has(rid)) poses.set(rid, i);
   });
   const repas = (r: string): string => jeu.catalogue.creneaux.repas[r]?.label ?? r;
+  const manquants = outilsQuiManquent(jeu.catalogue);
 
   const ecarts = (p: Plat): Ecart[] => {
     const e: Ecart[] = [];
@@ -349,6 +351,13 @@ export function comptoir(
           : `il reste peu de ${rares.join(", ")}, et un autre repas y compte déjà`,
       });
     }
+
+    // L'OUTIL QUI MANQUE ÉCARTE, et c'est ce qu'un « On l'a » lève. Une gaufre
+    // sans gaufrier ne se propose pas ; la recherche la montre avec la raison,
+    // et « Ce qu'on sait faire » dit ce que l'outil ouvrirait.
+    const outils = manquants(p);
+    if (outils.length)
+      e.push({ cle: "outil", texte: `il faut : ${outils.map((o) => o.toLowerCase()).join(", ")} — pas encore à la maison` });
 
     return e;
   };
